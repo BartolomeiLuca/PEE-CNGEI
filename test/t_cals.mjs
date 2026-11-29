@@ -43,10 +43,10 @@ ok(await S.ev(() => /Da guardare/.test(document.body.textContent) && /Uscita di 
 ok(await S.ev(() => /Reparto Aquile · Pesaro 1/.test(document.body.textContent) && /Esploratori|Reparto Aquile/.test(document.body.textContent)), 'l’Unità: nome e Gruppo');
 ok(await S.ev(() => /Consiglio di Sezione/.test(document.body.textContent) && !/Consiglio di Unità/.test(document.body.textContent)), 'etichetta del Consiglio secondo l’origine');
 await S.ev(() => calsF('g:pesaro 2')); await sleep(300);
-ok(JSON.stringify(await righe(S)) === JSON.stringify(['Uscita di Pesaro 2']), 'filtro per Gruppo');
+{ const rf = await righe(S); ok(rf.includes('Uscita di Pesaro 2') && !rf.includes('Uscita di Gruppo') && !rf.includes('Uscita al mare') && rf.includes('Consiglio di Clan') && rf.includes('Assemblea di Sezione'), 'filtro per Gruppo: tolgono gli altri Gruppi, restano Clan e Sezione · ' + JSON.stringify(rf)); }
 await S.ev(() => calsF('all')); await sleep(200);
 await S.ev(() => calsAnno(2027)); await sleep(1200);
-ok(await S.ev(() => /Nessun appuntamento pubblicato per 2027/.test(document.body.textContent)), 'anno scout seguente: nessun appuntamento, messaggio chiaro');
+ok(await S.ev(() => /Nessun appuntamento per 2027/.test(document.body.textContent)), 'anno scout seguente: nessun appuntamento, messaggio chiaro');
 await S.ev(() => calsAnno(2026)); await sleep(1200);
 ok(await S.ev(() => /Progetto di Sezione · Pesaro/.test(document.getElementById('cm-t').parentNode.textContent) && /Assemblea: Assemblea di Sezione/.test(document.getElementById('cm-t').parentNode.textContent) && /Consiglio di Sezione:/.test(document.getElementById('cm-t').parentNode.textContent)), 'i calendari dei tuoi piani, con i prossimi appuntamenti');
 await S.ev(() => document.querySelector('#cm-t').parentNode.querySelector('button').click()); await sleep(2200);
@@ -54,7 +54,7 @@ ok(await S.ev(() => SH.view === 'piano' && !!document.getElementById('pn-cal-t')
 await S.pa.ctx.close();
 // ── Capo Gruppo: vede il suo e quelli degli altri ──
 S = await mk('cg'); await apri(S); const rg = await righe(S);
-ok(rg.includes('Uscita al mare') && rg.includes('Consiglio di Clan') && rg.length === 7, 'Capo Gruppo: tutta la Sezione (' + rg.length + ')');
+ok(rg.includes('Uscita al mare') && rg.includes('Consiglio di Clan') && rg.includes('Riunione di staff') && rg.includes('Evento riservato') && rg.length === 9, 'Capo Gruppo: tutta la Sezione, più le sue riunioni e i suoi riservati (' + rg.length + ')');
 ok(await S.ev(() => /Piano di Gruppo · Pesaro 1/.test(document.getElementById('cm-t').parentNode.textContent) && !/Pesaro 2/.test(document.getElementById('cm-t').parentNode.textContent.replace(/\s+/g, ' ').split('Uscita')[0] || '')), 'Capo Gruppo: il suo Piano nei suoi calendari');
 await S.pa.ctx.close();
 // ── Senior: solo il Clan ──

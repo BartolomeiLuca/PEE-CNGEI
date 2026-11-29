@@ -142,6 +142,7 @@ export class FakeDB {
       if(req.name === 'pee_pdc_della_mia_sezione') return this.pdcSezione(uid);
       if(req.name === 'pee_pdc_per_senior') return this.pdcSenior(uid);
       if(req.name === 'pee_cal_sezione') return this.calSezione(req.args && req.args.p_anno, uid);
+      if(req.name === 'pee_cal_inviti') return this.calInviti(req.args && req.args.p_anno, uid);
       if(req.name === 'pee_verbali_lista') return this.verbLista(req.args && req.args.p_anno, uid);
       if(req.name === 'pee_staff_consenso_lista') return this.staffConsLista(uid);
       if(req.name === 'pee_staff_consenso_imposta') return this.staffConsImposta(req.args && req.args.p_email, req.args && req.args.p_on, uid);
@@ -421,6 +422,23 @@ export class FakeDB {
     const out = this.t.pee_verbali.filter(v => inAnno(v) && vede(v)).sort((x, y) => x.data < y.data ? 1 : x.data > y.data ? -1 : (x.created_at < y.created_at ? 1 : -1))
       .map(v => ({id:v.id, tipo:v.tipo, titolo:v.titolo, data:v.data, modalita:v.modalita, luogo:v.luogo, partecipanti:v.partecipanti, odg:v.odg, sintesi:v.sintesi, decisioni:v.decisioni, azioni:v.azioni, prossima:v.prossima, stato:v.stato, approvato_il:v.approvato_il, sez:v.sez, autore_nome:v.autore_nome, autore_ruolo:v.autore_ruolo, gruppo:v.gruppo, mio:v.owner_id === uid, updated_at:v.updated_at}));
     return {data:JSON.parse(JSON.stringify(out)), error:null};
+  }
+  // 29/11: appuntamenti dei piani della propria Sezione a cui l'email dell'utente è tra gli invitati (campo invm); db.sqlInviti = false = database non aggiornato
+  calInviti(anno, uid){
+    if(this.sqlInviti === false) return this.err('PGRST202', 'Could not find the function public.pee_cal_inviti');
+    const norm = t => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const me = this.t.pee_profili.find(x => x.user_id === uid); const u = this.users.find(x => x.id === uid);
+    const flag = !!(me && me.dashboard && me.dashboard.cos && me.dashboard.cos.membro === true);
+    if(!me || !(['cu', 'vcu', 'senior', 'cg', 'vcg', 'cds', 'vcds', 'pres', 'tes', 'coords', 'snr', 'cos'].includes(me.ruolo) || flag)) return this.err('P0001', 'Gli inviti ai piani li leggono le figure di Unità, di Gruppo e di Sezione.');
+    const sez = norm(me.sezione); if(!sez) return this.err('P0001', 'Nel tuo profilo manca la Sezione.');
+    const mail = String((u && u.email) || '').trim().toLowerCase(), y = anno || 2026, da = y + '-09-01', a2 = (y + 1) + '-08-31';
+    const iso = v => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : null;
+    const out = [];
+    for(const p of this.t.pee_piani){ if(p.owner_id === uid || !['gruppo', 'sezione', 'clan'].includes(p.tipo)) continue; const pr = this.t.pee_profili.find(x => x.user_id === p.owner_id) || {}; if(norm(pr.sezione) !== sez) continue;
+      (Array.isArray(p.data && p.data.cal) ? p.data.cal : []).forEach(o => { if(!o || typeof o !== 'object' || !Array.isArray(o.invm) || !mail || !o.invm.some(m => String(m).trim().toLowerCase() === mail)) return; const d1 = iso(o.d1), d2 = iso(o.d2); if(!d1 || d1 > a2 || (d2 || d1) < da) return;
+        out.push({origine:p.tipo, tipo:['riunione', 'uscita', 'bivacco', 'campo', 'consiglio', 'assemblea'].includes(o.tipo) ? o.tipo : 'altro', titolo:String(o.titolo || '').trim().slice(0, 100) || 'Senza titolo', data_da:d1, data_a:d2 && d2 > d1 ? d2 : null, gruppo:pr.gruppo || '', modo:['presenza', 'online'].includes(o.modo) ? o.modo : '', piano:String(p.titolo || '').slice(0, 100)}); }); }
+    out.sort((x, y2) => x.data_da < y2.data_da ? -1 : x.data_da > y2.data_da ? 1 : 0);
+    return {data:out, error:null};
   }
   calSezione(anno, uid){
     if(this.sqlCal === false) return this.err('PGRST202', 'Could not find the function public.pee_cal_sezione');

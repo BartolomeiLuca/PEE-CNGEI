@@ -25,6 +25,7 @@ await G.ev(() => pnCalInvTutti(PN.d.cal[0].id)); await sleep(300);
 ok(await G.ev(() => JSON.stringify(PN.d.cal[0].inv) === '["Bea Verdi","Gino Neri"]'), '«Tutti»: aggiunge chi manca');
 await G.ev(() => pnCalInv(PN.d.cal[0].id, 0)); await sleep(300);
 ok(await G.ev(() => JSON.stringify(PN.d.cal[0].inv) === '["Bea Verdi"]'), 'secondo tocco: toglie');
+ok(await G.ev(() => JSON.stringify(PN.d.cal[0].invm) === '["bea@x.it"]'), 'le email degli invitati (invm) seguono: chi è tolto esce, chi non ha email resta solo nome');
 // l'invitato non esce dal piano: l'evento sale al calendario di Sezione solo con titolo/date/tipo
 await G.ev(() => { pnCalSet(PN.d.cal[0].id, 'tipo', 'uscita'); pnCalSet(PN.d.cal[0].id, 'titolo', 'Uscita di Gruppo', true); pnCalSet(PN.d.cal[0].id, 'd1', '2027-02-10'); }); await sleep(2500);
 const pi = db.t.pee_piani[0]; ok(pi && pi.data.cal[0].inv.length === 1 && pi.data.cal[0].inv[0] === 'Bea Verdi', 'invitati salvati nel piano');

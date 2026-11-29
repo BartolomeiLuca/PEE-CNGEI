@@ -16378,6 +16378,7 @@ const PIANI = {
   async richiesteClan(){ const {data, error} = await CL.sb.rpc('pee_richieste_al_clan'); if(error) throw error; return Array.isArray(data) ? data : []; },
   // Progetti di Clan (anche in bozza) della mia Sezione, per chi guida la Sezione: solo obiettivi e «Disponibilità e prospettive» (funzione in sola lettura)
   // il Senior legge il Progetto di Clan deliberato della sua Sezione (intero, in sola lettura), senza essere invitato
+  async calInviti(anno){ const {data, error} = await CL.sb.rpc('pee_cal_inviti', {p_anno:anno}); if(error) throw error; return Array.isArray(data) ? data : []; },
   async calSezione(anno){ const {data, error} = await CL.sb.rpc('pee_cal_sezione', {p_anno:anno}); if(error) throw error; return Array.isArray(data) ? data : []; },
   async pdcSenior(){ const {data, error} = await CL.sb.rpc('pee_pdc_per_senior'); if(error) throw error; return Array.isArray(data) ? data : []; },
   async pdcSezione(){ const {data, error} = await CL.sb.rpc('pee_pdc_della_mia_sezione'); if(error) throw error; return Array.isArray(data) ? data : []; },
@@ -19016,6 +19017,8 @@ async function calsCarica(){
   const C = SH._cals, p = SH.prof || {};
   C.st = 'no'; C.rows = []; C.msg = '';
   if(calSezOk(p)){ try{ C.rows = await PIANI.calSezione(C.anno); C.st = 'ok'; }catch(e){ C.st = /PGRST202|Could not find|schema cache|42883/i.test(String((e && (e.code || '')) + ' ' + (e && e.message || ''))) ? 'old' : 'err'; C.msg = pianoErr(e); } }
+  C.inv = []; C.invSt = '';
+  if(calSezOk(p)){ try{ C.inv = await PIANI.calInviti(C.anno); C.invSt = 'ok'; }catch(e){ C.invSt = /PGRST202|Could not find|schema cache|42883/i.test(String((e && (e.code || '')) + ' ' + (e && e.message || ''))) ? 'old' : 'err'; } }
   C.mine = [];
   try{
     const l = await PIANI.elenco(); const me = CL.user.id;
@@ -19026,33 +19029,61 @@ async function calsCarica(){
 async function calsPage(){
   const r = $('sh-root');
   r.innerHTML = top(true) + `<main class="sh-wrap"><p class="sh-sub" role="status">Apro i calendari…</p></main>`;
-  SH._cals = {anno:annoScoutStart(), f:'all', rows:[], mine:[], st:'', msg:''};
+  SH._cals = {anno:annoScoutStart(), f:'all', rows:[], inv:[], invSt:'', mine:[], st:'', msg:'', liv:{unita:true, gruppo:true, clan:true, sezione:true}};
   await calsCarica(); if(SH.view !== 'calendari') return; calsDraw();
 }
 function calsConflitti(L){
   const by = {}; L.filter(x => (x.origine === 'gruppo' || x.origine === 'unita') && ['uscita', 'bivacco', 'campo'].includes(x.tipo) && calsIso(x.data_da)).forEach(x => { (by[calsWk(calsIso(x.data_da))] = by[calsWk(calsIso(x.data_da))] || []).push(x); });
   return Object.keys(by).sort().map(k => ({k, L:by[k], g:[...new Set(by[k].map(calsKey))]})).filter(c => c.g.length > 1);
 }
-function calsSezHTML(){
-  const C = SH._cals, E = esc, p = SH.prof || {};
-  let h = `<section class="pn-card" aria-labelledby="cs-t"><h2 class="pn-h" id="cs-t">Calendario della Sezione</h2>`;
+const CAL_LIV = [['unita', 'Unità', '#2f7d5b'], ['gruppo', 'Gruppo', '#b0482f'], ['clan', 'Clan', '#7a3f8f'], ['sezione', 'Sezione', '#2C3E7A']];
+const calsLivDi = k => CAL_LIV.find(q => q[0] === k) || CAL_LIV[1];
+// Tutti gli appuntamenti che il ruolo può vedere, in una lista sola: la parte pubblica di ogni livello (server), i piani propri o condivisi con te per intero e gli inviti.
+// Lo stesso appuntamento arriva da più parti: si tiene la versione più ricca (piano > invito > pubblico).
+function calsTutti(){
+  const C = SH._cals, y = C.anno, da = y + '-09-01', a2 = (y + 1) + '-08-31', mioGr = (SH.prof || {}).gruppo || '', out = new Map();
+  const put = (x, rango) => { const k = [x.lv, x.tipo, x.titolo, x.d1, x.d2 || ''].join('|'), o = out.get(k);
+    if(!o || rango > o.rango){ if(o && !x.gruppo) x.gruppo = o.gruppo; if(o && !x.unita) x.unita = o.unita; if(o && !x.branca) x.branca = o.branca; out.set(k, Object.assign(x, {rango})); }
+    else if(o && !o.gruppo && x.gruppo) o.gruppo = x.gruppo; };
+  C.rows.forEach(r => { const d1 = calsIso(r.data_da); if(d1) put({lv:r.origine, tipo:r.tipo, titolo:r.titolo, d1, d2:calsIso(r.data_a), gruppo:r.gruppo || '', unita:r.unita || '', branca:r.branca || '', src:'pub'}, 1); });
+  (C.inv || []).forEach(r => { const d1 = calsIso(r.data_da); if(d1) put({lv:r.origine, tipo:r.tipo, titolo:r.titolo, d1, d2:calsIso(r.data_a), gruppo:r.gruppo || '', unita:'', branca:'', src:'invito', modo:r.modo || '', piano:r.piano || ''}, 2); });
+  (C.mine || []).forEach(({x, mio, cal}) => cal.forEach(e => { const d1 = calsIso(e.d1); if(!d1 || d1 > a2 || (calsIso(e.d2) || d1) < da) return;
+    put({lv:x.tipo, tipo:e.tipo, titolo:String(e.titolo || '').trim().slice(0, 100) || 'Senza titolo', d1, d2:calsIso(e.d2) > d1 ? calsIso(e.d2) : '', gruppo:mio && x.tipo === 'gruppo' ? mioGr : '', unita:'', branca:'', src:'piano', ris:!!e.ris, modo:e.modo || '', piano:x.titolo || '', pid:x.id, mio}, 3); }));
+  return [...out.values()].sort((a, b) => a.d1 < b.d1 ? -1 : a.d1 > b.d1 ? 1 : a.tipo < b.tipo ? -1 : a.tipo > b.tipo ? 1 : a.titolo < b.titolo ? -1 : 1);
+}
+const calsGrKey = x => (x.lv === 'gruppo' || x.lv === 'unita') ? 'g:' + String(x.gruppo || '').trim().toLowerCase() : '';
+const calsChiTxt = x => x.lv === 'sezione' ? 'Sezione' : x.lv === 'clan' ? 'Clan' : x.lv === 'unita' ? [x.unita || CAL_BN[x.branca] || 'Unità', x.gruppo ? grpLabel(x.gruppo) : ''].filter(Boolean).join(' · ') : (x.gruppo ? grpLabel(x.gruppo) : 'Gruppo');
+// sovrapposizioni tra gli appuntamenti che riguardano te (piani tuoi o condivisi con te, inviti): stessi giorni, appuntamenti diversi
+function calsSovrap(L){
+  const P = L.filter(x => x.src !== 'pub'), out = [];
+  for(let i = 0; i < P.length && out.length < 8; i++) for(let j = i + 1; j < P.length && out.length < 8; j++){ const a = P[i], b = P[j];
+    if(a.d1 <= (b.d2 || b.d1) && b.d1 <= (a.d2 || a.d1)) out.push([a, b]); }
+  return out;
+}
+function calsUniHTML(){
+  const C = SH._cals, E = esc, p = SH.prof || {}, y = C.anno, clanSolo = p.ruolo === 'snr';
   if(!calSezOk(p)) return '';
-  if(C.st === 'old') return h + `<p class="sh-hint" style="margin:0">Il calendario della Sezione sarà disponibile dopo l’aggiornamento del database (script SQL del 28 novembre «Calendario della Sezione»).</p></section>`;
-  if(C.st === 'err') return h + `<p class="sh-msg err" role="alert" style="display:block;margin:0">${E(C.msg || 'Non riesco a leggere il calendario della Sezione.')}</p></section>`;
-  const y = C.anno;
-  h += `<p class="sh-hint" style="margin:0">${p.ruolo === 'snr' ? 'Come Senior vedi gli appuntamenti del Clan.' : 'Gli appuntamenti pubblicati dai Piani di Gruppo, dal Progetto di Sezione, dal Progetto di Clan e dalle Unità. Solo titolo, date e di chi sono: niente note e niente nomi.'} Si scrivono nei calendari dei piani e dei progetti; qui si legge.</p>
+  let h = `<section class="pn-card" aria-labelledby="cs-t"><h2 class="pn-h" id="cs-t">Il calendario</h2>`;
+  if(C.st === 'err') h += `<p class="sh-msg err" role="alert" style="display:block;margin:0">${E(C.msg || 'Non riesco a leggere il calendario della Sezione.')}</p>`;
+  h += `<p class="sh-hint" style="margin:0">${clanSolo ? 'Come Senior vedi gli appuntamenti del Clan.' : 'Tutto ciò che ti riguarda, in un posto solo: gli appuntamenti pubblicati da Unità, Gruppi, Clan e Sezione (solo titolo, date e di chi sono), i calendari dei tuoi piani per intero e le riunioni a cui sei invitato. Accendi e spegni i livelli per vedere le sovrapposizioni o per averlo pulito.'}</p>
     <div class="pn-seg" role="group" aria-label="Anno scout">${[y - 1, y, y + 1].map(k => `<button type="button" class="pn-segb${k === y ? ' on' : ''}" aria-pressed="${k === y}" onclick="calsAnno(${k})">${E(annoScoutTxt(k))}</button>`).join('')}</div>`;
-  const chiavi = []; C.rows.forEach(x => { const k = calsKey(x); if(!chiavi.some(q => q[0] === k)) chiavi.push([k, x.origine === 'unita' || x.origine === 'gruppo' ? (x.gruppo ? grpLabel(x.gruppo) : 'Gruppo') : calsChi(x)]); });
-  if(chiavi.length > 1) h += `<div class="pn-seg" role="group" aria-label="Di chi sono gli appuntamenti"><button type="button" class="pn-segb${C.f === 'all' ? ' on' : ''}" aria-pressed="${C.f === 'all'}" onclick="calsF('all')">Tutti</button>${chiavi.map(([k, t]) => `<button type="button" class="pn-segb${C.f === k ? ' on' : ''}" aria-pressed="${C.f === k}" onclick="calsF(${E(JSON.stringify(k)).replace(/&quot;/g, '&#34;')})">${E(t)}</button>`).join('')}</div>`;
-  const L = C.rows.filter(x => calsIso(x.data_da) && (C.f === 'all' || calsKey(x) === C.f));
-  const conf = calsConflitti(L);
-  if(conf.length) h += `<div class="sh-msg" role="note" style="display:block;margin:0"><b>Da guardare</b> · nello stesso fine settimana ci sono appuntamenti di Gruppi diversi. Non è un divieto: è uno spunto per sentirvi.<ul style="margin:6px 0 0;padding-left:20px">${conf.slice(0, 8).map(c => `<li>${E(giData(c.k))}: ${c.L.map(x => E(calsChi(x) + ' (' + calsTipoLab(x.tipo, x.origine) + ': ' + x.titolo + ')')).join(' · ')}</li>`).join('')}</ul></div>`;
-  if(!L.length){ h += `<p class="sh-sub" style="margin:0">Nessun appuntamento pubblicato per ${E(annoScoutTxt(y))}${C.f !== 'all' ? ' con questo filtro' : ''}. Compaiono da soli quando un piano o un’Unità segna uscite, bivacchi, campi o consigli con una data.</p></section>`; return h; }
+  const T = calsTutti().filter(x => !clanSolo || x.lv === 'clan'), livs = CAL_LIV.filter(q => !clanSolo || q[0] === 'clan');
+  const n = k => T.filter(x => x.lv === k).length;
+  h += `<div class="pn-seg" role="group" aria-label="Livelli">${livs.map(([k, t, c]) => `<button type="button" class="pn-segb${C.liv[k] ? ' on' : ''}" id="cs-l-${k}" aria-pressed="${!!C.liv[k]}" onclick="calsLiv('${k}')"><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c};margin-right:6px"></span>${E(t)} (${n(k)})</button>`).join('')}</div>`;
+  const grup = []; T.forEach(x => { const k = calsGrKey(x); if(k && !grup.some(q => q[0] === k)) grup.push([k, x.gruppo ? grpLabel(x.gruppo) : 'Gruppo']); });
+  if(grup.length > 1) h += `<div class="pn-seg" role="group" aria-label="Di quale Gruppo"><button type="button" class="pn-segb${C.f === 'all' ? ' on' : ''}" aria-pressed="${C.f === 'all'}" onclick="calsF('all')">Tutti i Gruppi</button>${grup.map(([k, t]) => `<button type="button" class="pn-segb${C.f === k ? ' on' : ''}" aria-pressed="${C.f === k}" onclick="calsF('${E(k).replace(/'/g, '&#39;')}')">${E(t)}</button>`).join('')}</div>`;
+  if(C.st === 'old') h += `<p class="sh-hint" style="margin:0">La parte pubblica dei calendari sarà disponibile dopo l’aggiornamento del database (script SQL del 28 novembre «Calendario della Sezione»).</p>`;
+  if(C.invSt === 'old') h += `<p class="sh-hint" style="margin:0">Le riunioni a cui sei invitato compariranno dopo l’aggiornamento del database (script SQL del 29 novembre «Calendario: inviti»).</p>`;
+  const L = T.filter(x => C.liv[x.lv] && (C.f === 'all' || !calsGrKey(x) || calsGrKey(x) === C.f));
+  const conf = calsConflitti(L.map(x => ({origine:x.lv, tipo:x.tipo, titolo:x.titolo, data_da:x.d1, gruppo:x.gruppo, unita:x.unita, branca:x.branca}))), sov = calsSovrap(L);
+  if(conf.length) h += `<div class="sh-msg" role="note" style="display:block;margin:0"><b>Da guardare</b> · nello stesso fine settimana ci sono appuntamenti di Gruppi diversi. Non è un divieto: è uno spunto per sentirvi.<ul style="margin:6px 0 0;padding-left:20px">${conf.slice(0, 8).map(c => `<li>${E(giData(c.k))}: ${c.L.map(x => E(x.titolo) + ' (' + E(calsChi(x)) + ')').join(' · ')}</li>`).join('')}</ul></div>`;
+  if(sov.length) h += `<div class="sh-msg" role="note" id="cs-sov" style="display:block;margin:0"><b>Si sovrappongono</b> · tra i tuoi piani e i tuoi inviti ci sono appuntamenti negli stessi giorni.<ul style="margin:6px 0 0;padding-left:20px">${sov.map(([a, b]) => `<li>${E(a.titolo)} (${E(giData(a.d1))}) e ${E(b.titolo)} (${E(giData(b.d1))})</li>`).join('')}</ul></div>`;
+  if(!L.length){ h += `<p class="sh-sub" style="margin:0">${livs.some(q => C.liv[q[0]]) ? 'Nessun appuntamento per ' + E(annoScoutTxt(y)) + (C.f !== 'all' ? ' con questo filtro' : '') + '. Compaiono da soli quando un piano o un’Unità segna uscite, bivacchi, campi o consigli con una data.' : 'Hai spento tutti i livelli: accendine uno.'}</p></section>`; return h; }
   let cur = '';
-  L.forEach(x => { const d = calsIso(x.data_da), m = d.slice(0, 7);
+  L.forEach(x => { const m = x.d1.slice(0, 7), liv = calsLivDi(x.lv), tp = pnCalCol(x.tipo);
     if(m !== cur){ if(cur) h += '</div>'; cur = m; h += `<div class="cal-mese"><h3>${E(PN_MESI_N[Number(m.slice(5, 7)) - 1].replace(/^./, c => c.toUpperCase()) + ' ' + m.slice(0, 4))}</h3>`; }
-    const f = calsIso(x.data_a), c = pnCalCol(x.tipo);
-    h += `<div class="pn-row" style="border-left:6px solid ${c};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${E(calsDt(d))}${f ? `<div class="sh-hint" style="margin:0">→ ${E(calsDt(f))}</div>` : ''}</div><div style="min-width:0"><b>${E(x.titolo)}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${c}">${E(calsTipoLab(x.tipo, x.origine))}</span> · ${E(calsChi(x))}</div></div></div>`; });
+    const f = x.d2, extra = [x.src === 'invito' ? 'Tra gli invitati' : '', x.ris ? 'Riservato' : '', x.modo === 'online' ? 'online' : x.modo === 'presenza' ? 'in presenza' : ''].filter(Boolean).join(' · ');
+    h += `<div class="pn-row cs-r" data-lv="${E(x.lv)}" style="border-left:6px solid ${liv[2]};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${E(calsDt(x.d1))}${f ? `<div class="sh-hint" style="margin:0">→ ${E(calsDt(f))}</div>` : ''}</div><div style="min-width:0"><b>${E(x.titolo)}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${liv[2]}">${E(liv[1])}</span> · <span style="font-weight:800;color:${tp}">${E(calsTipoLab(x.tipo, x.lv))}</span> · ${E(calsChiTxt(x))}${extra ? ' · ' + E(extra) : ''}${x.src !== 'pub' && x.piano ? ' · ' + E(x.piano) : ''}</div></div>${x.pid ? `<button class="sh-btn sm gh" type="button" style="margin-left:auto" onclick="calsPiano('${E(x.pid)}')">Apri</button>` : ''}</div>`; });
   if(cur) h += '</div>';
   return h + `</section>`;
 }
@@ -19066,10 +19097,11 @@ function calsMieiHTML(){
 }
 function calsDraw(){
   const r = $('sh-root'); if(!r || SH.view !== 'calendari') return;
-  r.innerHTML = top(true) + `<main class="sh-wrap"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">Calendari</h1><button class="sh-btn sm gh" type="button" style="margin-left:auto" onclick="shGoHome()">Torna ai progetti</button></div>${calsSezHTML()}${calsMieiHTML()}</main>`;
+  r.innerHTML = top(true) + `<main class="sh-wrap"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">Calendari</h1><button class="sh-btn sm gh" type="button" style="margin-left:auto" onclick="shGoHome()">Torna ai progetti</button></div>${calsUniHTML()}${calsMieiHTML()}</main>`;
 }
 window.calsAnno = async function(y){ const C = SH._cals; if(!C) return; C.anno = y; C.f = 'all'; await calsCarica(); calsDraw(); };
 window.calsF = function(k){ if(!SH._cals) return; SH._cals.f = k; calsDraw(); };
+window.calsLiv = function(k){ const C = SH._cals; if(!C || !(k in C.liv)) return; C.liv[k] = !C.liv[k]; calsDraw(); const b = $('cs-l-' + k); if(b) b.focus(); };
 window.calsPiano = function(id){ PN.goto = 'cal'; PN.rip = false; show('piano', id); };
 // ── Verbali delle riunioni degli adulti (27/11 sera): dallo staff di Unità al Comitato di Sezione. Integrano il libro dei verbali, non lo sostituiscono. ──
 const VERB_RUOLI = ['cu', 'vcu', 'senior', 'cg', 'vcg', 'cds', 'vcds', 'pres', 'tes', 'coords', 'cos'];
@@ -20942,15 +20974,22 @@ function pnCalInvHTML(e, dis){
   const extra = inv.filter(x => !L.some(r => r.nome === x));
   return `<details class="pn-inv" style="margin-top:6px"${n ? ' open' : ''}><summary>Invitati${n ? ' (' + n + ')' : ''}</summary><div class="pn-chips" role="group" aria-label="Invitati">${L.map((r, i) => `<button type="button" class="pn-chip sm${inv.includes(r.nome) ? ' on' : ''}" aria-pressed="${inv.includes(r.nome) ? 'true' : 'false'}" onclick="pnCalInv('${id}',${i})"${dis}>${E(r.nome)}</button>`).join('')}${extra.map(x => `<span class="pn-chip sm on">${E(x)}</span>`).join('')}${dis ? '' : `<button type="button" class="pn-chip sm" onclick="pnCalInvTutti('${id}')">Tutti</button>`}</div></details>`;
 }
+// le email degli invitati (campo invm): servono al server per far vedere l'appuntamento a chi è invitato. Le persone senza email restano solo come nome.
+function pnCalInvMail(e){
+  const L = pnPerTutte(), inv = Array.isArray(e.inv) ? e.inv : [], tab = new Set(L.map(r => String(r.mail || '').trim().toLowerCase()).filter(Boolean));
+  const keep = (Array.isArray(e.invm) ? e.invm : []).filter(m => typeof m === 'string' && !tab.has(m.trim().toLowerCase()));
+  const sel = L.filter(r => inv.includes(r.nome) && r.mail).map(r => String(r.mail).trim().toLowerCase());
+  e.invm = [...new Set(keep.map(m => m.trim().toLowerCase()).concat(sel))].filter(m => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)).slice(0, 60);
+}
 window.pnCalInv = function(id, i){
   const e = (PN.d.cal || []).find(x => x.id === id), r = pnPerTutte()[i]; if(!e || !r || !pnTutto()) return;
   const inv = Array.isArray(e.inv) ? e.inv.slice() : [], k = inv.indexOf(r.nome); if(k >= 0) inv.splice(k, 1); else if(inv.length < 60) inv.push(r.nome);
-  e.inv = inv; pnTouch(); pnRender();
+  e.inv = inv; pnCalInvMail(e); pnTouch(); pnRender();
 };
 window.pnCalInvTutti = function(id){
   const e = (PN.d.cal || []).find(x => x.id === id); if(!e || !pnTutto()) return;
   const inv = Array.isArray(e.inv) ? e.inv.slice() : []; pnPerTutte().forEach(r => { if(!inv.includes(r.nome) && inv.length < 60) inv.push(r.nome); });
-  e.inv = inv; pnTouch(); pnRender();
+  e.inv = inv; pnCalInvMail(e); pnTouch(); pnRender();
 };
 window.pnCalDel = function(id){ if(!pnTutto()) return; const e = PN.d.cal.find(x => x.id === id); if(e && ((e.titolo || '') + (e.nota || '')).trim() && !confirm('Eliminare questo appuntamento?')) return; PN.d.cal = PN.d.cal.filter(x => x.id !== id); pnTouch(); pnRender(); };
 // ── Chi fa parte (28/11 sera): le persone degli organi, dentro il piano. Per il Gruppo anche lo staff delle Unità che hanno autorizzato il Capo Gruppo ──
