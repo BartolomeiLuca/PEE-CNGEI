@@ -360,7 +360,7 @@ export class FakeDB {
     if(tipo === 'cdg') return ['cg', 'vcg'].includes(pr.ruolo) && !!g;
     if(tipo === 'rica' || tipo === 'cosez') return ['cds', 'vcds'].includes(pr.ruolo);
     if(tipo === 'cos') return ['cds', 'pres'].includes(pr.ruolo);   // 28/11 sera: il COS lo scrivono solo Commissario e Presidente
-    if(tipo === 'clan') return pr.ruolo === 'coords';   // 29/11: Consiglio di Clan
+    if(tipo === 'clan') return pr.ruolo === 'coords';   // 29/11: Riunione di Clan
     return false; }
   verbPrima(uid, r, old){
     const pr = this.t.pee_profili.find(x => x.user_id === uid), u = this.users.find(x => x.id === uid);
@@ -422,7 +422,7 @@ export class FakeDB {
       if(v.tipo === 'rica') return ['cu', 'vcu', 'senior', 'cg', 'vcg', 'coords', 'cds', 'vcds'].includes(m);
       if(v.tipo === 'cosez') return ['cg', 'vcg', 'coords', 'cds', 'vcds'].includes(m);
       if(v.tipo === 'cos') return cos || v.sez;
-      if(v.tipo === 'clan') return ['coords', 'cds', 'vcds', 'pres'].includes(m) || (m === 'snr' && !v.riservato); return false; };
+      if(v.tipo === 'clan') return !v.riservato || ['coords', 'cds', 'vcds', 'pres'].includes(m); return false; };
     const inAnno = v => anno == null || (v.data >= anno + '-09-01' && v.data <= (anno + 1) + '-08-31');
     const out = this.t.pee_verbali.filter(v => inAnno(v) && vede(v)).sort((x, y) => x.data < y.data ? 1 : x.data > y.data ? -1 : (x.created_at < y.created_at ? 1 : -1))
       .map(v => ({id:v.id, tipo:v.tipo, titolo:v.titolo, data:v.data, modalita:v.modalita, luogo:v.luogo, partecipanti:v.partecipanti, odg:v.odg, sintesi:v.sintesi, decisioni:v.decisioni, azioni:v.azioni, prossima:v.prossima, stato:v.stato, approvato_il:v.approvato_il, sez:v.sez, autore_nome:v.autore_nome, autore_ruolo:v.autore_ruolo, gruppo:v.gruppo, riservato:!!v.riservato, riaperture:v.riaperture || [], mio:v.owner_id === uid, updated_at:v.updated_at}));

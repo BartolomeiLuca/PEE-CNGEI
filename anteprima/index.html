@@ -19189,7 +19189,7 @@ window.calsScheda = function(aid, uid, md){
 const VERB_RUOLI = ['cu', 'vcu', 'senior', 'cg', 'vcg', 'cds', 'vcds', 'pres', 'tes', 'coords', 'cos'];
 const verbOk = p => !!p && !!String(p.sezione || '').trim();   // tutti gli iscritti di una Sezione: chi non scrive né legge per ruolo vede solo i verbali del Comitato aperti a tutta la Sezione
 const VERB_DEMO = false;   // finché l’app è uno strumento dimostrativo con iscrizione libera: riga d’avviso ben visibile (si toglie quando passa sul portale)
-const VERB_TIPI = {staff:'Riunione di staff', cdg:'Consiglio di Gruppo', rica:'Riunione dei Capi (RiCa)', cosez:'Consiglio di Sezione', cos:'Comitato di Sezione (COS)', clan:'Consiglio di Clan'};
+const VERB_TIPI = {staff:'Riunione di staff', cdg:'Consiglio di Gruppo', rica:'Riunione dei Capi (RiCa)', cosez:'Consiglio di Sezione', cos:'Comitato di Sezione (COS)', clan:'Riunione di Clan'};
 const VERB_COL = {clan:'#8a4f9e', staff:'#2f7d5b', cdg:'#b0482f', rica:'#4a6b8a', cosez:'#7a3f8f', cos:'#2C3E7A'};
 const VERB_RL = {cu:'Capo Unità', vcu:'Vice Capo Unità', senior:'Senior in Servizio', cg:'Capo Gruppo', vcg:'Vice Capo Gruppo', cds:'Commissario', vcds:'Vice Commissario', pres:'Presidente', tes:'Tesoriere', coords:'Coordinatore Senior', cos:'Comitato di Sezione', volontario:'Comitato di Sezione'};
 const VERB_STATI = [['bozza', 'Bozza: la vedi solo tu'], ['condiviso', 'Condiviso: lo leggono le persone indicate'], ['approvato', 'Approvato: non si modifica più']];
@@ -19199,7 +19199,7 @@ function verbTipiPer(p){
   if(['cds', 'vcds', 'coords'].includes(r) || (['cu', 'vcu', 'senior', 'cg', 'vcg'].includes(r) && gr)) L.push('staff');
   if(['cg', 'vcg'].includes(r) && gr) L.push('cdg');
   if(['cds', 'vcds'].includes(r)) L.push('rica', 'cosez');
-  if(r === 'coords') L.push('clan');   // 29/11: lo staff del Clan è il Consiglio di Clan (un solo consiglio); i verbali «staff» di prima restano leggibili
+  if(r === 'coords') L.push('clan');   // 29/11: lo staff del Clan è la Riunione di Clan (una sola riunione); i verbali «staff» di prima restano leggibili
   if(['cds', 'pres'].includes(r)) L.push('cos');   // il COS lo scrivono Commissario e Presidente; Tesoriere e membri lo leggono
   return L;
 }
@@ -19207,7 +19207,7 @@ const verbTipoLab = (tipo, ruolo) => tipo !== 'staff' ? (VERB_TIPI[tipo] || 'Ver
 function verbChiVede(tipo, ruolo, sez, riserv){
   if(tipo === 'staff') return ['cu', 'vcu', 'senior'].includes(ruolo) ? 'il Capo Gruppo e il Vice del tuo Gruppo, il Commissario e il Vice Commissario' : ['cds', 'vcds'].includes(ruolo) ? 'il Presidente' : 'il Commissario e il Vice Commissario';
   if(tipo === 'cdg') return 'tutti gli adulti del Gruppo, il Commissario e il Vice Commissario';
-  if(tipo === 'clan') return riserv ? 'il Coordinatore Senior, il Commissario, il Vice Commissario e il Presidente (non i Senior: l’hai segnato «Riservato»)' : 'il Coordinatore Senior, il Commissario, il Vice Commissario, il Presidente e tutti i Senior della Sezione';
+  if(tipo === 'clan') return riserv ? 'il Coordinatore Senior, il Commissario, il Vice Commissario e il Presidente (nessun altro: l’hai segnato «Riservato»)' : 'tutta la Sezione: il Clan è fatto da tutti i soci maggiorenni';
   if(tipo === 'rica') return 'tutti i Capi della Sezione, il Coordinatore Senior, il Commissario e il Vice Commissario';
   if(tipo === 'cosez') return 'i Capi Gruppo e i Vice, il Coordinatore Senior, il Commissario e il Vice Commissario';
   return sez ? 'tutti gli adulti della Sezione' : 'il Commissario, il Presidente, il Tesoriere e le persone scritte nel COS (Progetto di Sezione → Chi fa parte), che lo leggono soltanto';
@@ -19268,7 +19268,7 @@ window.verbPersTutti = function(){
 function verbErr(e){
   const m = String(e && (e.message || e.code) || e), c = String(e && e.code || '');
   if(c === 'PGRST202' || c === '42P01' || c === 'PGRST205' || /pee_verbali/i.test(m) && /(does not exist|schema cache|Could not find)/i.test(m)) return 'I verbali saranno disponibili dopo l’aggiornamento del database (script SQL del 28 novembre «Verbali»).';
-  if(/pee_verbali_tipo_ck|riservato/i.test(m) || (/check constraint/i.test(m) && /tipo/i.test(m))) return 'Il Consiglio di Clan sarà disponibile dopo l’aggiornamento del database (script SQL del 29 novembre «Consiglio di Clan e riaperture»).';
+  if(/pee_verbali_tipo_ck|riservato/i.test(m) || (/check constraint/i.test(m) && /tipo/i.test(m))) return 'La Riunione di Clan sarà disponibile dopo l’aggiornamento del database (script SQL del 29 novembre «Riunione di Clan e riaperture»).';
   if(/approvato non si modifica/i.test(m)) return 'Il verbale approvato non si modifica: riaprilo prima.';
   if(/non puoi scrivere questo tipo/i.test(m)) return 'Con il tuo ruolo non puoi scrivere questo tipo di verbale.';
   if(/manca la Sezione/i.test(m)) return 'Nel tuo profilo manca la Sezione.';
@@ -19337,7 +19337,7 @@ async function verbPage(){
   const ap = SH._verbApri; SH._verbApri = ''; SH._verbDir = !!SH._verbRit;
   if(ap){ const v = SH._verb.rows.find(x => x.id === ap); if(v){ if(verbPuoMod(v)) window.verbModifica(ap); else window.verbApri(ap); } }
 }
-const verbRiga = v => `<div class="pn-row" style="border-left:6px solid ${VERB_COL[v.tipo] || '#555'};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${esc(giData(v.data))}</div><div style="min-width:0"><b>${esc(v.titolo || verbTipoLab(v.tipo, v.autore_ruolo))}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${VERB_COL[v.tipo] || '#555'}">${esc(verbTipoLab(v.tipo, v.autore_ruolo))}</span> · ${esc(verbModoTxt(v.modalita))} · ${esc(VERB_STL[v.stato] || v.stato)}${v.tipo === 'cos' && v.sez ? ' · aperto a tutta la Sezione' : ''}${v.tipo === 'clan' ? (v.riservato ? ' · riservato agli adulti' : ' · lo leggono anche i Senior') : ''}${(v.riaperture || []).length ? ' · riaperto' : ''}${v.mio ? '' : ' · di ' + esc([v.autore_nome, VERB_RL[v.autore_ruolo], v.tipo !== 'cos' && v.gruppo ? grpLabel(v.gruppo) : ''].filter(Boolean).join(', '))}</div></div><button class="sh-btn sm gh" type="button" style="margin-left:auto" aria-label="Apri il verbale ${esc(v.titolo || '')} del ${esc(giData(v.data))}" onclick="verbApri('${esc(v.id)}')">Apri</button></div>`;
+const verbRiga = v => `<div class="pn-row" style="border-left:6px solid ${VERB_COL[v.tipo] || '#555'};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${esc(giData(v.data))}</div><div style="min-width:0"><b>${esc(v.titolo || verbTipoLab(v.tipo, v.autore_ruolo))}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${VERB_COL[v.tipo] || '#555'}">${esc(verbTipoLab(v.tipo, v.autore_ruolo))}</span> · ${esc(verbModoTxt(v.modalita))} · ${esc(VERB_STL[v.stato] || v.stato)}${v.tipo === 'cos' && v.sez ? ' · aperto a tutta la Sezione' : ''}${v.tipo === 'clan' ? (v.riservato ? ' · riservato' : ' · lo legge tutta la Sezione') : ''}${(v.riaperture || []).length ? ' · riaperto' : ''}${v.mio ? '' : ' · di ' + esc([v.autore_nome, VERB_RL[v.autore_ruolo], v.tipo !== 'cos' && v.gruppo ? grpLabel(v.gruppo) : ''].filter(Boolean).join(', '))}</div></div><button class="sh-btn sm gh" type="button" style="margin-left:auto" aria-label="Apri il verbale ${esc(v.titolo || '')} del ${esc(giData(v.data))}" onclick="verbApri('${esc(v.id)}')">Apri</button></div>`;
 // righe filtrate (tipo + testo) e raggruppate per mese; il testo cerca in titolo, presenti, ordine del giorno, sintesi, decisioni, azioni e autore
 const verbNorm = t => String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function verbFiltra(){
@@ -19397,7 +19397,7 @@ function verbEdHTML(inl){
     ${ta('partecipanti', 'Chi c’era', 2, 'Nomi degli adulti presenti e di chi era assente')}<div id="vb-pers">${verbPersHTML()}</div><datalist id="vb-pers-dl">${(((V.pers || {})[e.tipo]) || []).map(r => `<option value="${E(r.nome)}">`).join('')}</datalist>${ta('odg', 'Ordine del giorno', 3, 'Un punto per riga')}${ta('sintesi', 'Cosa è emerso', 6, 'La discussione in sintesi')}${ta('decisioni', 'Decisioni', 3, 'Cosa si è deciso')}
     <div><h3 style="margin:0 0 6px;font-size:15px">Azioni</h3>${(e.azioni || []).map((a, i) => `<div class="vb-azr"><div><label class="sh-lb" for="vb-az-c-${i}">Cosa</label><input class="sh-in" id="vb-az-c-${i}" maxlength="400" value="${E(a.cosa || '')}" oninput="verbAz(${i},'cosa',this.value)"></div><div><label class="sh-lb" for="vb-az-w-${i}">Chi</label><input class="sh-in" id="vb-az-w-${i}" list="vb-pers-dl" maxlength="120" value="${E(a.chi || '')}" oninput="verbAz(${i},'chi',this.value)"></div><div><label class="sh-lb" for="vb-az-e-${i}">Entro</label><input class="sh-in" type="date" id="vb-az-e-${i}" value="${E(a.entro || '')}" onchange="verbAz(${i},'entro',this.value)"></div><button class="pn-ib" type="button" aria-label="Elimina l’azione ${i + 1}" onclick="verbAzDel(${i})">✕</button></div>`).join('')}<button class="pn-sug" type="button" id="vb-az-add" onclick="verbAzAdd()">+ Azione</button></div>
     <div style="max-width:260px"><label class="sh-lb" for="vb-prossima">Prossima riunione</label><input class="sh-in" type="date" id="vb-prossima" value="${E(e.prossima || '')}" onchange="verbSet('prossima',this.value)"></div>
-    ${e.tipo === 'clan' ? `<label class="pn-chip sm${e.riservato ? ' on' : ''}"><input type="checkbox" id="vb-ris" ${e.riservato ? 'checked' : ''} onchange="verbSet('riservato',this.checked,true)">Riservato: lo leggono solo gli adulti, non i Senior</label>` : ''}
+    ${e.tipo === 'clan' ? `<label class="pn-chip sm${e.riservato ? ' on' : ''}"><input type="checkbox" id="vb-ris" ${e.riservato ? 'checked' : ''} onchange="verbSet('riservato',this.checked,true)">Riservato: lo leggono solo il Coordinatore Senior, il Commissario, il Vice Commissario e il Presidente</label>` : ''}
     ${e.tipo === 'cos' ? `<label class="pn-chip sm${e.sez ? ' on' : ''}"><input type="checkbox" id="vb-sez" ${e.sez ? 'checked' : ''} onchange="verbSet('sez',this.checked,true)">Visibile a tutta la Sezione</label>` : ''}
     <div><label class="sh-lb" for="vb-stato">Stato</label><select class="sh-in" id="vb-stato" onchange="verbSet('stato',this.value,true)">${VERB_STATI.map(([k, t]) => `<option value="${k}"${e.stato === k ? ' selected' : ''}>${E(t)}</option>`).join('')}</select></div>
     ${e.stato === 'approvato' ? `<div style="max-width:260px"><label class="sh-lb" for="vb-appr">Approvato il</label><input class="sh-in" type="date" id="vb-appr" value="${E(e.approvato_il || giOggi())}" onchange="verbSet('approvato_il',this.value)"></div>` : ''}
@@ -21080,7 +21080,7 @@ window.pnDisDel = function(id){ if(!pnTutto()) return; const q = PN.d.disp.find(
 // per chi guida la Sezione: il Progetto di Clan (obiettivi e disponibilità), da portare nel Progetto di Sezione
 // ── Calendario del piano (27/11): appuntamenti per gli adulti. Salgono al calendario della Sezione (solo titolo, date, tipo) quelli che non sono riunioni e non sono «Riservati» ──
 const PN_CALT_ALL = [['riunione', 'Riunione', '#4a6b8a'], ['uscita', 'Uscita', '#2f7d5b'], ['bivacco', 'Bivacco', '#a0612b'], ['campo', 'Campo', '#7a3f8f'], ['consiglio', 'Consiglio', '#b0482f'], ['assemblea', 'Assemblea', '#8a6d00'], ['altro', 'Altro', '#555555']];
-function pnCalTipi(){ const t = PN.p && PN.p.tipo; return PN_CALT_ALL.filter(x => (x[0] !== 'assemblea' || t === 'sezione')).map(x => x[0] === 'consiglio' ? [x[0], t === 'clan' ? 'Consiglio di Clan' : t === 'gruppo' ? 'Consiglio di Gruppo' : 'Consiglio di Sezione', x[2]] : x); }
+function pnCalTipi(){ const t = PN.p && PN.p.tipo; return PN_CALT_ALL.filter(x => (x[0] !== 'assemblea' || t === 'sezione')).map(x => x[0] === 'consiglio' ? [x[0], t === 'clan' ? 'Riunione di Clan' : t === 'gruppo' ? 'Consiglio di Gruppo' : 'Consiglio di Sezione', x[2]] : x); }
 function pnCalTipoLab(k){ const x = pnCalTipi().find(q => q[0] === k) || PN_CALT_ALL.find(q => q[0] === k); return x ? x[1] : 'Evento'; }
 const pnCalCol = k => (PN_CALT_ALL.find(q => q[0] === k) || PN_CALT_ALL[6])[2];
 const pnCalOrd = () => ((PN.d && PN.d.cal) || []).filter(e => e && typeof e === 'object' && e.id).slice().sort((a, b) => { const x = a.d1 || '9999', y = b.d1 || '9999'; return x < y ? -1 : x > y ? 1 : 0; });
@@ -21090,7 +21090,7 @@ function pnCalDate(e){ if(!e.d1) return 'data da fissare'; return pnCalFine(e) ?
 const pnCalFine = e => !!(e.d1 && e.d2 && e.d2 > e.d1);
 function pnCalSug(){
   const t = PN.p.tipo, d = PN.d;
-  const base = t === 'clan' ? [['Consiglio di Clan', 'consiglio', 'Promemoria, non un obbligo: almeno ogni 2 mesi.'], ['Riunione di tutti i Senior', 'riunione', 'Una volta a trimestre.'], ['Incontro di primavera con i Rover e il Consiglio di Sezione', 'altro', 'Circa aprile, con i Rover dell’ultimo anno.']]
+  const base = t === 'clan' ? [['Riunione di Clan', 'consiglio', 'Promemoria, non un obbligo: almeno ogni 2 mesi.'], ['Riunione di tutti i Senior', 'riunione', 'Una volta a trimestre.'], ['Incontro di primavera con i Rover e il Consiglio di Sezione', 'altro', 'Circa aprile, con i Rover dell’ultimo anno.']]
     : t === 'sezione' ? [['Assemblea di Sezione', 'assemblea', ''], ['Consiglio di Sezione', 'consiglio', '']]
     : [['Riunione dei genitori', 'altro', ''], ['Campo estivo', 'campo', '']];
   return base.filter(x => !(d.cal || []).some(e => e.titolo === x[0]));

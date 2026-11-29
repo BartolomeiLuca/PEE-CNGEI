@@ -28,7 +28,7 @@ const run = async f => { try { await db.exec(fs.readFileSync(new URL('../' + f, 
 let e = await run('supabase_aggiornamento_28novembre_verbali.sql'); ok(!e, 'script verbali' + (e ? ': ' + e.message : ''));
 e = await run('supabase_aggiornamento_28novembre_verbali_2.sql'); ok(!e, 'script verbali_2' + (e ? ': ' + e.message : ''));
 e = await run('supabase_aggiornamento_28novembre_cos_da_tabella.sql'); ok(!e, 'script COS da tabella' + (e ? ': ' + e.message : ''));
-e = await run('supabase_aggiornamento_29novembre_consiglio_di_clan_e_riaperture.sql'); ok(!e, 'script Consiglio di Clan' + (e ? ': ' + e.message : ''));
+e = await run('supabase_aggiornamento_29novembre_consiglio_di_clan_e_riaperture.sql'); ok(!e, 'script Riunione di Clan' + (e ? ': ' + e.message : ''));
 e = await run('supabase_aggiornamento_29novembre_consiglio_di_clan_e_riaperture.sql'); ok(!e, 'si può rieseguire' + (e ? ': ' + e.message : ''));
 async function as(who, q, p = []){
   await db.exec(`set role ${who === 'anon' ? 'anon' : 'authenticated'}`); await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [who === 'anon' ? '' : U[who]]);
@@ -38,21 +38,21 @@ await P('snr2', 'snr', 'Pesaro', '');
 const ins = (who, tipo, extra) => { const x = Object.assign({tipo, titolo:'V ' + tipo + ' ' + who, data:'2027-03-10', stato:'condiviso'}, extra || {}); const k = Object.keys(x);
   return as(who, `insert into pee_verbali(${k.join(',')}) values (${k.map((_, i) => '$' + (i + 1)).join(',')}) returning id`, k.map(c => x[c])); };
 const lista = async w => { const r = await as(w, `select * from pee_verbali_lista()`); return r.err ? {err: r.err} : r.rows.map(x => x.titolo).sort(); };
-// scrivere il Consiglio di Clan: solo il Coordinatore Senior
+// scrivere la Riunione di Clan: solo il Coordinatore Senior
 for(const [chi, atteso] of [['coord', true], ['comm', false], ['pres', false], ['cg', false], ['cu', false], ['snr', false]]){
-  const r = await ins(chi, 'clan', {titolo:'Clan ' + chi}); ok(atteso ? !!(r.rows && r.rows.length) : !!r.err, chi + (atteso ? ': scrive' : ': NON scrive') + ' il Consiglio di Clan' + (r.err ? ' · ' + r.err : ''));
+  const r = await ins(chi, 'clan', {titolo:'Clan ' + chi}); ok(atteso ? !!(r.rows && r.rows.length) : !!r.err, chi + (atteso ? ': scrive' : ': NON scrive') + ' la Riunione di Clan' + (r.err ? ' · ' + r.err : ''));
 }
 await ins('coord', 'clan', {titolo:'Clan riservato', riservato:true}); await ins('coord', 'clan', {titolo:'Clan bozza', stato:'bozza'});
 await ins('coord', 'cdg', {titolo:'cdg del coord'});   // non permesso: nessun effetto
 const L = async c => JSON.stringify(await lista(c));
-for(const c of ['snr', 'snr2']) ok(await L(c) === JSON.stringify(['Clan coord']), c + ': il Senior legge il Consiglio di Clan non riservato, non la bozza, non il riservato · ' + await L(c));
+for(const c of ['snr', 'snr2', 'cg', 'cu', 'sis', 'tes']) ok(await L(c) === JSON.stringify(['Clan coord']), c + ': legge la Riunione di Clan non riservata, non la bozza, non il riservato · ' + await L(c));
 for(const c of ['coord']) ok((await lista(c)).length === 3, c + ': l’autore vede tutto il suo (3)');
 for(const c of ['comm', 'vcomm', 'pres']) ok(JSON.stringify(await lista(c)) === JSON.stringify(['Clan coord', 'Clan riservato']), c + ': legge anche il riservato, non la bozza · ' + await L(c));
-for(const c of ['cg', 'cu', 'sis', 'tes', 'volN', 'cgFano']) ok((await lista(c)).filter(t => /Clan/.test(t)).length === 0, c + ': non legge il Consiglio di Clan');
+for(const c of ['cgFano']) ok((await lista(c)).filter(t => /Clan/.test(t)).length === 0, c + ': di un’altra Sezione, non legge la Riunione di Clan');
 // un Senior di un'altra Sezione non lo legge
 await db.query(`update pee_profili set sezione = 'Fano' where user_id = $1`, [U.snr2]);
 ok((await lista('snr2')).length === 0, 'Senior di un’altra Sezione: niente'); await db.query(`update pee_profili set sezione = 'Pesaro' where user_id = $1`, [U.snr2]);
-// «riservato» conta solo per il Consiglio di Clan
+// «riservato» conta solo per la Riunione di Clan
 const r1 = await ins('comm', 'cosez', {titolo:'cosez riserv', riservato:true}); const rr = await as('comm', `select riservato from pee_verbali where id = $1`, [r1.rows[0].id]); ok(rr.rows[0].riservato === false, '«riservato» ignorato sugli altri tipi');
 // traccia di riapertura
 const a = await ins('coord', 'clan', {titolo:'Da riaprire', stato:'approvato', approvato_il:'2027-03-12'}); const id = a.rows[0].id;

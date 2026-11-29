@@ -32,7 +32,7 @@ await piano('cg', 'gruppo', {cal:[e('1', 'campo', 'Campo estivo', '2027-07-20', 
   tappe:[{id:'t1', anno:1, tipo:'cdg', data:'2026-12-15', fatta:false}, {id:'t2', anno:1, tipo:'meta', data:'2027-03-10'}, {id:'t3', anno:1, tipo:'cdg', data:''}]});
 await piano('cgFano', 'gruppo', {cal:[e('1', 'campo', 'Campo di Fano', '2027-07-20')]});
 await piano('comm', 'sezione', {cal:[e('1', 'assemblea', 'Assemblea di Sezione', '2027-03-20'), e('2', 'consiglio', 'Consiglio di Sezione', '2026-11-05')]});
-await piano('coord', 'clan', {cal:[e('1', 'consiglio', 'Consiglio di Clan', '2027-01-12'), e('2', 'uscita', 'Uscita del Clan', '2027-05-01', '2027-05-02', {ris:true})]});
+await piano('coord', 'clan', {cal:[e('1', 'consiglio', 'Riunione di Clan', '2027-01-12'), e('2', 'uscita', 'Uscita del Clan', '2027-05-01', '2027-05-02', {ris:true})]});
 await piano('comm', 'sezione', {cal:'non è una lista'}); await piano('comm', 'sezione', {});
 await piano('cg', 'gruppo', {cal:[e('1', 'campo', 'Campo estivo', '2027-07-20', '2027-07-28')]});   // duplicato (stesso evento)
 const us = (id, modello, testo, data, extra) => ({[id]:Object.assign({id, modello, testo, ax:{data, durata:'1'}, dest:'unita'}, extra || {})});
@@ -51,11 +51,11 @@ const cal = async (w, anno) => { const r = await as(w, `select * from pee_cal_se
 const tit = r => r.map(x => x.titolo);
 const iso = v => v instanceof Date ? v.toISOString().slice(0, 10) : (v === null ? null : String(v));
 const dd = x => iso(x.data_da);
-const base = ['Consiglio di Sezione', 'Consiglio di Gruppo', 'Consiglio di Clan', 'Assemblea di Sezione', 'Fine prima', 'Uscita al mare', 'Campo estivo', 'Campo mobile'];
+const base = ['Consiglio di Sezione', 'Consiglio di Gruppo', 'Riunione di Clan', 'Assemblea di Sezione', 'Fine prima', 'Uscita al mare', 'Campo estivo', 'Campo mobile'];
 // l'anno scout 2026-27 (indicato esplicitamente: la data del server cambia ogni giorno)
 const r0 = await cal('comm', 2026);
 ok(Array.isArray(r0) && JSON.stringify(tit(r0)) === JSON.stringify(base) , 'Commissario: vede gli eventi della Sezione, in ordine di data · ' + JSON.stringify(tit(r0)));
-ok(!tit(r0).some(t => /Riunione|riservat|Riservat|Senza data|sbagliata|Fuori anno|Cancellata|staff|Ciclo anno|cestino|Fano|Bivacco senza/.test(t)), 'esclusi: riunioni, riservati, senza data, data non valida, fuori anno, cancellati, staff, anno, cestino, altra Sezione');
+ok(!tit(r0).some(t => /^Riunione(?! di Clan)|riservat|Riservat|Senza data|sbagliata|Fuori anno|Cancellata|staff|Ciclo anno|cestino|Fano|Bivacco senza/.test(t)), 'esclusi: riunioni, riservati, senza data, data non valida, fuori anno, cancellati, staff, anno, cestino, altra Sezione');
 const fp = r0.find(x => x.titolo === 'Fine prima'); ok(fp && iso(fp.data_a) === null && dd(fp) === '2027-04-10', '«Fine prima» (data di fine prima dell’inizio): conta come evento di un giorno');
 const cam = r0.find(x => x.titolo === 'Campo estivo'); ok(cam && dd(cam) === '2027-07-20' && iso(cam.data_a) === '2027-07-28' && cam.origine === 'gruppo' && cam.gruppo === 'Pesaro 1', 'campo: date, origine e Gruppo');
 ok(r0.filter(x => x.titolo === 'Campo estivo').length === 1, 'un evento ripetuto in due piani uguali compare una volta sola');
@@ -67,7 +67,7 @@ ok(!JSON.stringify(r0).includes('NOTA SEGRETA') && Object.keys(r0[0]).join() ===
 for(const w of ['pres', 'tes', 'cg', 'cu', 'coord', 'sis', 'volC', 'cosV']){ const r = await cal(w, 2026); ok(Array.isArray(r) && r.length === base.length, w + ': vede il calendario della Sezione (' + (r.err || r.length) + ')'); }
 for(const w of ['volN', 'norole', 'noSez']) ok((await cal(w, 2026)).err !== undefined, w + ': non lo vede');
 ok((await as('anon', `select * from pee_cal_sezione(2026)`)).err !== undefined, 'senza accesso: rifiutato');
-const rs = await cal('snr', 2026); ok(Array.isArray(rs) && JSON.stringify(tit(rs)) === JSON.stringify(['Consiglio di Clan']), 'Senior: solo gli eventi del Clan (non quello riservato) · ' + JSON.stringify(tit(rs)));
+const rs = await cal('snr', 2026); ok(Array.isArray(rs) && JSON.stringify(tit(rs)) === JSON.stringify(['Riunione di Clan']), 'Senior: solo gli eventi del Clan (non quello riservato) · ' + JSON.stringify(tit(rs)));
 const rf = await cal('cgFano', 2026); ok(Array.isArray(rf) && JSON.stringify(tit(rf)) === JSON.stringify(['Uscita di Fano', 'Campo di Fano']) , 'Capo Gruppo di Fano: solo la sua Sezione · ' + JSON.stringify(tit(rf)));
 const rcu = await cal('cuFano', 2026); ok(Array.isArray(rcu) && rcu.length === 2, 'Capo Unità di Fano: solo la sua Sezione');
 const r27 = await cal('comm', 2027); ok(Array.isArray(r27) && r27.length === 0, 'anno scout seguente: nessun evento');

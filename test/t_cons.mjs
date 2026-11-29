@@ -1,4 +1,4 @@
-// 29/11: Consiglio di Gruppo come tipo di evento; Consiglio di Clan (verbale «clan», lo leggono i Senior salvo «Riservato»); traccia di riapertura; Disponibilità con date
+// 29/11: Consiglio di Gruppo come tipo di evento; Riunione di Clan (verbale «clan», lo legge tutta la Sezione salvo «Riservato»); traccia di riapertura; Disponibilità con date
 import { FakeDB, serve, launch, person, loginAs, sleep, ok, summary } from './harness.mjs';
 import { devices } from 'playwright';
 const PROFILES = {
@@ -28,15 +28,15 @@ ok(await S.ev(() => !!document.querySelector('[id^="vbi-piano-"]') && /Scrivi il
 await S.ev(() => document.querySelector('[id^="vbi-piano-"]').click()); await sleep(1500);
 ok(await S.ev(() => document.getElementById('vb-tipo').value === 'cdg'), 'il verbale è del tipo «Consiglio di Gruppo»');
 await S.pa.ctx.close();
-// 2) Coordinatore Senior: Progetto di Clan → Consiglio di Clan, riservato, traccia
+// 2) Coordinatore Senior: Progetto di Clan → Riunione di Clan, riservato, traccia
 S = await mk('co'); S.P.on('pageerror', e => errs.push('co: ' + e.message));
 await S.ev(() => pnNuovo('clan')); await sleep(400); await S.P.click('#pn-n-ok'); await sleep(2200);
 await S.ev(() => pnSez('cal')); await sleep(500);
 await S.ev(() => pnCalAdd('consiglio')); await sleep(400);
-await S.ev(() => { const e = PN.d.cal[0]; pnCalSet(e.id, 'titolo', 'Consiglio di Clan di febbraio', true); pnCalSet(e.id, 'd1', '2027-02-10'); }); await sleep(400);
+await S.ev(() => { const e = PN.d.cal[0]; pnCalSet(e.id, 'titolo', 'Riunione di Clan di febbraio', true); pnCalSet(e.id, 'd1', '2027-02-10'); }); await sleep(400);
 await S.ev(() => document.querySelector('[id^="vbi-piano-"]').click()); await sleep(1500);
-ok(await S.ev(() => document.getElementById('vb-tipo').value === 'clan' && /Consiglio di Clan/.test(document.getElementById('vb-tipo').selectedOptions[0].textContent)), 'dal Clan nasce un «Consiglio di Clan» (non più «staff»)');
-ok(await S.ev(() => /tutti i Senior della Sezione/.test(document.getElementById('vb-chi').textContent) && !!document.getElementById('vb-ris')), 'si dice che lo leggono tutti i Senior; c’è «Riservato»');
+ok(await S.ev(() => document.getElementById('vb-tipo').value === 'clan' && /Riunione di Clan/.test(document.getElementById('vb-tipo').selectedOptions[0].textContent)), 'dal Clan nasce una «Riunione di Clan» (non più «staff»)');
+ok(await S.ev(() => /tutta la Sezione/.test(document.getElementById('vb-chi').textContent) && !!document.getElementById('vb-ris')), 'si dice che lo legge tutta la Sezione; c’è «Riservato»');
 await S.ev(() => { document.getElementById('vb-sintesi').value = 'Si parla del bivacco di Clan'; verbSet('sintesi', 'Si parla del bivacco di Clan'); verbSet('stato', 'condiviso', true); }); await sleep(200);
 await S.ev(() => verbSalva()); await sleep(1500);
 ok(db.t.pee_verbali.length === 1 && db.t.pee_verbali[0].tipo === 'clan' && db.t.pee_verbali[0].riservato === false, 'salvato: tipo «clan», non riservato');
@@ -44,15 +44,23 @@ await S.pa.ctx.close();
 // 3) Senior: lo legge; poi il Coordinatore lo segna Riservato e sparisce
 let T = await mk('sn'); T.P.on('pageerror', e => errs.push('sn: ' + e.message));
 await T.ev(() => verbOpen()); await sleep(1800);
-ok(await T.ev(() => /Consiglio di Clan di febbraio/.test(document.body.innerText)), 'il Senior legge il Consiglio di Clan');
+ok(await T.ev(() => /Riunione di Clan di febbraio/.test(document.body.innerText)), 'il Senior legge la Riunione di Clan');
 await T.pa.ctx.close();
 db.t.pee_verbali[0].riservato = true;
 T = await mk('sn'); T.P.on('pageerror', e => errs.push('sn2: ' + e.message)); await T.ev(() => verbOpen()); await sleep(1800);
-ok(await T.ev(() => !/Consiglio di Clan di febbraio/.test(document.body.innerText)), 'segnato «Riservato»: il Senior non lo vede');
+ok(await T.ev(() => !/Riunione di Clan di febbraio/.test(document.body.innerText)), 'segnato «Riservato»: il Senior non lo vede');
 await T.pa.ctx.close();
+// 3b) il Capo Gruppo (non è un Senior, ma il Clan è di tutta la Sezione): riservato no, non riservato sì
+T = await mk('cg'); T.P.on('pageerror', e => errs.push('cg2: ' + e.message)); await T.ev(() => verbOpen()); await sleep(1800);
+ok(await T.ev(() => !/Riunione di Clan di febbraio/.test(document.body.innerText)), 'segnato «Riservato»: nemmeno il Capo Gruppo lo vede');
+await T.pa.ctx.close();
+db.t.pee_verbali[0].riservato = false;
+T = await mk('cg'); T.P.on('pageerror', e => errs.push('cg3: ' + e.message)); await T.ev(() => verbOpen()); await sleep(1800);
+ok(await T.ev(() => /Riunione di Clan di febbraio/.test(document.body.innerText) && /lo legge tutta la Sezione/.test(document.body.innerText)), 'non riservato: lo legge anche il Capo Gruppo');
+await T.pa.ctx.close(); db.t.pee_verbali[0].riservato = true;
 // 4) Il Commissario lo legge anche se riservato
 T = await mk('cds'); T.P.on('pageerror', e => errs.push('cds: ' + e.message)); await T.ev(() => verbOpen()); await sleep(1800);
-ok(await T.ev(() => /Consiglio di Clan di febbraio/.test(document.body.innerText) && /riservato agli adulti/.test(document.body.innerText)), 'il Commissario lo legge (riservato agli adulti)');
+ok(await T.ev(() => /Riunione di Clan di febbraio/.test(document.body.innerText) && /riservato/.test(document.body.innerText)), 'il Commissario lo legge anche se riservato');
 await T.pa.ctx.close();
 // 5) Riapertura: approvo, riapro → traccia nel dettaglio
 db.t.pee_verbali[0].riservato = false;

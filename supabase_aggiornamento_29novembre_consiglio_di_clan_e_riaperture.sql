@@ -1,9 +1,10 @@
--- 29 novembre 2026 — Verbali: «Consiglio di Clan» e traccia delle riaperture.
+-- 29 novembre 2026 — Verbali: «Riunione di Clan» e traccia delle riaperture.
 -- Da eseguire DOPO supabase_aggiornamento_28novembre_verbali.sql, _verbali_2.sql e _cos_da_tabella.sql. Rieseguibile, non cancella e non modifica nessun verbale esistente.
 --
 -- Cosa cambia
--- 1) Nuovo tipo di verbale «clan» (Consiglio di Clan). Lo scrive il Coordinatore Senior. Lo leggono: Coordinatore Senior, Commissario, Vice Commissario, Presidente
---    e TUTTI i Senior (ruolo `snr`) della Sezione, a meno che chi scrive spunti «Riservato» (colonna `riservato`): allora lo leggono solo gli adulti di quell'elenco.
+-- 1) Nuovo tipo di verbale «clan» (Riunione di Clan). Lo scrive il Coordinatore Senior. Il Clan è fatto da tutti i soci maggiorenni della Sezione:
+--    lo leggono TUTTI gli iscritti della Sezione (chiunque il ruolo), a meno che chi scrive spunti «Riservato» (colonna `riservato`): allora lo leggono solo
+--    Coordinatore Senior, Commissario, Vice Commissario e Presidente.
 --    Le bozze restano visibili solo a chi le scrive, come per ogni verbale.
 --    I verbali di tipo «staff» già scritti (Staff di Gruppo, del Clan, del Commissario) restano com'erano: nessun dato cambia.
 -- 2) Traccia delle riaperture: quando un verbale approvato viene riaperto, la colonna `riaperture` registra giorno della riapertura e giorno dell'approvazione di prima
@@ -27,7 +28,7 @@ alter table public.pee_verbali add column if not exists riaperture jsonb not nul
 alter table public.pee_verbali drop constraint if exists pee_verbali_riaperture_ck;
 alter table public.pee_verbali add constraint pee_verbali_riaperture_ck check (jsonb_typeof(riaperture) = 'array' and jsonb_array_length(riaperture) <= 50);
 
--- 1c) chi può scrivere quale tipo di verbale (aggiunto: il Consiglio di Clan lo scrive il Coordinatore Senior)
+-- 1c) chi può scrivere quale tipo di verbale (aggiunto: il Riunione di Clan lo scrive il Coordinatore Senior)
 create or replace function public.pee_verbale_puo(p_ruolo text, p_dash jsonb, p_gruppo text, p_tipo text) returns boolean
 language sql immutable set search_path = public as $$
   select case
@@ -41,7 +42,7 @@ language sql immutable set search_path = public as $$
     else false end
 $$;
 
--- 2) prima di salvare: come prima, più «riservato» (solo per il Consiglio di Clan) e la traccia di riapertura
+-- 2) prima di salvare: come prima, più «riservato» (solo per il Riunione di Clan) e la traccia di riapertura
 create or replace function public.pee_verbali_prima() returns trigger
 language plpgsql security definer set search_path = public, auth as $$
 declare pr record;
@@ -112,7 +113,7 @@ begin
                   when 'rica' then m in ('cu', 'vcu', 'senior', 'cg', 'vcg', 'coords', 'cds', 'vcds')
                   when 'cosez' then m in ('cg', 'vcg', 'coords', 'cds', 'vcds')
                   when 'cos' then v_cos or v.sez
-                  when 'clan' then m in ('coords', 'cds', 'vcds', 'pres') or (m = 'snr' and not v.riservato)
+                  when 'clan' then not v.riservato or m in ('coords', 'cds', 'vcds', 'pres')
                   else false end)))
    order by v.data desc, v.created_at desc
    limit 1000;
