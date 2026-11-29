@@ -10398,13 +10398,13 @@ const USC_MOD_ST2=USC_MOD_ST.concat([['obs','Obiettivi','su cosa lavorare, dal R
 function uscMods(){ let st=false; try{ st=uscSt(); }catch(e){} const L=MODE==='staff'?USC_MOD_ST2:(st?USC_MOD_ST:USC_MOD); return st?L.map(m=>m[0]==='circ'?['circ','Circolare di convocazione','dove e quando ci vediamo, cosa portare, invio']:m):L; }
 const USC_BT={sveglia:['Sveglia','#6D5BD0',['desc','chi'],30],pasto:['Pasto','#D98A00',['menu','chi'],60],cerim:['Cerimonia','#C0392B',['desc','chi'],20],att:['Attività del percorso','#1B7A4E',['lsc','mat','sic','ben','pb'],120],
   nuova:['Attività','#0E8A8A',['obj','met','tipo','desc','scal','lsn','mat','pb','sic','ben','link','chi'],90],hike:['Hike','#8A5A2B',['tipo','met','desc','scal','link','mat','sic','pb','chi'],300],gioco:['Gioco','#E0662A',['tipo','met','lsn','scal','mat','sic','chi'],90],
-  libero:['Tempo libero','#2E8FD6',['desc'],60],serata:['Serata','#9C2D5B',['desc','mat','chi'],90],riposo:['Riposo','#55606E',['desc'],30],sposta:['Spostamento','#8C8C84',['trip','chi'],60],mio:['Momento personalizzato','#8E44AD',['desc'],60],mf:['Momento formativo','#7B3FA0',['sch','scal','mat','sic','ben','pb','chi'],45]};
+  libero:['Tempo libero','#2E8FD6',['desc'],60],serata:['Serata','#9C2D5B',['desc','mat','chi'],90],riposo:['Riposo','#55606E',['desc'],30],sposta:['Spostamento','#8C8C84',['trip','chi'],60],mio:['Momento personalizzato','#8E44AD',['desc'],60],mf:['Momento formativo','#7B3FA0',['sch','lsn','scal','mat','link','sic','ben','pb','chi','ver'],45]};
 // il blocco «Attività del percorso» prende il colore della Branca (verde E, rosso R, blu CG, giallo scuro L)
 const BR_ATT = {E:'#25734e', R:'#8f1d19', S:'#1d4f8f', L:'#7a6e00'};
 try{ Object.defineProperty(USC_BT.att, 1, {get(){ let b = null; try{ b = (typeof FASCIA !== 'undefined' && FASCIA) || brandOf(); }catch(e){} return BR_ATT[b] || '#25734e'; }, enumerable:true, configurable:true}); }catch(e){}
 const USC_PALS=[['sveglia','Sveglia','ginnastica, igiene'],['pasto','Colazione','',{pasto:'colazione',dur:45}],['cerim','Cerimonia','Alzabandiera, Quadrato, ecc.'],['att','Attività','dalla programmazione'],['mf','Momento formativo','da una scheda, scritto da te'],['nuova','Attività nuova','gioco, tecnica, impresa…'],['hike','Hike','con link alla traccia'],['gioco','Gioco',''],['libero','Tempo libero','angolo di Pattuglia'],['pasto','Pranzo','',{pasto:'pranzo',dur:75}],['pasto','Merenda','',{pasto:'merenda',dur:20}],['pasto','Cena','',{pasto:'cena',dur:75}],['pasto','Altro pasto','nome a scelta',{pasto:'__x',dur:45}],['serata','Fuoco','serata, veglia'],['riposo','Silenzio','e notte'],['sposta','Spostamento','pullman, cammino'],['mio','Momento personalizzato','nome e colore a scelta']];
-const USC_F={sch:'Il momento (scopo, passi e tempi)',trip:'Viaggio',scal:'Scaletta',desc:'Cosa si fa',lsc:'Lancio · Sviluppo · Conclusione',lsn:'Lancio · Sviluppo · Conclusione',mat:'Materiali',sic:'Sicurezza',ben:'Benessere e inclusione',pb:'Piano B',link:'Links e documenti utili',obj:'Obiettivi e Indicatori della programmazione',menu:'Menù',chi:'Chi conduce',tipo:'Tipo di attività',met:'Strumenti del Metodo'};
-const USC_FALL=['obj','met','tipo','desc','scal','mat','pb','sic','ben','link','chi'];
+const USC_F={sch:'Perché lo facciamo',ver:'Dopo: come è andata',trip:'Viaggio',scal:'Scaletta',desc:'Cosa si fa',lsc:'Lancio · Sviluppo · Conclusione',lsn:'Lancio · Sviluppo · Conclusione',mat:'Materiali',sic:'Sicurezza',ben:'Benessere e inclusione',pb:'Piano B',link:'Links e documenti utili',obj:'Obiettivi e Indicatori della programmazione',menu:'Menù',chi:'Chi conduce',tipo:'Tipo di attività',met:'Strumenti del Metodo'};
+const USC_FALL=['obj','met','tipo','desc','scal','mat','pb','sic','ben','link','chi','ver'];
 const USC_HIDSET=new WeakSet();
 const USC_GRP=k=>({mf:'Attività',att:'Attività',nuova:'Attività',hike:'Attività',gioco:'Attività',pasto:'Pasti',libero:'Tempo libero',cerim:'Cerimonie e serate',serata:'Cerimonie e serate'})[k]||'Altro';
 const USC_GCOL={'Attività':'#1B7A4E','Pasti':'#D98A00','Tempo libero':'#2E8FD6','Cerimonie e serate':'#C0392B','Altro':'#55606E'};
@@ -10455,6 +10455,10 @@ function uscNorm(m,u){ if(!m||typeof m!=='object') return m;
   if(!m.k){ m.k=m.tipo==='att'?'att':(USC_CATK[m.cat]||'mio'); if(m.ora&&m.fix==null) m.fix=true; const a=axMin(m.ora), b=axMin(m.fine); if(!m.dur) m.dur=(a!=null&&b!=null&&b>a)?b-a:(m.k==='att'?120:60); if(m.ord==null) m.ord=a!=null?a:(m.cr||0)/1e12; if(m.note&&!m.desc) m.desc=m.note; }
   if(!USC_BT[m.k]) m.k='mio'; if(!Array.isArray(m.f)) m.f=USC_BT[m.k][2].slice(); if(!(Number(m.dur)>0)) m.dur=USC_BT[m.k][3]; if(m.ord==null) m.ord=m.cr||0; if(!m.g) m.g=1;
   if(m.k==='sposta'&&!m.f.includes('trip')) m.f.unshift('trip');
+  if(m.k==='mf'&&!m.pfF&&!m.pfId){ // momento formativo di prima: «passi e tempi» diventano Lancio · Sviluppo · Conclusione (il testo vecchio resta)
+    ['lsn','link','ver'].forEach(fk=>{ if(!m.f.includes(fk)) m.f.push(fk); });
+    if(!(m.lan||m.svi||m.con)&&String(m.mfPassi||'').trim()){ const L=String(m.mfPassi).split('\n').map(t=>t.trim()).filter(Boolean); if(L.length===1) m.svi=L[0]; else if(L.length>1){ m.lan=L[0]; m.svi=L.slice(1,-1).join('\n'); m.con=L[L.length-1]; } }
+    m.pfF=1; }
   return m; }
 function uscBlocks(u,g){ const P=(u&&u.prog)||{}; return Object.keys(P).map(k=>({k,m:P[k]})).filter(o=>o.m&&typeof o.m==='object'&&!o.m.del).map(o=>{ uscNorm(o.m,u); uscMatMig(u,o.k,o.m); if(o.m.k==='att') uscAttMig(u,o.k,o.m); if(uscHideBlk(u,o.m)) USC_HIDSET.add(o.m); else USC_HIDSET.delete(o.m); return o; })
   .filter(o=>g==null||Math.max(1,Number(o.m.g)||1)===g).sort((a,b)=>(Number(a.m.ord)||0)-(Number(b.m.ord)||0)||(a.m.cr||0)-(b.m.cr||0)||a.k.localeCompare(b.k)); }
@@ -11262,7 +11266,7 @@ function uscBlkHTML(u,k,m,t,i,n){ if(uscHideBlk(u,m)) return `<div class="usc-bl
   if(t&&t.clash) h+=`<div class="ax-warn">Con l’ora fissa delle ${uscE(m.ora)} questo blocco comincia prima che finisca quello precedente (finisce alle ${axHM(t.pe)}): accorcia un blocco prima o sposta l’ora fissa.</div>`;
   if(m.k==='att'){ if(!f&&USC_FOPEN[k+'|lsc']==null) USC_FOPEN[k+'|lsc']=true; uscFOrd(m).forEach(fk=>{ if(fk==='lsc') h+=uscFieldHTML(u,k,m,'lsc',f,I,can); else if(f) h+=uscAttFieldHTML(u,k,m,fk,f,can); }); }
   else uscFOrd(m).forEach(fk=>{ h+=uscFieldHTML(u,k,m,fk,f,I,can); });
-  const miss=m.k==='att'?[]:USC_FALL.filter(fk=>fk!=='chi'&&!m.f.includes(fk)&&!(m.k==='sposta'&&fk==='mat')&&!(uscSt()&&fk==='obj')&&!(fk==='sch'&&m.k!=='mf'));
+  const miss=m.k==='att'?[]:USC_FALL.filter(fk=>fk!=='chi'&&!m.f.includes(fk)&&!(m.k==='sposta'&&fk==='mat')&&!(uscSt()&&fk==='obj')&&!(fk==='sch'&&m.k!=='mf')&&!(fk==='ver'&&m.k!=='mf'));
   h+=`<div class="usc-bfoot">${can&&miss.length?`<span class="usc-addf">${miss.map(fk=>`<button type="button" onclick="uscFieldAdd('${k}','${fk}')">+ ${USC_F[fk]}</button>`).join('')}</span>`:''}<span class="usc-bact">${can&&Array.isArray(m.fo)?`<button type="button" class="usc-lnk" onclick="uscFldReset('${k}')">↺ Ordine consigliato dei moduli</button>`:''}${can&&USC_MOVABLE[m.k]?`<button type="button" class="usc-lnk" onclick="USC_MOVE=USC_MOVE==='${k}'?null:'${k}';uscRe()">→ Porta nella programmazione</button>`:''}${!window.BRO&&(m.k==='att'||AN_UBT[m.k])&&typeof CL!=='undefined'&&CL&&CL.user?`<span class="an-prop" style="${AN.st!=='no'?'':'display:none'}"><button type="button" class="usc-lnk" onclick="anProposeUsc('${k}')">📚 Proponi all’archivio nazionale</button></span>`:''}<button type="button" class="usc-lnk" onclick="uscExport('blocco','${k}')">⤓ Esporta il blocco</button><button type="button" class="usc-lnk" onclick="uscJsonBlk('${k}')">⤓ JSON</button></span></div>`;
   if(USC_MOVE===k) h+=uscMoveHTML(k,m);
   return h+`</div></div>`; }
@@ -11332,7 +11336,8 @@ function uscPrintBlk(u,o,T,full){ const m=o.m, t=T&&T[o.k]; const f=m.k==='att'?
     if(fk==='lsc'){ if(f) uscAttObjRows(f).forEach(r=>{ h+=P(r[0],r[1]); }); if(f) h+=P('Lancio',f.a.lancio)+P('Sviluppo',f.a.sviluppo)+P('Conclusione',f.a.conclusione); }
     else if(fk==='lsn') h+=P('Lancio',m.lan)+P('Sviluppo',m.svi)+P('Conclusione',m.con);
     else if(fk==='desc') h+=P('Cosa si fa',m.desc);
-    else if(fk==='sch') h+=P('A cosa serve',m.mfScopo)+(uscScalRows(u,o,T).length?'':P('Passi e tempi',m.mfPassi))+P('Domande per ripensarci',m.mfDom)+P('Attenzioni',m.mfAtt);
+    else if(fk==='sch') h+=P('Cosa vuoi far crescere',m.cresce)+P('A cosa serve',m.mfScopo)+P('Per chi',m.mfGruppo)+((uscScalRows(u,o,T).length||m.lan||m.svi||m.con)?'':P('Passi e tempi',m.mfPassi))+P('Domande per ripensarci',m.mfDom)+P('Attenzioni',m.mfAtt);
+    else if(fk==='ver') h+=P('Cosa è andato bene',m.vBene)+P('Cosa è da migliorare',m.vMigl)+P('Aggiustamenti necessari',m.vAgg);
     else if(fk==='scal'){ const R=uscScalRows(u,o,T); if(R.length) h+=`<p><b>Scaletta:</b></p><table class="tt">${R.map(r=>`<tr><td class="h">${E(r.h)}${r.dur?' ('+r.dur+'′)':''}</td><td>${E(r.cosa)}${r.chi?' · '+E(String(r.chi).replace(/\s*\([^)]*\)\s*$/,'')):''}</td></tr>`).join('')}</table>`; }
     else if(fk==='menu'){ const D=uscMeals(x,Number(m.g)||1,m.pasto||'pranzo'); if(D.length) h+=P('Menù',D.join(', ')); }
     else if(fk==='obj'){ if(m.obj){ const O=m.obj; const z=getAllPercorsi().find(p=>p&&p.percorsoId===O.pid); if(z){ const X=uscPercObj(z); h+=P('Obiettivi',X.o.filter(q=>(O.o||[]).includes(q.k)).map(q=>q.t).join(' · '))+P('Indicatori da osservare',X.i.filter(q=>(O.i||[]).includes(q.k)).map(q=>q.t).join(' · ')); } h+=P('Osserva',O.chi?affName(O.chi):''); try{ const ox=O.ox||{}; const ks=Object.keys(ox).filter(q=>ox[q]&&(ox[q].chi||ox[q].comp)); if(ks.length&&z){ const X2=uscPercObj(z); h+=P('Chi osserva cosa',ks.map(q=>{ const t=(X2.i.find(w=>String(w.k)===q)||{}).t||''; return (t?t+' → ':'')+(ox[q].chi?affName(ox[q].chi):(O.chi?affName(O.chi):'da assegnare'))+(ox[q].comp?' · '+ox[q].comp:''); }).join('\n')); } }catch(e){} } }
@@ -11829,7 +11834,7 @@ function uscMfPfOpts(){ try{ const u=uscCur(); if(!u||!uscMap()[u.id]||typeof wi
 window.uscMfFromPf=function(k,pid){ const u=uscCur(), m=uscBlk(k); if(!u||!m||!pid||!uscCan()||typeof window.pfList!=='function'||!uscMap()[u.id]) return; const x=window.pfList().find(z=>z.id===pid); if(!x) return;
   Object.keys(u.prog||{}).forEach(q=>{ const o=u.prog[q]; if(o&&o!==m&&o.pfId===pid&&!o.del) o.del=true; });
   m.pfId=pid; x.ev=u.id; x.evCy=''; try{ window.pfPlace(pid); }catch(e){} saveData(true); showToast('Il momento è ora «'+(x.nome||'')+'», dal tuo percorso formativo'); uscRe(); };
-function uscMfPick(k,name){ const m=uscBlk(k), a=ATT_SCHEDE[name]; if(!m||!a||!uscCan()) return; m.mfSrc=name; m.mfScopo=a.scopo||''; m.mfGruppo=a.gruppo||''; m.mfPassi=(a.passi||[]).join('\n'); m.mfDom=(a.domande||[]).join('\n'); m.mfAtt=(a.attenzione||[]).join('\n'); if(!(m.t||'').trim()||m.t===m.mfPrev||m.t==='Momento formativo') m.t=name; m.mfPrev=name;
+function uscMfPick(k,name){ const m=uscBlk(k), a=ATT_SCHEDE[name]; if(!m||!a||!uscCan()) return; m.mfSrc=name; m.mfScopo=a.scopo||''; m.mfGruppo=a.gruppo||''; m.mfPassi=(a.passi||[]).join('\n'); { const P=a.passi||[]; m.lan=P[0]||''; m.svi=P.slice(1,-1).join('\n'); m.con=P.length>1?P[P.length-1]:''; if(P.length===1){ m.lan=''; m.svi=P[0]; } } m.mfDom=(a.domande||[]).join('\n'); m.mfAtt=(a.attenzione||[]).join('\n'); if(!m.f.includes('lsn')) m.f.push('lsn'); if(!(m.t||'').trim()||m.t===m.mfPrev||m.t==='Momento formativo') m.t=name; m.mfPrev=name;
   let meta=null; try{ SITUAZIONI_STAFF.forEach(x=>x.attivita.forEach(y=>{ if(!meta&&y.nome===name) meta=y; })); }catch(e){} const mm=meta&&/(\d+)\s*(?:-\s*\d+\s*)?min/.exec(meta.durata||''); if(mm) m.dur=Math.max(5,+mm[1]);
   // se i passi hanno i tempi, nasce la Scaletta del momento: gli orari partono dall'inizio del blocco
   const TT=(a.passi||[]).map(l=>{ const q=/^\s*(\d+)\s*(?:min(?:uti)?\b|m\b|['′])\.?\s*[—–:\-]*\s*(.*)$/i.exec(String(l)); return q?{dur:Math.max(1,+q[1]),cosa:(q[2]||'').trim()||String(l)}:null; }).filter(Boolean);
@@ -11871,9 +11876,11 @@ window.mfPickAll = function(k){
 };
 window.mfPickFilt = function(v){ v = String(v || '').toLowerCase().trim(); document.querySelectorAll('#mf-all [data-n]').forEach(b => { b.style.display = !v || b.getAttribute('data-n').indexOf(v) >= 0 ? '' : 'none'; }); };
 try{ window.mfArea = mfArea; window.mfPill = mfPill; window.STAFF_AREE = STAFF_AREE; }catch(e){}
-function uscMfHTML(k,m,can){ const ro=can?'':'readonly'; const keys=Object.keys(ATT_SCHEDE); const ta=(f,l,ph)=>`<label class="ax-sub">${l}</label><textarea class="ax-ta" style="min-height:64px" ${ro} placeholder="${ph}" oninput="uscBlkSet('${k}','${f}',this.value)">${uscE(m[f]||'')}</textarea>`;
+function uscMfHTML(k,m,can){ const ro=can?'':'readonly'; const keys=Object.keys(ATT_SCHEDE); const ta=(f,l,ph,mh)=>`<label class="ax-sub">${l}</label><textarea class="ax-ta" style="min-height:${mh||64}px" ${ro} placeholder="${ph}" oninput="uscBlkSet('${k}','${f}',this.value)">${uscE(m[f]||'')}</textarea>`;
   return (can?`<div class="ax-sub" style="margin-top:0">Parti da una scheda <span class="ax-opt">la copia qui e poi la scrivi come vuoi</span></div><div class="ax-chips"><button type="button" class="sh-btn" onclick="mfPickOpen('${k}')">Scegli un’attività partendo dalla necessità…</button><button type="button" class="btn-ghost" onclick="facGuideOpen()">Per chi conduce la verifica dello staff</button>${uscMfPfOpts().replace('%K%',k)}${m.mfSrc?`<button type="button" class="usc-lnk" onclick="attSchedaOpen(${uscE(JSON.stringify(m.mfSrc)).replace(/&quot;/g,"'")})">vedi la scheda «${uscE(m.mfSrc)}»</button>`:''}</div>`:'')
-   +ta('mfScopo','A cosa serve (scopo)','Perché lo facciamo, cosa vogliamo che resti')+ta('mfPassi','Passi e tempi','es. 5 min — Spiego le regole…')+ta('mfDom','Domande per ripensarci','Cosa ci portiamo a casa?')+ta('mfAtt','Attenzioni','Cosa può andare storto, come accorgersene'); }
+   +(m.pfId?`<div class="usc-from">È la stessa attività del tuo Percorso formativo: quello che scrivi qui compare anche là.</div>`:'')
+   +ta('cresce','Cosa vuoi far crescere','Una frase: dopo questa attività, che cosa dovrebbe essere diverso?',48)+ta('mfScopo','A cosa serve (scopo)','Perché lo facciamo, cosa vogliamo che resti')+ta('mfGruppo','Per chi','A chi è adatta, con quanti')+ta('mfDom','Domande per ripensarci','Cosa ci portiamo a casa?')+ta('mfAtt','Attenzioni','Cosa può andare storto, come accorgersene'); }
+function uscVerHTML(k,m,can){ const ro=can?'':'readonly'; return [['Cosa è andato bene','vBene','Aspetti positivi, coinvolgimento, efficacia rispetto a quello che volevi far crescere.'],['Cosa è da migliorare','vMigl','Cosa non ha funzionato, cosa cambieresti.'],['Aggiustamenti necessari','vAgg','Cosa fai di diverso la prossima volta.']].map(([l,f,ph])=>`<label class="ax-sub">${l}</label><textarea class="ax-ta" style="min-height:52px" ${ro} placeholder="${ph}" oninput="uscBlkSet('${k}','${f}',this.value)">${uscE(m[f]||'')}</textarea>`).join(''); }
 // Piano B di un momento: stesse situazioni del Piano B generale (pioggia, pochi presenti, manca materiale, tempo, altro); il testo scritto prima resta come «Note»
 function uscPbTxt(m){ const O=(m&&m.pbo&&typeof m.pbo==='object')?m.pbo:{}; const L=Object.fromEntries(AX_PB); const t=AX_PB.map(([q])=>q).filter(q=>(O[q]||'').trim()).map(q=>L[q]+': '+O[q].trim()); if((m&&m.pb||'').trim()) t.push(m.pb.trim()); return t.join('\n'); }
 function uscPbHTML(k,m,can){ const O=(m.pbo&&typeof m.pbo==='object')?m.pbo:{}; const ro=can?'':'readonly';
@@ -11885,7 +11892,8 @@ function uscPbHTML(k,m,can){ const O=(m.pbo&&typeof m.pbo==='object')?m.pbo:{}; 
 function uscPbTog(k,q){ const m=uscBlk(k); if(!m||!uscCan()) return; if(!m.pbo||typeof m.pbo!=='object') m.pbo={}; if(m.pbo[q]!=null&&(m.pbo[q]||'').trim()){ showToast('Svuota prima il testo per togliere questa voce'); return; } if(m.pbo[q]!=null) delete m.pbo[q]; else m.pbo[q]=''; uscSave(); uscRe(); }
 function uscPbSet(k,q,v){ const m=uscBlk(k); if(!m) return; if(!m.pbo||typeof m.pbo!=='object') m.pbo={}; m.pbo[q]=v; uscSave(); uscLive(k); }
 function uscFieldHTML(u,k,m,fk,f,I,can){ const ro=can?'':'readonly'; const x=u.ax; const N=axN(x); const t=uscTimes(u,Number(m.g)||1)[k];
-  if(fk==='sch') return uscFld(k,fk,can,uscMfHTML(k,m,can),uscE(m.mfSrc||uscSumTxt(m.mfScopo||'')));
+  if(fk==='sch') return uscFld(k,fk,can,uscMfHTML(k,m,can),uscE(m.mfSrc||uscSumTxt(m.cresce||m.mfScopo||'')));
+  if(fk==='ver') return uscFld(k,fk,can,uscVerHTML(k,m,can),uscSumTxt(m.vBene||m.vMigl||m.vAgg||''));
   if(fk==='scal'){ const S=(m.tt||[]).filter(r=>(r.cosa||'').trim()); return uscFld(k,fk,can,uscScalHTML(u,k,m,t,can),S.length?S.length+(S.length===1?' momento':' momenti'):''); }
   if(fk==='trip'){ const T=m.trip||{}; return uscFld(k,fk,can,uscTripHTML(u,k,m,t,can),uscE([T.da!=null?T.da:uscTripLoc(u),T.a].filter(Boolean).join(' → ')+(T.mezzo?' · '+((Object.fromEntries(AX_MEZZI))[T.mezzo]||'').toLowerCase():''))); }
   if(fk==='pb'&&m.k!=='att') return uscFld(k,fk,can,uscPbHTML(k,m,can));
@@ -18336,6 +18344,7 @@ body.sh-in[data-pca="S"] .pcx[data-a]:not([data-a="S"]):not([data-a=""]){display
 @media (min-width:1180px){.pf-cols{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}.pf-jump{display:none}.pf-right{position:sticky;top:70px;max-height:calc(100vh - 90px);overflow:auto;padding-right:4px}}
 .pf-new{animation:pfnew 4s ease-out;box-shadow:0 0 0 3px #f0b400}@keyframes pfnew{0%{background:#fff3c4}100%{background:inherit}}.pf-ne{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:8px 0;padding:10px;background:#f4f8f5;border:1px dashed #b9d6c4;border-radius:9px}.pf-ne label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700}
 .pf-c{margin:0 0 12px}.pf-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.pf-n{width:28px;height:28px;border-radius:50%;background:var(--brand-ink,#1B5E42);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:800;flex:0 0 28px}.pf-t{flex:1 1 220px;font-weight:800}.pf-tags{display:flex;gap:6px;flex-wrap:wrap}.pf-a{display:flex;gap:6px}
+.pf-b{border:1px solid #d9e3dd;border-radius:10px;margin:8px 0;background:#fff}.pf-b>summary{display:flex;gap:8px;align-items:center;flex-wrap:wrap;cursor:pointer;padding:9px 12px;list-style:none;min-height:40px}.pf-b>summary::-webkit-details-marker{display:none}.pf-b>summary::after{content:'▾';margin-left:auto;opacity:.6}.pf-b[open]>summary::after{content:'▴'}.pf-bn{width:22px;height:22px;border-radius:50%;background:#e4efe9;color:#1B5E42;display:inline-flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}.pf-bs{font-size:12.5px;opacity:.7;min-width:0;overflow-wrap:anywhere}.pf-bb{padding:4px 12px 12px}.pf-bb .gr-f{display:block;margin:8px 0}.pf-bb .gr-f>span{display:block;font-size:13px;font-weight:600;margin-bottom:3px}.pf-bb textarea{width:100%;box-sizing:border-box}.pf-big{min-height:110px}.pf-sub{font-weight:700;font-size:13px;margin:14px 0 6px}.pf-r{display:flex;gap:6px;align-items:center;margin:4px 0;flex-wrap:wrap}.pf-r .sh-in{min-width:0}.pf-c-main{flex:1 1 140px}.pf-c-chi{flex:1 1 90px;max-width:180px}.pf-r textarea.sh-in{resize:vertical;min-height:52px}.pf-r-tt{align-items:flex-start}.pf-c-min{flex:0 0 76px;width:76px}.pf-rx{min-width:36px;min-height:36px}.pf-radd{margin-top:6px}.pf-idr{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}.pf-dur{max-width:150px}.pf-idt{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.pf-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.pf-chip{border:1px solid #c9d8cf;background:#fff;border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;font:inherit;font-size:13px}.pf-chip.on{background:#1B5E42;color:#fff;border-color:#1B5E42}.pf-acts{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
 .pf-lsc{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}.pf-ev{display:flex;gap:10px;align-items:center;flex-wrap:wrap;max-width:100%;overflow-x:clip;overflow-clip-margin:4px}.pf-ev select{max-width:min(340px,100%);min-width:0;overflow:hidden;text-overflow:ellipsis}.pf-left,.pf-right{min-width:0}
 .pf-pa{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:8px 0;border-top:1px solid #e4e8e2}
 .ax-oss-who{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:2px 0 8px}.ax-pm{display:inline-flex;flex-wrap:wrap;gap:5px;align-items:center}.ax-pm-c{display:inline-flex;gap:3px;align-items:center;background:#e8f3ec;border:1px solid #b9d6c4;border-radius:999px;padding:2px 4px 2px 9px;font-size:12.5px;font-weight:600}.ax-pm-c button{border:0;background:transparent;cursor:pointer;font-size:15px;line-height:1;padding:2px 5px;border-radius:50%}.ax-pm-c button:hover,.ax-pm-c button:focus-visible{background:#cfe5d7}.ax-pm-s{max-width:210px}.sh-pt{margin:10px 0 14px}.sh-pt>summary{cursor:pointer;font-weight:800;font-size:14px;color:#b3360f;padding:6px 0}.sh-pt .cl-perte{margin-top:6px}.usc-blk.pt-hl{box-shadow:0 0 0 3px #f0e603,0 0 0 5px #1a1800;transition:box-shadow .3s}.sh-exp{margin:22px 0 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap}label.sh-btn,a.sh-btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;line-height:1.2}.sh-trash{margin:26px 0 10px}.sh-trash summary{cursor:pointer;font-weight:800;font-size:14px}.sh-trash .sh-pr{margin-top:8px;opacity:.9}
@@ -22937,6 +22946,7 @@ function ppGiroCardHTML(g){
       ${g.hist ? '<span class="sh-hint"><i>segnato a mano: non c’è il progetto inviato</i></span>' : '<span class="sh-pill sh-pill-ok">Congelato</span>'}
       <button type="button" class="btn-ghost" style="min-height:34px;font-size:12.5px;color:#8B2216;margin-left:auto" onclick="ppGiroElimina('${g.id}')">Elimina il giro</button></div>
     <div style="font-size:12.5px;margin-top:4px;line-height:1.5">${dst ? 'A: ' + dst : g.hist ? '' : '<span class="sh-hint">Non condiviso con nessuno: resta solo registrato nello storico</span>'}${g.nota ? '<br><span class="sh-hint">' + esc(g.nota) + '</span>' : ''}</div>
+    ${g.hist ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn-ghost" style="min-height:34px;font-size:12.5px" onclick="ppGiroApri('${g.id}')" title="Apre il progetto com’era il giorno di questo invio, in sola lettura">Apri la copia</button><button type="button" class="btn-ghost" style="min-height:34px;font-size:12.5px" onclick="ppGiroApri('${g.id}', true)" title="Scarica il Word del progetto com’era il giorno di questo invio">Scarica il Word di questa copia</button></div>`}
     ${(!g.hist && (g.dest || []).some(d => d.app)) ? '<div id="gfb-' + g.id + '">' + ppGiroFbHTML(g) + '</div>' : ''}
     ${rr}<button type="button" class="btn-ghost" style="margin-top:8px;font-size:12px" onclick="ppGRiscAdd('${g.id}')">+ ${R.length ? 'Aggiungi un altro riscontro' : 'Aggiungi il riscontro ricevuto'}</button></div>`;
 }
@@ -22957,7 +22967,7 @@ function ppBloccoHTML(b){
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center"><input id="apb2-chi" type="text" class="sh-in" style="min-height:34px;font-size:12.5px;flex:1;min-width:140px" maxlength="120" placeholder="chi l’ha data (es. Tutor Marco)" aria-label="Chi ha approvato"><input id="apb2-d" type="date" class="sh-in" style="min-height:34px;font-size:12.5px;width:auto" value="${td()}" aria-label="Data dell’approvazione"><button type="button" class="btn-ghost" style="min-height:34px" onclick="ppApprB2Form()">Registra l’approvazione</button></div><div class="sh-hint" style="margin-top:3px">Registrata dal compilatore, con data.</div></div>` : '');
   }
   const leg5 = prima ? (ppRisc().length ? `<details style="margin-top:10px"><summary style="cursor:pointer;font-size:12.5px;font-weight:700">Riscontri registrati prima dei giri (${ppRisc().length})</summary>${ppRiscHTML()}</details>` : '') : '';
-  const btns = aperto ? `<button type="button" class="btn-primary" style="min-height:40px" onclick="ppGiroForm(${b})">${L.length ? 'Nuovo invio' : 'Invia in revisione'}</button><button type="button" class="btn-ghost" style="min-height:40px" onclick="exportSchedaPdf('${prima ? 'parziale' : 'completo'}')" title="Apre la stampa del browser: scegli «Salva come PDF»">🖨 Stampa o salva in PDF (Sezioni ${prima ? '1–3' : '1–5'})</button><button type="button" class="btn-ghost" style="min-height:40px" onclick="exportSchedaDocx('${prima ? 'parziale' : 'completo'}')">Scarica il Word (Sezioni ${prima ? '1–3' : '1–5'})</button>${L.length ? `<button type="button" class="btn-ghost" style="min-height:40px" onclick="rvBackupMine()" title="Un solo archivio, rapido: tutte le copie inviate in formato dati, i commenti, le risposte e gli stati, con lo storico in Word">Scarica lo storico (rapido)</button><button type="button" class="btn-ghost" style="min-height:40px" onclick="rvBackupMine(true)" title="Include anche il Word di ogni giro inviato: può richiedere diversi minuti">Storico completo con tutti i Word</button>` : ''}`
+  const btns = aperto ? `<button type="button" class="btn-primary" style="min-height:40px" onclick="ppGiroForm(${b})">${L.length ? 'Nuovo invio' : 'Invia in revisione'}</button><button type="button" class="btn-ghost" style="min-height:40px" onclick="exportSchedaPdf('${prima ? 'parziale' : 'completo'}')" title="Apre la stampa del browser: scegli «Salva come PDF»">🖨 Stampa o salva in PDF (Sezioni ${prima ? '1–3' : '1–5'})</button><button type="button" class="btn-ghost" style="min-height:40px" onclick="exportSchedaDocx('${prima ? 'parziale' : 'completo'}')" title="Il progetto com’è adesso. Per un invio già fatto usa «Scarica il Word di questa copia» sul giro">Word di oggi (Sezioni ${prima ? '1–3' : '1–5'})</button>${L.length ? `<button type="button" class="btn-ghost" style="min-height:40px" onclick="rvBackupMine()" title="Un solo archivio, rapido: tutte le copie inviate in formato dati, i commenti, le risposte e gli stati, con lo storico in Word">Scarica lo storico (rapido)</button><button type="button" class="btn-ghost" style="min-height:40px" onclick="rvBackupMine(true)" title="Include anche il Word di ogni giro inviato: può richiedere diversi minuti">Storico completo con tutti i Word</button>` : ''}`
     : `<div style="font-size:12.5px;color:#8a4b00;line-height:1.45">La consegna finale si apre quando la prima parte è approvata (dal Tutor; dall’ICdF se è lui il Tutor o se il Tutor non c’è). Puoi intanto scrivere le Sezioni 4 e 5.</div>`;
   if(prima) setTimeout(() => { try{ window.ppGiroFbAll && window.ppGiroFbAll(); }catch(e){} }, 60);
   return `<div class="sh-card2" style="margin-bottom:10px"><h3><span class="sh-badge" style="margin-right:8px">${prima ? 4 : 5}</span>${titolo}</h3>
@@ -23196,6 +23206,13 @@ function rvRestHTML(g, rows){
 }
 
 // ── Backup in blocco dello storico (compilatore, revisore, tutor): Word per leggere + file dati per ripristinare/archiviare ──
+// 29/11: il registro tenuto a mano (invii, destinatari, riscontri, approvazioni) sta nel progetto, non nelle tabelle di revisione: lo storico lo deve contenere
+function ppManualeRegistro(){
+  try{ const it = ppIter();
+    return {giri:ppGiriList().map(g => ({n:g.n, at:g.at || '', blk:ppGiroBlk(g), sez:(g.sez || []).slice(), hist:!!g.hist, nota:g.nota || '', dest:(g.dest || []).map(d => ({nome:d.nome || '', email:d.email || '', ruolo:d.ruolo || '', app:!!d.app, mail:!!d.mail})), risc:ppRiscDeiGiri(g).map(r => ({date:r.date || '', da:r.da || '', esito:r.esito || '', note:r.note || ''}))})),
+      riscPrima:ppRisc().filter(r => r && (r.date || r.note)).map(r => ({date:r.date || '', note:r.note || ''})), apprB1:it.apprB1 || null, appr:(it.appr && it.appr.date) ? it.appr : null, dataPrima:(it.prima || {}).date || '', dataFinale:(it.finale || {}).date || ''};
+  }catch(e){ return null; }
+}
 function giroWordBlob(gid){
   return new Promise(res => {
     let done = false; const f = document.createElement('iframe'), back = roKeepFrame(f), end = b => { if(done) return; done = true; window.removeEventListener('message', on); try{ f.remove(); }catch(e){} back(); res(b); };
@@ -23218,6 +23235,21 @@ async function rvStoricoDocx(D){
       (D.dialogo || []).filter(m => m.chiave === x.chiave).forEach(m => P.push(dPara((m.autore_nome || (m.autore_ruolo === 'titolare' ? 'Compilatore' : 'Revisore')) + ' (' + dGMA(m.created_at) + '): ' + m.testo, {size:18, indent:300, after:20})));
     });
   });
+  if(D.manuale){ const M = D.manuale, bn = b => b === 1 ? 'Prima consegna · Sezioni 1–3' : 'Consegna finale · Sezioni 1–5';
+    const nGiri = (M.giri || []).length, haRisc = (M.riscPrima || []).length || (M.giri || []).some(g => (g.risc || []).length);
+    if(nGiri || haRisc || M.apprB1 || M.appr){
+      P.push(dPara('Registro degli invii', {size:26, bold:true, before:240, after:80}));
+      P.push(dPara('Quello che hai registrato nel progetto: gli invii (anche fatti per conto tuo, a mano o per mail), i riscontri ricevuti e le approvazioni.', {size:18, color:'666666', after:80}));
+      (M.giri || []).forEach(g => {
+        P.push(dPara('Invio ' + g.n + ' · ' + bn(g.blk) + (g.at ? ' · ' + dGMA(g.at) : '') + (g.hist ? ' · segnato a mano (non c’è la copia del progetto)' : ' · copia congelata'), {bold:true, before:140, after:40, keepNext:true}));
+        P.push(dPara('A: ' + ((g.dest || []).length ? g.dest.map(d => (d.nome || d.email || '—') + (d.ruolo ? ' (' + (d.ruolo === 'revisore' ? 'revisore' : 'in copia') + ')' : '') + (d.app ? ' · in app' : '') + (d.mail ? ' · per mail' : '')).join('; ') : 'nessuno: registrato senza condividere'), {size:20, after:30}));
+        if(g.nota) P.push(dPara('Nota: ' + g.nota, {size:20, after:30}));
+        (g.risc || []).forEach(r => P.push(dPara('Riscontro' + (r.date ? ' del ' + dGMA(r.date) : '') + (r.da ? ' · da ' + r.da : '') + (r.esito && GESITO[r.esito] ? ' · ' + GESITO[r.esito] : '') + (r.note ? ' — ' + r.note : ''), {size:19, indent:300, after:20})));
+      });
+      if((M.riscPrima || []).length){ P.push(dPara('Riscontri registrati prima dei giri', {bold:true, before:140, after:40, keepNext:true})); M.riscPrima.forEach(r => P.push(dPara((r.date ? dGMA(r.date) + ' — ' : '') + (r.note || ''), {size:19, indent:300, after:20}))); }
+      if(M.apprB1) P.push(dPara('Prima parte approvata' + (M.apprB1.chi ? ' da ' + M.apprB1.chi : '') + (M.apprB1.date ? ' il ' + dGMA(M.apprB1.date) : ''), {bold:true, before:140, after:40}));
+      if(M.appr) P.push(dPara('Progetto approvato' + (M.appr.chi ? ' da ' + M.appr.chi : '') + (M.appr.date ? ' il ' + dGMA(M.appr.date) : ''), {bold:true, before:80, after:40}));
+    } }
   const es = (D.commenti || []).filter(c => c.tipo === 'esito'); if(es.length){ P.push(dPara('Esiti registrati', {size:26, bold:true, before:240, after:80})); es.forEach(e => P.push(dPara('Copia ' + (nOf[e.giro_id] || '') + ' · ' + (e.autore_nome || 'Revisore') + ': ' + (GESITO[e.valore] || e.valore) + (e.testo ? ' — ' + e.testo : ''), {after:40}))); }
   const doc = dDocument(P, 'Storico della revisione'); return await dxLib().Packer.toBlob(doc);
 }
@@ -23229,6 +23261,7 @@ async function rvPackFill(root, aid, nome, titolo, words){
   const vs = await CL.sb.from('pee_revisioni').select('id,revisore_email,stato,fase,esito,nota_chiusura,aperta_il,chiusa_il').eq('archivio_id', aid);
   const vi = (vs.data || []).map(v => v.id), pp = vi.length ? await CL.sb.from('pee_revisioni_punto').select('revisione_id,chiave,stato,nota,updated_at').in('revisione_id', vi) : {data:[]};
   const D = {formato:'PEE-CNGEI-storico', versione:1, scaricato:new Date().toISOString(), nome, titolo, archivio:aid, copie:gg.data || [], destinatari:dd.data || [], commenti:rr.data || [], dialogo:ms.error ? [] : (ms.data || []), revisioni:vs.error ? [] : (vs.data || []), punti:pp.error ? [] : (pp.data || [])};
+  if(CL.ctx && CL.ctx.id === aid && !CL.ctx.ruolo){ const mm = ppManualeRegistro(); if(mm) D.manuale = mm; }   // solo per chi compila il proprio progetto
   root.file('dati/storico_completo.json', JSON.stringify(D, null, 1));
   let note = '';
   try{ root.file('Storico della revisione.docx', await rvStoricoDocx(D)); }catch(e){ note += 'Il Word dello storico non è stato generato.\n'; }
@@ -23237,12 +23270,12 @@ async function rvPackFill(root, aid, nome, titolo, words){
     if(!words){ continue; }
     try{ showToast('Preparo il Word della copia ' + g.n + ' (' + ((gg.data || []).indexOf(g) + 1) + ' di ' + (gg.data || []).length + ')… ogni copia può richiedere un minuto'); }catch(e){}
     giroWordBlob.err = ''; const b = await giroWordBlob(g.id); if(b) root.file('copie/' + nm + '/' + nm + '.docx', b); else note += 'Word non disponibile per la copia ' + g.n + (giroWordBlob.err ? ' (' + giroWordBlob.err + ')' : ' (nessuna risposta dal programma)') + ': si può riaprire dall’app.\n'; }
-  if(!words && (gg.data || []).length) note += 'Versione rapida: i Word delle singole copie non sono inclusi (ci sono i file .json e il Word dello storico). Per averli, scarica il pacchetto completo.\n';
+  if(!words && (gg.data || []).length) note += 'Versione rapida: i Word delle singole copie non sono inclusi (ci sono i file .json e il Word dello storico). Per averli, scarica il pacchetto completo, oppure usa «Scarica il Word di questa copia» sul singolo giro.\n';
   return {copie:(gg.data || []).length, note};
 }
 async function rvZipOut(zip, name){ const blob = await zip.generateAsync({type:'blob'}); window._dlBusy = false; const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fileNameCap(name); document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
 const rvSan = s => String(s || '').replace(/[^\w\-. àèéìòùÀÈÉÌÒÙ]+/g, '_').trim().slice(0, 60) || 'progetto';
-const RV_LEGGIMI = 'Archivio dello storico di revisione · PEE CNGEI\n\nContenuto:\n- «Storico della revisione.docx»: i punti, i commenti, le risposte e gli stati, da leggere.\n- «copie/»: ogni copia inviata, in Word (leggibile) e in .json (il formato dell’app).\n- «dati/storico_completo.json»: tutto in un unico file, per archiviarlo o ripristinarlo altrove.\n\nTieni questo file dove preferisci: è una copia, non dipende dall’app.\n';
+const RV_LEGGIMI = 'Archivio dello storico di revisione · PEE CNGEI\n\nContenuto:\n- «Storico della revisione.docx»: i punti, i commenti, le risposte e gli stati, da leggere; per chi compila, anche il registro degli invii (a mano o per mail), dei riscontri e delle approvazioni.\n- «copie/»: ogni copia inviata, in Word (leggibile) e in .json (il formato dell’app).\n- «dati/storico_completo.json»: tutto in un unico file, per archiviarlo o ripristinarlo altrove.\n\nTieni questo file dove preferisci: è una copia, non dipende dall’app.\n';
 // compilatore: tutto lo storico del progetto aperto
 window.rvBackupMine = async function(words){
   if(!rvOk() || !CL.ctx || window.BRO){ showToast('Apri il tuo progetto per scaricare lo storico'); return; }
@@ -26366,8 +26399,24 @@ const TIP_PV = [
 
 // ── Percorso formativo dello staff (o dei Capi Unità per il Capo Gruppo): vive nella programmazione annuale ──
 const PF_CAT = {tb:'Team Building', af:'Affiliativa', ps:'Problem Solving', ri:'Riflessione profonda', vf:'Verifica', av:'Autovalutazione'};
-function pfList(){ if(!Array.isArray(scheda.pf)) scheda.pf = []; return scheda.pf; }
+// ── Un'attività formativa è UN record (scheda.pf): stessi campi dell'attività educativa («come si conduce»); l'evento ne porta una copia completa che torna indietro se la modifichi là ──
+function pfNormRec(x){ if(!x || typeof x !== 'object' || x._n2) return x;
+  // record di prima: scopo, per chi, domande e attenzioni stavano solo nella scheda del paniere (finivano nell'evento): ora si copiano nel record
+  if(x.scopo === undefined && ATT_SCHEDE[x.nome]){ const a = ATT_SCHEDE[x.nome]; x.scopo = a.scopo || ''; x.gruppo = a.gruppo || ''; x.dom = (a.domande || []).join('\n'); x.att = (a.attenzione || []).join('\n'); }
+  ['scopo','gruppo','dom','att','sic','ben','pb','vBene','vMigl','vAgg','lancio','sviluppo','conclusione','obiettivo'].forEach(k => { if(typeof x[k] !== 'string') x[k] = x[k] == null ? '' : String(x[k]); });
+  ['tt','mat','links'].forEach(k => { if(!Array.isArray(x[k])) x[k] = []; });
+  if(!x.pbo || typeof x.pbo !== 'object' || Array.isArray(x.pbo)) x.pbo = {};
+  // la verifica di prima era un solo testo: diventa «Cosa è andato bene» (il vecchio campo resta, come copia)
+  if(!x.vBene && !x.vMigl && !x.vAgg && String(x.verifica || '').trim()) x.vBene = String(x.verifica);
+  x._n2 = 1; return x; }
+function pfList(){ if(!Array.isArray(scheda.pf)) scheda.pf = []; scheda.pf.forEach(pfNormRec); return scheda.pf; }
 window.pfList = pfList;
+// dalle «passi» della scheda del paniere: i tempi diventano scaletta, i materiali righe
+function pfParseTT(passi){ return (passi || []).map(l => { const q = /^\s*(\d+)\s*(?:min(?:uti)?\b|m\b|['′])\.?\s*[—–:\-]*\s*(.*)$/i.exec(String(l)); return q ? {dur:Math.max(1, +q[1]), cosa:(q[2] || '').trim() || String(l), chi:''} : null; }).filter(Boolean); }
+function pfParseMat(txt){ return String(txt || '').trim().split(/\s*[,;]\s*/).map(t => t.replace(/[.\s]+$/, '').trim()).filter(Boolean).map(t => ({cosa:t.charAt(0).toUpperCase() + t.slice(1), q:1, qm:'fissa', prov:'unita', carico:'ragazzi'})); }
+function pfFromScheda(n){ const a = ATT_SCHEDE[n] || {}; const Z = STAFF_AREE.find(z => z.n === mfArea(n)); const P = a.passi || []; const tt = pfParseTT(P); const dm = /(\d+)\s*(?:-\s*\d+\s*)?min/.exec(a.durata || ''); const sum = tt.reduce((t, r) => t + r.dur, 0);
+  return pfNormRec({id:'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nome:n, cat:a.cat || '', sit:Z ? Z.n + ' · ' + Z.nome : '', desc:a.desc || a.scopo || '', obiettivo:'', scopo:a.scopo || '', gruppo:a.gruppo || '', dom:(a.domande || []).join('\n'), att:(a.attenzione || []).join('\n'),
+    lancio:P[0] || '', sviluppo:P.slice(1, -1).join('\n'), conclusione:P.length > 1 ? P[P.length - 1] : '', tt, mat:pfParseMat(a.materiali), dur:sum >= 5 ? sum : (dm ? Math.max(5, +dm[1]) : 60), ev:'', verifica:''}); }
 const pfCG = () => { try{ return STAFF_RUOLO === 'CG' && !window._stEmb && MODE === 'staff'; }catch(e){ return false; } };
 function pfEvents(){ try{ return uscList().filter(u => u.dest === 'staff' || MODE === 'staff'); }catch(e){ return []; } }
 // lo staff non ragiona per cicli: «Dove la fai» propone gli eventi dello staff di tutti i cicli dell'anno
@@ -26440,8 +26489,8 @@ function pfExplorer(L, can, cg, rec, used){
 window.pfxSet = function(k, v){ const X = pfX(); X[k] = v; if(k === 'mode'){ X.sur = ''; X.area = 0; X.q = -1; } if(k === 'm'){ X.sur = ''; X.area = 0; } pfRe(); };
 window.pfxArea = function(n, q){ const X = pfX(); X.sur = ''; X.area = n; X.q = q == null ? -1 : q; pfRe(); setTimeout(() => { const e = document.querySelector('.pfx-res'); if(e) e.scrollIntoView({behavior:'smooth', block:'start'}); }, 40); };
 window.pfSur = function(){ const X = pfX(); const used = new Set(pfList().map(z => z.nome)); const m = (new Date()).getMonth() + 1; let P = pfPool().filter(n => !used.has(n) && (!X.int || ATT_SCHEDE[n].int === X.int)); const T = P.filter(n => pfInM(mfArea(n), m)); if(T.length) P = T; if(!P.length){ showToast('Le hai già usate tutte'); return; } X.sur = P[Math.floor(Math.random() * P.length)]; X.area = mfArea(X.sur); pfRe(); };
-window.pfAddS = function(i){ if(window.BRO) return; const n = (window._pfL || [])[i]; const a = ATT_SCHEDE[n]; if(!a) return; const Z = STAFF_AREE.find(z => z.n === mfArea(n)); const P = a.passi || [];
-  pfList().push({id:'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nome:n, cat:a.cat || '', sit:Z ? Z.n + ' · ' + Z.nome : '', desc:a.desc || a.scopo || '', obiettivo:'', lancio:P[0] || '', sviluppo:P.slice(1, -1).join('\n'), conclusione:P.length > 1 ? P[P.length - 1] : '', ev:'', verifica:''}); try{ SH._pfx.sur = ''; }catch(e){} const nid = pfList()[pfList().length - 1].id; SH._pfNew = nid; saveData(true); pfRe(); pfSeeNew(nid); setTimeout(() => { if(SH._pfNew === nid){ SH._pfNew = null; const c = document.querySelector('.pf-c[data-id="' + nid + '"]'); if(c) c.classList.remove('pf-new'); } }, 4000); };
+window.pfAddS = function(i){ if(window.BRO) return; const n = (window._pfL || [])[i]; if(!ATT_SCHEDE[n]) return;
+  const r = pfFromScheda(n); pfList().push(r); try{ SH._pfx.sur = ''; }catch(e){} const nid = r.id; SH._pfNew = nid; saveData(true); pfRe(); pfSeeNew(nid); setTimeout(() => { if(SH._pfNew === nid){ SH._pfNew = null; const c = document.querySelector('.pf-c[data-id="' + nid + '"]'); if(c) c.classList.remove('pf-new'); } }, 4000); };
 function pfProposta(rec, used){ const sit = SITUAZIONI_STAFF.filter(z => rec && rec.has(z.id)).slice(0, 3); if(!sit.length) return []; const per = sit.length === 1 ? 4 : 2; const pool = new Set(pfPool()); const out = [];
   const ord = {leggera:0, media:1, profonda:2};
   sit.forEach(z => { const c = z.attivita.map(y => y.nome).filter(n => pool.has(n) && !used.has(n) && out.indexOf(n) < 0).sort((x, y) => (ord[(ATT_SCHEDE[x] || {}).int] || 0) - (ord[(ATT_SCHEDE[y] || {}).int] || 0)); c.slice(0, per).forEach(n => out.push(n)); });
@@ -26449,28 +26498,62 @@ function pfProposta(rec, used){ const sit = SITUAZIONI_STAFF.filter(z => rec && 
   return L; }
 window.pfAddAll = function(){ if(window.BRO) return; const rec = new Set(); try{ getSituazioniAttive().forEach(x => rec.add(x.id)); }catch(e){}
   const used = new Set(pfList().map(z => z.nome)); const names = pfProposta(rec, new Set()).filter(n => !used.has(n)); if(!names.length){ showToast('Il percorso consigliato è già tutto nel tuo percorso'); return; } let nid = '';
-  names.forEach(n => { const a = ATT_SCHEDE[n]; if(!a) return; const Z = STAFF_AREE.find(z => z.n === mfArea(n)); const P = a.passi || []; nid = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-    pfList().push({id:nid, nome:n, cat:a.cat || '', sit:Z ? Z.n + ' · ' + Z.nome : '', desc:a.desc || a.scopo || '', obiettivo:'', lancio:P[0] || '', sviluppo:P.slice(1, -1).join('\n'), conclusione:P.length > 1 ? P[P.length - 1] : '', ev:'', verifica:''}); });
+  names.forEach(n => { if(!ATT_SCHEDE[n]) return; pfList().push(pfFromScheda(n)); });
   try{ SH._pfx.sur = ''; }catch(e){} saveData(true); pfRe(); showToast(names.length + (names.length === 1 ? ' attività aggiunta' : ' attività aggiunte') + ' al tuo percorso: ora scegli dove farle'); };
 window.pfTog = function(id, b){ const S = SH._pfShut = SH._pfShut || {}; S[id] = !S[id]; const c = b && b.closest('.pf-c'); if(c) c.classList.toggle('shut', !!S[id]); };
 window.pfSeeNew = function(nid){ setTimeout(() => { const c = document.querySelector('.pf-c[data-id="' + nid + '"]'); if(!c) return; const r = c.getBoundingClientRect(); if(r.top < 0 || r.top > window.innerHeight * 0.7) c.scrollIntoView({behavior:'smooth', block:'center'}); showToast('Aggiunta al tuo percorso: ora scegli dove farla'); }, 60); };
+// ── La scheda dell'attività formativa: otto blocchi, come quella educativa ──
+function pfBO(x, n, d){ const O = SH._pfBO || {}; const v = O[x.id + '|' + n]; return v == null ? d : v; }
+window.pfBOset = function(key, on){ (SH._pfBO = SH._pfBO || {})[key] = !!on; };
+function pfBlk(x, n, title, sum, inner, open){ return `<details class="pf-b" ${pfBO(x, n, open) ? 'open' : ''} ontoggle="pfBOset('${x.id}|${n}',this.open)"><summary><span class="pf-bn">${n}</span><b>${title}</b>${sum ? `<span class="pf-bs">${esc(sum)}</span>` : ''}</summary><div class="pf-bb">${inner}</div></details>`; }
+function pfSumTxt(t){ t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > 70 ? t.slice(0, 69) + '…' : t; }
+function pfSumId(x){ const a = ATT_SCHEDE[x.nome]; return [x.dur ? x.dur + ' min' : '', x.sit || (x.nome ? 'attività mia' : '')].filter(Boolean).join(' · ') + (a && a.int ? ' · ' + a.int : ''); }
+function pfSumNeed(x){ const M = (x.mat || []).filter(r => (r.cosa || '').trim()); const L = (x.links || []).filter(r => (r.u || '').trim()); return [M.length ? M.length + (M.length === 1 ? ' materiale' : ' materiali') : '', L.length ? L.length + (L.length === 1 ? ' link' : ' link') : ''].filter(Boolean).join(' · '); }
+function pfSumCura(x){ const n = [x.sic, x.ben, x.pb].filter(t => String(t || '').trim()).length + Object.keys(x.pbo || {}).filter(q => String(x.pbo[q] || '').trim()).length; return n ? n + (n === 1 ? ' voce scritta' : ' voci scritte') : ''; }
+function pfIdHTML(x, can, cg){ const a = ATT_SCHEDE[x.nome];
+  return `<div class="pf-idr"><label class="gr-f pf-dur"><span>Durata (minuti)</span><input id="pf-dur-${x.id}" class="sh-in" type="number" min="5" max="600" step="5" inputmode="numeric" value="${Number(x.dur) > 0 ? Number(x.dur) : ''}" ${can ? '' : 'readonly'} oninput="pfSet('${x.id}','dur',this.value)"></label>
+    <div class="pf-idt">${a ? `<button type="button" class="att-how" data-n="${esc(x.nome)}" onclick="attSchedaOpen(this.dataset.n)">Come si fa →</button>` : '<span class="sh-hint" style="margin:0">Attività scritta da te: la scheda del paniere non c’è.</span>'}</div></div>`; }
+function pfWhyHTML(x, can, cg, ta){
+  return ta(x.id, 'obiettivo', x.obiettivo, cg ? 'Cosa vuoi far crescere nei ' + cgCU() : 'Cosa vuoi far crescere nello staff', 'Una frase: dopo questa attività, che cosa dovrebbe essere diverso?', 2)
+    + ta(x.id, 'scopo', x.scopo, 'A cosa serve (scopo)', 'Perché lo facciamo, cosa vogliamo che resti', 2) + ta(x.id, 'gruppo', x.gruppo, 'Per chi', 'A chi è adatta, con quanti', 2)
+    + ta(x.id, 'dom', x.dom, 'Domande per ripensarci', 'Cosa ci portiamo a casa?', 3) + ta(x.id, 'att', x.att, 'Attenzioni', 'Cosa può andare storto, come accorgersene', 3); }
+function pfRowsHTML(x, f, can, cols, addLbl, init){ const A = x[f] || []; const ro = can ? '' : 'readonly';
+  return A.map((r, i) => `<div class="pf-r pf-r-${f}">${cols.map(c => c.ta ? `<textarea class="sh-in ${c.cl || ''}" rows="2" aria-label="${esc(c.lab)}" placeholder="${esc(c.ph || c.lab)}" ${ro} oninput="pfRow('${x.id}','${f}',${i},'${c.k}',this.value)">${esc(r[c.k] == null ? '' : r[c.k])}</textarea>` : `<input class="sh-in ${c.cl || ''}" ${c.num ? 'type="number" min="0" inputmode="numeric"' : (c.url ? 'inputmode="url"' : '')} aria-label="${esc(c.lab)}" placeholder="${esc(c.ph || c.lab)}" value="${esc(r[c.k] == null ? '' : r[c.k])}" ${ro} oninput="pfRow('${x.id}','${f}',${i},'${c.k}',this.value${c.num ? ',1' : ''})">`).join('')}${can ? `<button type="button" class="btn-ghost pf-rx" aria-label="Togli questa riga" onclick="pfRowDel('${x.id}','${f}',${i})">×</button>` : ''}</div>`).join('')
+    + (can ? `<button type="button" class="btn-ghost pf-radd" onclick="pfRowAdd('${x.id}','${f}',${esc(JSON.stringify(init)).replace(/&quot;/g, "'")})">${addLbl}</button>` : ''); }
+function pfHowHTML(x, can){ const ro = can ? '' : 'readonly'; const sum = (x.tt || []).reduce((t, r) => t + (Number(r.dur) || 0), 0);
+  const L = [['Lancio', 'lancio', 'Come si apre l’attività: cosa dici o proponi per partire'], ['Sviluppo', 'sviluppo', 'Cosa fanno le persone, passo per passo'], ['Conclusione', 'conclusione', 'Come si chiude e cosa si riprende insieme']];
+  return L.map(([l, k, ph]) => `<label class="gr-f"><span>${l}</span><textarea class="pf-big" rows="5" ${ro} placeholder="${ph}" oninput="pfSet('${x.id}','${k}',this.value)">${esc(x[k] || '')}</textarea></label>`).join('')
+    + `<div class="pf-sub">Scaletta <span class="sh-hint" style="display:inline">minuti, cosa si fa, chi conduce${sum ? ' · in tutto ' + sum + ' min' : ''}</span></div>`
+    + pfRowsHTML(x, 'tt', can, [{k:'dur', lab:'Minuti', ph:'min', num:1, cl:'pf-c-min'}, {k:'cosa', lab:'Cosa si fa', ph:'Cosa si fa', cl:'pf-c-main', ta:1}, {k:'chi', lab:'Chi conduce', ph:'Chi', cl:'pf-c-chi'}], '+ Passo', {dur:10, cosa:'', chi:''}); }
+function pfNeedHTML(x, can){
+  return `<div class="pf-sub">Materiali</div>` + pfRowsHTML(x, 'mat', can, [{k:'cosa', lab:'Materiale', ph:'Materiale', cl:'pf-c-main'}, {k:'q', lab:'Quantità', ph:'Quanti', num:1, cl:'pf-c-min'}], '+ Materiale', {cosa:'', q:1, qm:'fissa', prov:'unita', carico:'ragazzi'})
+    + `<div class="pf-sub">Link e documenti utili</div>` + pfRowsHTML(x, 'links', can, [{k:'n', lab:'Nome', ph:'Nome', cl:'pf-c-chi'}, {k:'u', lab:'Indirizzo', ph:'Indirizzo (https://…)', url:1, cl:'pf-c-main'}], '+ Link', {n:'', u:''}); }
+function pfCuraHTML(x, can, ta){ const O = x.pbo || {}; const ro = can ? '' : 'readonly';
+  return ta(x.id, 'sic', x.sic, 'Sicurezza', 'Rischi specifici e come li riduci', 2) + ta(x.id, 'ben', x.ben, 'Benessere e inclusione', 'Attenzioni e accortezze per questa attività', 2)
+    + `<div class="pf-sub">Piano B</div>` + (can ? `<div class="pf-chips">${AX_PB.map(([q, l]) => `<button type="button" class="pf-chip${O[q] != null ? ' on' : ''}" aria-pressed="${O[q] != null}" onclick="pfPboTog('${x.id}','${q}')">${l}</button>`).join('')}</div>` : '')
+    + AX_PB.filter(([q]) => O[q] != null).map(([q, l]) => `<label class="gr-f"><span>${l}</span><textarea rows="2" ${ro} placeholder="${q === 'altro' ? 'Quale situazione, e cosa fai?' : 'Cosa fai in questo caso?'}" oninput="pfPbo('${x.id}','${q}',this.value)">${esc(O[q])}</textarea></label>`).join('')
+    + ((x.pb || '').trim() || (can && !Object.keys(O).length) ? ta(x.id, 'pb', x.pb, 'Note sul Piano B', 'Se piove, se manca qualcosa…', 2) : ''); }
 function pfHTML(){
   const cg = pfCG(), can = !window.BRO, L = pfList(); const EA = pfEvAll(); const ev = EA.list.map(z => z.u);
   let rec = new Set(); try{ rec = new Set(getSituazioniAttive().map(x => x.id)); }catch(e){}
   const sits = SITUAZIONI_STAFF.slice().sort((x, y) => (rec.has(y.id) ? 1 : 0) - (rec.has(x.id) ? 1 : 0));
   const used = new Set(L.map(x => x.nome));
-  const ta = (id, k, v, lab, ph) => `<label class="gr-f"><span>${lab}</span><textarea rows="2" ${can ? '' : 'readonly'} placeholder="${esc(ph || '')}" oninput="pfSet('${id}','${k}',this.value)">${esc(v || '')}</textarea></label>`;
+  const ta = (id, k, v, lab, ph, rows) => `<label class="gr-f"><span>${lab}</span><textarea rows="${rows || 3}" ${can ? '' : 'readonly'} placeholder="${esc(ph || '')}" oninput="pfSet('${id}','${k}',this.value)">${esc(v || '')}</textarea></label>`;
   const card = (x, i) => {
     const ze = EA.list.find(z => z.key === pfEvKey(x)); const e = ze && ze.u; const when = e ? calDateTxt(e) + (ze.cn ? ' · ciclo «' + ze.cn + '»' : '') : '';
     return `<section class="sh-card2 wide pf-c${SH._pfNew === x.id ? ' pf-new' : ''}${(SH._pfShut || {})[x.id] ? ' shut' : ''}" data-id="${x.id}"><header class="pf-h"><span class="pf-n">${i + 1}</span><button type="button" class="pf-tg" aria-label="Apri o chiudi l’attività" onclick="pfTog('${x.id}',this)">▾</button><input class="sh-in pf-t" aria-label="Titolo dell’attività" value="${esc(x.nome)}" ${can ? '' : 'readonly'} oninput="pfSet('${x.id}','nome',this.value)">
       <span class="pf-tags">${x.cat && PF_CAT[x.cat] ? `<span class="st-pill">${esc(PF_CAT[x.cat])}</span>` : ''}${ATT_SCHEDE[x.nome] ? mfPill(ATT_SCHEDE[x.nome]) : ''}${x.sit ? `<span class="st-pill st-q">${esc(x.sit)}</span>` : '<span class="st-pill st-q">attività mia</span>'}</span>
       ${can ? `<span class="pf-a"><button type="button" class="btn-ghost" aria-label="Sposta su" onclick="pfMove('${x.id}',-1)">↑</button><button type="button" class="btn-ghost" aria-label="Sposta giù" onclick="pfMove('${x.id}',1)">↓</button><button type="button" class="btn-ghost" onclick="pfDel('${x.id}')">Togli</button></span>` : ''}</header>
-      ${x.desc ? `<p class="sh-hint" style="margin:0">${esc(x.desc)}${ATT_SCHEDE[x.nome] ? ` <button type="button" class="att-how" data-n="${esc(x.nome)}" onclick="attSchedaOpen(this.dataset.n)">Come si fa →</button>` : ''}</p>` : ''}
-      ${ta(x.id, 'obiettivo', x.obiettivo, cg ? 'Che cosa vuoi far crescere nei ' + cgCU() : 'Che cosa vuoi far crescere nello staff', 'Una frase: dopo questa attività, che cosa dovrebbe essere diverso?')}
-      <div class="pf-lsc">${ta(x.id, 'lancio', x.lancio, 'Lancio')}${ta(x.id, 'sviluppo', x.sviluppo, 'Sviluppo')}${ta(x.id, 'conclusione', x.conclusione, 'Conclusione')}</div>
-      <div class="pf-ev"><label class="sh-lb" for="pf-ev-${x.id}">Dove la fai</label><select id="pf-ev-${x.id}" class="sh-in" ${can ? '' : 'disabled'} onchange="pfSet('${x.id}','ev',this.value,true)"><option value="">scegli un evento…</option>${(() => { const opt = z => `<option value="${esc(z.key)}"${pfEvKey(x) === z.key ? ' selected' : ''}>${esc(uscTit(z.u) + ' · ' + calDateTxt(z.u))}</option>`; const own = EA.list.filter(z => !z.cy); const gr = {}; EA.list.filter(z => z.cy).forEach(z => (gr[z.cn] = gr[z.cn] || []).push(z));
-      return (EA.list.some(z => z.cy) ? `<optgroup label="Ciclo aperto">${own.map(opt).join('')}</optgroup>` : own.map(opt).join('')) + Object.keys(gr).map(n => `<optgroup label="Ciclo «${esc(n)}»">${gr[n].sort((a, b) => String((a.u.ax || {}).data || '').localeCompare(String((b.u.ax || {}).data || ''))).map(opt).join('')}</optgroup>`).join('') + (EA.ready ? '' : '<option disabled>carico gli altri cicli…</option>'); })()}</select>${can ? `<button type="button" class="btn-ghost" onclick="pfEvForm('${x.id}',${SH._pfEvF === x.id ? 'false' : 'true'})">${SH._pfEvF === x.id ? 'Annulla' : '+ Nuovo evento'}</button>` : ''}${x.ev && e ? `<button type="button" class="btn-ghost" onclick="pfOpenEv('${x.id}')">Apri nell’evento →</button>` : ''}${when ? `<span class="sh-hint">${esc(when)}</span>` : ''}</div>${(can && SH._pfEvF === x.id) ? `<div class="pf-ne" role="group" aria-label="Nuovo evento dello staff"><label>Nome <input id="pf-ne-t" class="sh-in" maxlength="80" placeholder="es. Riunione di staff"></label><label>Data <input id="pf-ne-d" type="date" class="sh-in"></label><label>Che tipo <select id="pf-ne-m" class="sh-in"><option value="sede">Riunione</option><option value="giorno">Uscita in giornata</option><option value="bivacco">Bivacco</option></select></label><button type="button" class="sh-btn" onclick="pfEvMake('${x.id}')">Crea e metti qui l’attività</button></div>` : ''}
-      ${ta(x.id, 'verifica', x.verifica, 'Dopo averla fatta: cosa è andato bene, cosa cambieresti', '')}</section>`; };
+      ${x.desc ? `<p class="sh-hint" style="margin:0">${esc(x.desc)}</p>` : ''}
+      ${pfBlk(x, 1, 'Identità', pfSumId(x), pfIdHTML(x, can, cg), true)}
+      ${pfBlk(x, 2, 'Perché', pfSumTxt(x.obiettivo || x.scopo), pfWhyHTML(x, can, cg, ta), true)}
+      ${pfBlk(x, 3, 'Come si conduce', pfSumTxt(x.lancio || x.sviluppo) + ((x.tt || []).filter(r => (r.cosa || '').trim()).length ? ' · scaletta ' + x.tt.filter(r => (r.cosa || '').trim()).length + ' passi' : ''), pfHowHTML(x, can), true)}
+      ${pfBlk(x, 4, 'Cosa serve', pfSumNeed(x), pfNeedHTML(x, can), false)}
+      ${pfBlk(x, 5, 'Cura', pfSumCura(x), pfCuraHTML(x, can, ta), false)}
+      ${pfBlk(x, 6, 'Dove e quando', when || 'non ancora in un evento', `<div class="pf-ev"><label class="sh-lb" for="pf-ev-${x.id}">Dove la fai</label><select id="pf-ev-${x.id}" class="sh-in" ${can ? '' : 'disabled'} onchange="pfSet('${x.id}','ev',this.value,true)"><option value="">scegli un evento…</option>${(() => { const opt = z => `<option value="${esc(z.key)}"${pfEvKey(x) === z.key ? ' selected' : ''}>${esc(uscTit(z.u) + ' · ' + calDateTxt(z.u))}</option>`; const own = EA.list.filter(z => !z.cy); const gr = {}; EA.list.filter(z => z.cy).forEach(z => (gr[z.cn] = gr[z.cn] || []).push(z));
+      return (EA.list.some(z => z.cy) ? `<optgroup label="Ciclo aperto">${own.map(opt).join('')}</optgroup>` : own.map(opt).join('')) + Object.keys(gr).map(n => `<optgroup label="Ciclo «${esc(n)}»">${gr[n].sort((a, b) => String((a.u.ax || {}).data || '').localeCompare(String((b.u.ax || {}).data || ''))).map(opt).join('')}</optgroup>`).join('') + (EA.ready ? '' : '<option disabled>carico gli altri cicli…</option>'); })()}</select>${can ? `<button type="button" class="btn-ghost" onclick="pfEvForm('${x.id}',${SH._pfEvF === x.id ? 'false' : 'true'})">${SH._pfEvF === x.id ? 'Annulla' : '+ Nuovo evento'}</button>` : ''}${x.ev && e ? `<button type="button" class="btn-ghost" onclick="pfOpenEv('${x.id}')">Apri nell’evento →</button>` : ''}${when ? `<span class="sh-hint">${esc(when)}</span>` : ''}</div>${(can && SH._pfEvF === x.id) ? `<div class="pf-ne" role="group" aria-label="Nuovo evento dello staff"><label>Nome <input id="pf-ne-t" class="sh-in" maxlength="80" placeholder="es. Riunione di staff"></label><label>Data <input id="pf-ne-d" type="date" class="sh-in"></label><label>Che tipo <select id="pf-ne-m" class="sh-in"><option value="sede">Riunione</option><option value="giorno">Uscita in giornata</option><option value="bivacco">Bivacco</option></select></label><button type="button" class="sh-btn" onclick="pfEvMake('${x.id}')">Crea e metti qui l’attività</button></div>` : ''}`, true)}
+      ${pfBlk(x, 7, 'Dopo', pfSumTxt(x.vBene || x.vMigl || x.vAgg), ta(x.id, 'vBene', x.vBene, 'Cosa è andato bene', 'Aspetti positivi, coinvolgimento, efficacia rispetto a quello che volevi far crescere.') + ta(x.id, 'vMigl', x.vMigl, 'Cosa è da migliorare', 'Cosa non ha funzionato, cosa cambieresti.') + ta(x.id, 'vAgg', x.vAgg, 'Aggiustamenti necessari', 'Cosa fai di diverso la prossima volta.'), false)}
+      <div class="pf-acts"><button type="button" class="btn-ghost" onclick="pfDocx('${x.id}')">Scarica il Word di questa attività</button></div></section>`; };
   const pan = pfExplorer(L, can, cg, rec, used);
   return `<div class="sh-dh"><div><h1>Percorso formativo</h1><p class="sh-sub" style="margin:4px 0 0;max-width:70ch">${cg ? 'Come formare gli adulti del Gruppo nel corso dell’anno: scegli le attività dal paniere o scrivine di tue, mettile in ordine di priorità e collocale negli eventi per gli adulti.' : 'Come far crescere lo staff nel corso dell’anno: scegli le attività dal paniere (quelle «consigliate» partono dai percorsi meno presenti nello staff) o scrivine di tue, mettile in ordine di priorità e collocale negli eventi dello staff.'} Le attività più in alto sono le più importanti.</p></div></div>
     <div class="anv-act"><button type="button" class="btn-ghost" onclick="facGuideOpen()">Per chi conduce la verifica dello staff</button><button type="button" class="btn-ghost" onclick="pfDocx()">Scarica il Word del percorso formativo</button></div>
@@ -26481,20 +26564,44 @@ function pfHTML(){
     `;
 }
 function pfRe(){ const p = $('panel-pp'); if(p && SH.ppv === 'pf' && p.classList.contains('active')) p.innerHTML = pfHTML(); }
-window.shPF = function(){ ownOff(); ensurePanels(); SH.ppv = 'pf'; $('panel-pp').innerHTML = pfHTML(); own('panel-pp'); };
+window.shPF = function(){ ownOff(); ensurePanels(); try{ pfAdoptAll(); }catch(e){} SH.ppv = 'pf'; $('panel-pp').innerHTML = pfHTML(); own('panel-pp'); };
 // l'attività del percorso e il momento formativo dell'evento sono la stessa cosa: scegliere «Dove la fai» la mette davvero nell'evento, e se la cambi si aggiorna
 function pfSteps(x){ return [x.lancio, x.sviluppo, x.conclusione].map(t => String(t || '').trim()).filter(Boolean).join('\n'); }
+// corrispondenza campo del percorso ↔ campo del blocco nell'evento
+const PF_MAP = [['obiettivo','cresce'],['scopo','mfScopo'],['gruppo','mfGruppo'],['dom','mfDom'],['att','mfAtt'],['lancio','lan'],['sviluppo','svi'],['conclusione','con'],['sic','sic'],['ben','ben'],['pb','pb'],['vBene','vBene'],['vMigl','vMigl'],['vAgg','vAgg']];
+const PF_BF = ['sch','lsn','scal','mat','link','sic','ben','pb','chi','ver'];
+const pfClone = v => JSON.parse(JSON.stringify(v == null ? null : v));
+function pfHome(){ try{ return (CL && CL.ctx && CL.ctx.id) || ''; }catch(e){ return ''; } }
+function pfBm(u, k){ return (u && u.ax && u.ax.bm && Array.isArray(u.ax.bm[k])) ? u.ax.bm[k] : []; }
+// firma dei campi copiati: se cambia, qualcuno ha scritto nell'evento
+function pfSig(m, u, k){ return JSON.stringify([PF_MAP.map(q => m[q[1]] || ''), m.t || '', Number(m.dur) || 0, m.tt || [], m.links || [], pfBm(u, k), m.pbo || {}]); }
+// dal record al blocco dell'evento
+function pfFillFrom(x, u, m, k){ // blocco di prima dell'unificazione: quello che c'è nel blocco e manca nel record si tiene
+  PF_MAP.forEach(q => { if(!String(x[q[0]] || '').trim() && String(m[q[1]] || '').trim()) x[q[0]] = m[q[1]]; });
+  if(!x.tt.length && (m.tt || []).length) x.tt = pfClone(m.tt); if(!x.links.length && (m.links || []).length) x.links = pfClone(m.links); if(!x.mat.length && pfBm(u, k).length) x.mat = pfClone(pfBm(u, k));
+  if(!Object.keys(x.pbo).length && m.pbo && typeof m.pbo === 'object') x.pbo = pfClone(m.pbo); if(!(Number(x.dur) > 0) && Number(m.dur) > 0) x.dur = Number(m.dur); }
+function pfPush(x, u, m, k){
+  if(!m.pfF) pfFillFrom(x, u, m, k);
+  PF_MAP.forEach(q => { m[q[1]] = x[q[0]] || ''; }); m.mfPassi = pfSteps(x); m.pbo = pfClone(x.pbo || {}); m.tt = pfClone(x.tt || []); m.links = pfClone(x.links || []);
+  if(Number(x.dur) > 0) m.dur = Number(x.dur); if((x.nome || '').trim()) m.t = x.nome.trim();
+  if(!u.ax || typeof u.ax !== 'object') u.ax = {}; if(!u.ax.bm || typeof u.ax.bm !== 'object') u.ax.bm = {}; u.ax.bm[k] = pfClone(x.mat || []);
+  if(!Array.isArray(m.f)) m.f = PF_BF.slice(); if(!m.pfF){ PF_BF.forEach(fk => { if(!m.f.includes(fk)) m.f.push(fk); }); m.pfF = 1; }
+  m.pfCy = pfHome(); m.pfSig = pfSig(m, u, k); }
+// dal blocco dell'evento al record
+function pfPullInto(x, u, m, k){
+  PF_MAP.forEach(q => { x[q[0]] = m[q[1]] || ''; }); x.pbo = pfClone(m.pbo || {}); x.tt = pfClone(m.tt || []); x.links = pfClone(m.links || []); x.mat = pfClone(pfBm(u, k));
+  if(Number(m.dur) > 0) x.dur = Number(m.dur); if((m.t || '').trim()) x.nome = m.t.trim(); }
 // sincronizza con UN ciclo (sc = la sua scheda): toglie i blocchi dell'attività dagli eventi sbagliati e mette/aggiorna quello nell'evento scelto
 function pfSync(cy, sc, x){
-  const U = (sc.uscite && typeof sc.uscite === 'object' && !Array.isArray(sc.uscite)) ? sc.uscite : {}; const tgt = ((x.evCy || '') === cy && x.ev) ? x.ev : '';
+  pfNormRec(x); const U = (sc.uscite && typeof sc.uscite === 'object' && !Array.isArray(sc.uscite)) ? sc.uscite : {}; const tgt = ((x.evCy || '') === cy && x.ev) ? x.ev : '';
   Object.values(U).forEach(u => { if(!u || u.del) return; Object.keys(u.prog || {}).forEach(k => { const m = u.prog[k]; if(m && m.pfId === x.id && !m.del && u.id !== tgt) m.del = true; }); });
   const u = tgt && U[tgt]; if(!u || u.del) return false; if(!u.prog) u.prog = {};
-  let m = Object.values(u.prog).find(q => q && q.pfId === x.id && !q.del);
+  let kid = Object.keys(u.prog).find(q => u.prog[q] && u.prog[q].pfId === x.id && !u.prog[q].del); let m = kid && u.prog[kid];
   const a = ATT_SCHEDE[x.nome] || {};
-  if(!m){ const R = uscBlocks(u, 1); const ord = R.length ? (Number(R[R.length - 1].m.ord) || 0) + 1 : 1; const dm = /(\d+)\s*(?:-\s*\d+\s*)?min/.exec(a.durata || ''); const kid = uscNewId('m');
-    m = u.prog[kid] = {k:'mf', tipo:'mom', g:1, ord, dur:dm ? Math.max(5, +dm[1]) : (USC_BT.mf[3] || 60), t:x.nome || 'Momento formativo', f:USC_BT.mf[2].slice(), cr:Date.now(), pfId:x.id}; }
-  m.t = (x.nome || '').trim() || 'Momento formativo'; m.mfSrc = ATT_SCHEDE[x.nome] ? x.nome : ''; m.mfPrev = m.mfSrc;
-  m.mfScopo = a.scopo || m.mfScopo || ''; m.mfGruppo = a.gruppo || m.mfGruppo || ''; m.mfPassi = pfSteps(x); m.mfDom = (a.domande || []).join('\n') || m.mfDom || ''; m.mfAtt = (a.attenzione || []).join('\n') || m.mfAtt || '';
+  if(!m){ const R = uscBlocks(u, 1); const ord = R.length ? (Number(R[R.length - 1].m.ord) || 0) + 1 : 1; const dm = /(\d+)\s*(?:-\s*\d+\s*)?min/.exec(a.durata || ''); kid = uscNewId('m');
+    m = u.prog[kid] = {k:'mf', tipo:'mom', g:1, ord, dur:Number(x.dur) > 0 ? Number(x.dur) : (dm ? Math.max(5, +dm[1]) : (USC_BT.mf[3] || 60)), t:x.nome || 'Momento formativo', f:USC_BT.mf[2].slice(), cr:Date.now(), pfId:x.id}; }
+  m.mfSrc = ATT_SCHEDE[x.nome] ? x.nome : ''; m.mfPrev = m.mfSrc;
+  pfPush(x, u, m, kid);
   return true; }
 window.pfPlace = function(id, quiet){
   const x = pfList().find(z => z.id === id); if(!x || window.BRO) return false;
@@ -26505,12 +26612,44 @@ window.pfPlace = function(id, quiet){
   x.pl = {cy:x.evCy || '', u:x.ev || ''};
   if(!quiet) saveData(true); return ok; };
 let _pfT = {};
+
+// ── Evento ↔ percorso: quello che scrivi nel momento formativo dell'evento torna nel record del percorso; un momento nato nel calendario diventa un'attività del percorso ──
+const _pfPT = {};
+function pfAdopt(u, k, m){ if(window.BRO || m.pfId || m.del) return false; if(!(u.dest === 'staff' || MODE === 'staff')) return false;
+  const x = pfNormRec({id:'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nome:(m.t || '').trim() === 'Momento formativo' ? '' : (m.t || '').trim(), cat:'', sit:'', desc:'', obiettivo:'', lancio:'', sviluppo:'', conclusione:'', ev:u.id, evCy:'', verifica:''});
+  const a = ATT_SCHEDE[m.mfSrc]; if(a){ const Z = STAFF_AREE.find(z => z.n === mfArea(m.mfSrc)); x.cat = a.cat || ''; x.sit = Z ? Z.n + ' · ' + Z.nome : ''; x.desc = a.desc || a.scopo || ''; }
+  pfFillFrom(x, u, m, k); if(!(Number(x.dur) > 0)) x.dur = Number(m.dur) || 60;
+  pfList().push(x); m.pfId = x.id; m.pfCy = pfHome(); m.pfF = 1; x.pl = {cy:'', u:u.id}; m.pfSig = pfSig(m, u, k); return true; }
+function pfAdoptAll(){ if(window.BRO) return; try{ pfEvents().forEach(u => { if(!u || u.del) return; Object.keys(u.prog || {}).forEach(k => { const m = u.prog[k]; if(m && typeof m === 'object' && m.k === 'mf' && !m.del && !m.pfId){ try{ uscNorm(m, u); }catch(e){} pfAdopt(u, k, m); } }); }); }catch(e){ console.error(e); } }
+window.pfAdoptAll = pfAdoptAll;
+function pfPullCur(){ if(window.BRO) return; let u = null; try{ u = uscCur(); }catch(e){ return; } if(!u || u.del || !uscMap()[u.id]) return; const here = pfHome();
+  Object.keys(u.prog || {}).forEach(k => { const m = u.prog[k]; if(!m || typeof m !== 'object' || m.k !== 'mf') return;
+    if(m.del){ if(m.pfId && !m._pfd){ m._pfd = 1; const x = pfList().find(z => z.id === m.pfId); if(x && x.ev === u.id && !x.evCy){ x.ev = ''; x.pl = {cy:'', u:''}; } }
+      return; }
+    if(!m.pfId){ pfAdopt(u, k, m); return; }
+    if(m.pfSig && m.pfSig === pfSig(m, u, k)) return;
+    const home = m.pfCy == null ? here : m.pfCy;
+    if(home === here){ const x = pfList().find(z => z.id === m.pfId); if(!x) return; pfPullInto(x, u, m, k); m.pfSig = pfSig(m, u, k); }
+    else { m.pfSig = pfSig(m, u, k); clearTimeout(_pfPT[k]); _pfPT[k] = setTimeout(() => { const pid = m.pfId; ccEdit(home, sc => { const x = (Array.isArray(sc.pf) ? sc.pf : []).find(z => z && z.id === pid); if(x){ pfNormRec(x); pfPullInto(x, u, m, k); } }, 'Prima di aggiornare l’attività del percorso formativo dall’evento').catch(e => { console.error(e); m.pfSig = ''; showToast(e && e.message === 'stale' ? 'L’attività del percorso è stata modificata nel frattempo: riprova' : 'Non sono riuscito ad aggiornare il percorso formativo: ' + ((e && e.message) || 'riprova')); }); }, 1200); } }); }
+(function(){ const sd = window.saveData, sdd = window.saveDataDebounced; if(typeof sd === 'function' && !sd._pf){ window.saveData = function(){ try{ pfPullCur(); }catch(e){ console.error(e); } return sd.apply(this, arguments); }; window.saveData._pf = 1; }
+  if(typeof sdd === 'function' && !sdd._pf){ window.saveDataDebounced = function(){ try{ pfPullCur(); }catch(e){ console.error(e); } return sdd.apply(this, arguments); }; window.saveDataDebounced._pf = 1; } })();
 function pfPlaceSoon(id){ clearTimeout(_pfT[id]); _pfT[id] = setTimeout(() => { try{ pfPlace(id, true); saveDataDebounced(); }catch(e){} }, 1500); }
+function pfTouch(id){ const x = pfList().find(z => z.id === id); if(!x) return; saveDataDebounced(); if(x.ev){ if(x.evCy) pfPlaceSoon(id); else pfPlace(id, true); } }
 window.pfSet = function(id, k, v, re){ const x = pfList().find(z => z.id === id); if(!x || window.BRO) return;
   if(k === 'ev'){ const P = String(v || '').split('|'); x.ev = P.length > 1 ? P[1] : (P[0] || ''); x.evCy = P.length > 1 ? P[0] : ''; saveDataDebounced();
     const ok = pfPlace(id); if(v && ok){ const z = pfEvAll().list.find(q => q.key === pfEvKey(x)); showToast('Messa nell’evento «' + (z ? uscTit(z.u) : '') + '»' + (z && z.cn ? ' del ciclo «' + z.cn + '»' : '') + ': la ritrovi tra i momenti formativi'); } }
-  else { x[k] = v; saveDataDebounced(); if(x.ev && /^(nome|lancio|sviluppo|conclusione)$/.test(k)){ if(x.evCy) pfPlaceSoon(id); else pfPlace(id, true); } }
+  else { x[k] = k === 'dur' ? (Number(v) > 0 ? Number(v) : 0) : v; pfTouch(id); }
   if(re) pfRe(); };
+window.pfRow = function(id, f, i, c, v, num){ const x = pfList().find(z => z.id === id); if(!x || window.BRO) return; if(!Array.isArray(x[f])) x[f] = []; while(x[f].length <= i) x[f].push({}); x[f][i][c] = num ? (Number(v) || 0) : v;
+  if(f === 'tt' && c === 'dur'){ const sum = x.tt.reduce((t, r) => t + (Number(r.dur) || 0), 0); if(sum >= 5){ x.dur = sum; const e = document.getElementById('pf-dur-' + id); if(e) e.value = sum; } }
+  pfTouch(id); };
+window.pfRowAdd = function(id, f, init){ const x = pfList().find(z => z.id === id); if(!x || window.BRO) return; if(!Array.isArray(x[f])) x[f] = []; x[f].push(init || {}); pfTouch(id); pfRe();
+  setTimeout(() => { const L = document.querySelectorAll('.pf-c[data-id="' + id + '"] .pf-r-' + f); const r = L[L.length - 1]; const e = r && r.querySelector('input:not([type=number])'); if(e) e.focus(); }, 40); };
+window.pfRowDel = function(id, f, i){ const x = pfList().find(z => z.id === id); if(!x || window.BRO || !Array.isArray(x[f])) return; x[f].splice(i, 1);
+  if(f === 'tt'){ const sum = x.tt.reduce((t, r) => t + (Number(r.dur) || 0), 0); if(sum >= 5) x.dur = sum; } pfTouch(id); pfRe(); };
+window.pfPbo = function(id, q, v){ const x = pfList().find(z => z.id === id); if(!x || window.BRO) return; if(!x.pbo || typeof x.pbo !== 'object') x.pbo = {}; x.pbo[q] = v; pfTouch(id); };
+window.pfPboTog = function(id, q){ const x = pfList().find(z => z.id === id); if(!x || window.BRO) return; if(!x.pbo || typeof x.pbo !== 'object') x.pbo = {};
+  if(x.pbo[q] != null && String(x.pbo[q]).trim()){ showToast('Svuota prima il testo per togliere questa voce'); return; } if(x.pbo[q] != null) delete x.pbo[q]; else x.pbo[q] = ''; pfTouch(id); pfRe(); };
 window.pfOpenEv = function(id){ const x = pfList().find(z => z.id === id); if(!x || !x.ev) return; if(x.evCy) calOpenCy(x.evCy, x.ev); else shSrUsc(x.ev); };
 // nuovo evento dello staff direttamente dalla scheda dell'attività: nome, data e tipo; poi l'attività ci finisce dentro
 window.pfEvForm = function(id, on){ SH._pfEvF = on ? id : null; pfRe(); if(on) setTimeout(() => { const e = $('pf-ne-t'); if(e) e.focus(); }, 40); };
@@ -26527,18 +26666,28 @@ window.pfEvMake = function(id){
   if(tg){ delete uscMap()[eid];
     ccEdit(tg, sc => { sc.uscite = (sc.uscite && typeof sc.uscite === 'object' && !Array.isArray(sc.uscite)) ? sc.uscite : {}; sc.uscite[eid] = ev0; }, 'Prima di creare un evento dal Percorso formativo').then(() => { pfPlace(id); pfRe(); showToast('Evento creato nel ciclo «' + (tgNome || 'scelto') + '» e attività messa dentro'); }).catch(e => { console.error(e); x.ev = ''; x.evCy = ''; showToast('Non sono riuscito a crearlo nell’altro ciclo: ' + ((e && e.message) || 'riprova')); pfRe(); }); return; }
   pfPlace(id); try{ uscNavSync(); }catch(e){} pfRe(); showToast('Evento creato e attività messa dentro: «' + uscTit(uscMap()[eid]) + '»'); };
-window.pfOwn = function(){ if(window.BRO) return; const id = 'f' + Date.now().toString(36); pfList().push({id, nome:'', cat:'', sit:'', desc:'', obiettivo:'', lancio:'', sviluppo:'', conclusione:'', ev:'', verifica:''}); saveData(true); pfRe(); setTimeout(() => { const e = document.querySelector('.pf-c[data-id="' + id + '"] .pf-t'); if(e) e.focus(); }, 60); };
+window.pfOwn = function(){ if(window.BRO) return; const r = pfNormRec({id:'f' + Date.now().toString(36), nome:'', cat:'', sit:'', desc:'', obiettivo:'', lancio:'', sviluppo:'', conclusione:'', dur:60, ev:'', verifica:''}); const id = r.id; pfList().push(r); saveData(true); pfRe(); setTimeout(() => { const e = document.querySelector('.pf-c[data-id="' + id + '"] .pf-t'); if(e) e.focus(); }, 60); };
 window.pfMove = function(id, d){ const L = pfList(); const i = L.findIndex(z => z.id === id), j = i + d; if(i < 0 || j < 0 || j >= L.length) return; const t = L[i]; L[i] = L[j]; L[j] = t; saveData(true); pfRe(); };
 window.pfDel = function(id){ const L = pfList(); const i = L.findIndex(z => z.id === id); if(i < 0) return; if(!confirm('Togliere «' + (L[i].nome || 'questa attività') + '» dal percorso formativo?' + (L[i].ev ? '\n\nEsce anche dall’evento in cui l’avevi messa.' : ''))) return; try{ const xx = L[i]; xx.ev = ''; const cc = xx.evCy; xx.evCy = ''; if(cc) xx.pl = {cy:cc, u:''}; pfPlace(xx.id, true); }catch(e){} L.splice(i, 1); saveData(true); pfRe(); };
-window.pfDocx = async function(){
+window.pfDocx = async function(only){
   try{ showToast('Preparo il Word…'); await needDocx(); }catch(e){ showToast('Impossibile generare il Word: ' + e.message); return; }
-  const cg = pfCG(), L = pfList(), ev = pfEvAll().list; const ch = [...dTitleBlock(cg ? 'Percorso formativo dei ' + cgCU() : 'Percorso formativo dello staff', 'Programmazione formativa ' + (scheda.annoScout || ''))];
+  const cg = pfCG(), L0 = pfList(), ev = pfEvAll().list; const L = only ? L0.filter(x => x.id === only) : L0; const one = !!only && L.length === 1;
+  const ch = [...dTitleBlock(one ? (L[0].nome || 'Attività formativa') : (cg ? 'Percorso formativo dei ' + cgCU() : 'Percorso formativo dello staff'), one ? 'Attività formativa · ' + (scheda.annoScout || '') : 'Programmazione formativa ' + (scheda.annoScout || ''))];
   if(!L.length) ch.push(dPara('Il percorso formativo è ancora vuoto.', {size:19}));
+  const T = t => String(t || '').trim();
   L.forEach((x, i) => { const ze = ev.find(z => z.key === pfEvKey(x)); const e = ze && ze.u;
-    ch.push(dH2((i + 1) + '. ' + (x.nome || 'Attività senza titolo')));
-    ch.push(dKV([['Da dove viene', x.sit || 'Attività propria'], ['Che cosa vuole far crescere', plain(x.obiettivo) || '—'], ['Dove e quando', e ? uscTit(e) + ' · ' + calDateTxt(e) : '—']]));
-    [['Lancio', x.lancio], ['Sviluppo', x.sviluppo], ['Conclusione', x.conclusione], ['Verifica', x.verifica]].forEach(([l, t]) => { if(String(t || '').trim()){ ch.push(dH3(l)); dMulti(t).forEach(p => ch.push(p)); } }); });
-  const doc = dDocument(ch, 'Percorso formativo'); await dSave(doc, 'Percorso_formativo_' + String(scheda.annoScout || 'anno').replace(/[^\w\-]+/g, '_') + '.docx');
+    if(!one) ch.push(dH2((i + 1) + '. ' + (x.nome || 'Attività senza titolo')));
+    ch.push(dKV([['Da dove viene', x.sit || 'Attività propria'], ['Durata', Number(x.dur) > 0 ? x.dur + ' minuti' : '—'], ['Cosa vuoi far crescere', plain(x.obiettivo) || '—'], ['Dove e quando', e ? uscTit(e) + ' · ' + calDateTxt(e) : '—']]));
+    const sec = (l, t) => { if(T(t)){ ch.push(dH3(l)); dMulti(t).forEach(p => ch.push(p)); } };
+    sec('A cosa serve', x.scopo); sec('Per chi', x.gruppo); sec('Domande per ripensarci', x.dom); sec('Attenzioni', x.att);
+    sec('Lancio', x.lancio); sec('Sviluppo', x.sviluppo); sec('Conclusione', x.conclusione);
+    const TT = (x.tt || []).filter(r => T(r.cosa)); if(TT.length) sec('Scaletta', TT.map(r => (Number(r.dur) ? r.dur + ' min — ' : '') + r.cosa + (T(r.chi) ? ' (' + T(r.chi) + ')' : '')).join('\n'));
+    const MM = (x.mat || []).filter(r => T(r.cosa)); if(MM.length) sec('Materiali', MM.map(r => '☐ ' + r.cosa + (Number(r.q) > 1 ? ' (' + r.q + ')' : '')).join('\n'));
+    const LK = (x.links || []).filter(r => T(r.u)); if(LK.length) sec('Link e documenti utili', LK.map(r => (T(r.n) ? r.n + ': ' : '') + r.u).join('\n'));
+    sec('Sicurezza', x.sic); sec('Benessere e inclusione', x.ben);
+    const PB = AX_PB.filter(([q]) => T((x.pbo || {})[q])).map(([q, l]) => l + ': ' + T(x.pbo[q])); if(T(x.pb)) PB.push(T(x.pb)); sec('Piano B', PB.join('\n'));
+    sec('Cosa è andato bene', x.vBene); sec('Cosa è da migliorare', x.vMigl); sec('Aggiustamenti necessari', x.vAgg); });
+  const doc = dDocument(ch, 'Percorso formativo'); await dSave(doc, (one ? 'Attivita_formativa_' + String(L[0].nome || 'senza_titolo').replace(/[^\w\-]+/g, '_').slice(0, 40) : 'Percorso_formativo_' + String(scheda.annoScout || 'anno').replace(/[^\w\-]+/g, '_')) + '.docx');
 };
 // tornando indietro da un evento si torna al calendario (non alla vecchia lista delle uscite)
 (function(){ const o = window.uscOpen; if(typeof o === 'function') window.uscOpen = function(id, tab){ try{ if(!id && MODE === 'giovani' && !isPP() && !window.BRO_NOREDIR){ USC_CUR = null; shCal(); return; } }catch(e){} return o.apply(this, arguments); }; })();
