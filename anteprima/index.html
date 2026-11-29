@@ -18960,8 +18960,9 @@ const PN_STATO_LETT = {deliberato:'deliberato', approvato:'approvato dall’Asse
 async function pnLetturaHtml(){
   const p = SH.prof || {}, E = esc; if(!CL.sb || !CL.user) return '';
   let h = '';
-  if(calSezOk(p)) h += `<h2 style="margin-top:14px">Calendari</h2><div class="pn-rowc"><div style="min-width:0"><b>Il calendario della Sezione</b><div class="sh-hint" style="margin:2px 0 0">Uscite, bivacchi, campi e consigli di tutta la Sezione, e il calendario di ognuno dei tuoi piani.</div></div><button class="sh-btn sm" type="button" style="margin-left:auto" onclick="calsOpen()">Apri i calendari</button></div>`;
-  if(verbOk(p)) h += `<h2 style="margin-top:14px">Verbali</h2><div class="pn-rowc"><div style="min-width:0"><b>I verbali delle riunioni</b><div class="sh-hint" style="margin:2px 0 0">Dallo staff di Unità al Comitato di Sezione: li leggono chi c’era e chi sta sopra. Integrano il libro dei verbali.</div></div><button class="sh-btn sm" type="button" style="margin-left:auto" onclick="verbOpen()">Apri i verbali</button></div>`;
+  // 29/11: una sola riga compatta; i calendari e i verbali stanno anche dentro i progetti, sotto «Realizzare» e «Conservare»
+  { const cs = calSezOk(p), vb = verbOk(p);
+    if(cs || vb) h += `<div class="pn-rowc" style="margin-top:14px"><div style="min-width:0"><b>${cs && vb ? 'Calendari e verbali' : cs ? 'Calendari' : 'Verbali'}</b><div class="sh-hint" style="margin:2px 0 0">${cs ? 'Tutti i calendari che ti riguardano, accendibili e spegnibili.' : ''}${cs && vb ? ' ' : ''}${vb ? 'I verbali delle riunioni che puoi leggere.' : ''}</div></div><div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${cs ? '<button class="sh-btn sm" type="button" onclick="calsOpen()">Apri i calendari</button>' : ''}${vb ? '<button class="sh-btn sm" type="button" onclick="verbOpen()">Apri i verbali</button>' : ''}</div></div>`; }
   if(p.ruolo === 'snr'){
     let l = []; try{ l = await PIANI.pdcSenior(); }catch(e){ l = []; }
     const righe = l.map(x => `<div class="pn-row"><div style="min-width:0"><b>${E(x.titolo || 'Progetto di Clan')}</b><div class="sh-hint" style="margin:2px 0 0">Progetto di Clan · ${E(pnPeriodo(x))} · ${E(pnAnnoTxt(x))} · ${E(PN_STATO_LETT[x.stato] || x.stato)}</div></div><button class="sh-btn sm" type="button" style="margin-left:auto" onclick="pnOpen('${E(x.id)}')">Leggi</button></div>`).join('');
@@ -19117,9 +19118,27 @@ function calsMieiHTML(){
   return h + `<p class="sh-hint" style="margin:6px 0 0">Il calendario dell’Unità e quello dello staff stanno dentro i tuoi progetti, nella voce «Calendario». Chi guida più cose ha un calendario per ognuna: il Gruppo e l’Unità, la Sezione e l’Unità. <a href="#" onclick="shGoHome();return false">Vai ai tuoi progetti</a></p></section>`;
 }
 function calsDraw(){
+  if(SH.view !== 'calendari'){ calsRedrawEmb(); return; }
   const r = $('sh-root'); if(!r || SH.view !== 'calendari') return;
   r.innerHTML = top(true) + `<main class="sh-wrap"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">Calendari</h1><button class="sh-btn sm gh" type="button" style="margin-left:auto" onclick="shGoHome()">Torna ai progetti</button></div>${calsUniHTML()}${calsMieiHTML()}</main>`;
 }
+// «Tutti i calendari» dentro i progetti (29/11): sotto «Realizzare» nelle schede e nel menu dei piani. Stesso calendario della pagina Calendari, senza il suo riquadro dei piani.
+async function calsEmbedStart(){
+  const C = SH._cals = {anno:annoScoutStart(), f:'all', rows:[], inv:[], invSt:'', mine:[], st:'', msg:'', liv:{unita:true, gruppo:true, clan:true, sezione:true}, vista:'lista', emb:true, busy:true};
+  await calsCarica(); if(SH._cals !== C) return; C.busy = false; calsRedrawEmb();
+}
+function calsEmbedHTML(kind){
+  const C = SH._cals;
+  if(!C || !C.emb){ setTimeout(calsEmbedStart, 0); return `<p class="sh-sub" role="status">Apro i calendari…</p>`; }
+  if(C.busy) return `<p class="sh-sub" role="status">Apro i calendari…</p>`;
+  return (kind === 'piano' ? '' : `<div class="sh-dh"><div><h1>Tutti i calendari</h1><p class="sh-sub" style="margin:4px 0 0;max-width:70ch">Unità, Gruppi, Clan e Sezione in un posto solo, secondo ciò che il tuo ruolo può vedere.</p></div></div>`) + calsUniHTML();
+}
+function calsRedrawEmb(){
+  const C = SH._cals; if(!C || !C.emb) return;
+  if(SH.view === 'piano' && PN.sez === 'cals'){ pnRender(); return; }
+  const pp = $('panel-pp'); if(pp && SH.ppv === 'calu' && pp.classList.contains('active')) pp.innerHTML = calsEmbedHTML('panel');
+}
+window.calsEmbedHTML = calsEmbedHTML; window.calsEmbedStart = calsEmbedStart; window.calSezOk = calSezOk;
 window.calsAnno = async function(y){ const C = SH._cals; if(!C) return; C.anno = y; C.f = 'all'; await calsCarica(); calsDraw(); };
 window.calsF = function(k){ if(!SH._cals) return; SH._cals.f = k; calsDraw(); };
 window.calsVista = function(v){ const C = SH._cals; if(!C) return; C.vista = v === 'tempo' ? 'tempo' : 'lista'; calsDraw(); const b = $('cs-v-' + C.vista); if(b) b.focus(); };
@@ -19212,6 +19231,52 @@ function verbErr(e){
   if(c === '23514' || /check constraint/i.test(m)) return 'Qualcosa nel verbale non è nei limiti (titolo, date o lunghezza dei testi).';
   return clErr(e);
 }
+// ── Verbali dentro i progetti (29/11): elenco in sola lettura sotto «Conservare»; il verbale si apre nella pagina Verbali, con «Torna al progetto» ──
+const VERB_PER_PIANO = {gruppo:['cdg'], sezione:['cosez', 'cos', 'rica'], clan:['staff']};
+function verbEmbTipi(ctx){
+  if(ctx === 'piano') return VERB_PER_PIANO[PN.p && PN.p.tipo] || [];
+  const r = (SH.prof || {}).ruolo;
+  if(ctx === 'cg') return ['cds', 'vcds'].includes(r) ? ['rica', 'cosez', 'cos', 'staff'] : ['cdg', 'rica', 'staff'];
+  return ['staff'];
+}
+function verbEmbCtx(){ return SH.view === 'piano' ? 'piano' : (typeof isCGp === 'function' && isCGp() ? 'cg' : 'scheda'); }
+async function verbEmbStart(ctx){
+  const E = SH._verbE = {ctx, rows:[], st:'', msg:'', busy:true, tipi:verbEmbTipi(ctx)};
+  try{ E.rows = (await VERB.lista(null)).filter(v => E.tipi.includes(v.tipo)); E.st = 'ok'; }
+  catch(e){ E.st = /PGRST202|Could not find|schema cache|42883/i.test(String((e && (e.code || '')) + ' ' + (e && e.message || ''))) ? 'old' : 'err'; E.msg = verbErr(e); }
+  if(SH._verbE !== E) return; E.busy = false; verbEmbRedraw();
+}
+function verbEmbHTML(ctx){
+  const E = SH._verbE, X = esc;
+  if(!E || E.ctx !== ctx){ setTimeout(() => verbEmbStart(ctx), 0); return `<p class="sh-sub" role="status">Apro i verbali…</p>`; }
+  if(E.busy) return `<p class="sh-sub" role="status">Apro i verbali…</p>`;
+  let h = `<div class="sh-dh"><div><h1>Verbali</h1><p class="sh-sub" style="margin:4px 0 0;max-width:70ch">Le riunioni di questo progetto che puoi leggere. Il verbale si apre nella pagina Verbali, da cui torni qui.</p></div></div>`;
+  if(E.st === 'old') return h + `<p class="sh-hint">I verbali saranno disponibili dopo l’aggiornamento del database (script SQL del 28 novembre «Verbali»).</p>`;
+  if(E.st === 'err') return h + `<p class="sh-msg err" role="alert" style="display:block">${X(E.msg || 'Non riesco a leggere i verbali.')}</p>`;
+  const mieiT = verbTipiPer(SH.prof), scr = E.tipi.filter(k => mieiT.includes(k));
+  h += `<section class="pn-card" aria-label="Verbali del progetto">`;
+  if(scr.length) h += `<div><button class="sh-btn sm" type="button" id="vbe-nuovo" onclick="verbDa('','${X(scr[0])}')">Nuovo verbale</button></div>`;
+  if(!E.rows.length) h += `<p class="sh-sub" style="margin:0">Nessun verbale per questo progetto${scr.length ? '. Scrivi il primo con «Nuovo verbale»' : ''}.</p>`;
+  h += E.rows.map(v => `<div class="pn-row vbe-r" style="border-left:6px solid ${VERB_COL[v.tipo] || '#555'};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${X(giData(v.data))}</div><div style="min-width:0"><b>${X(v.titolo || verbTipoLab(v.tipo, v.autore_ruolo))}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${VERB_COL[v.tipo] || '#555'}">${X(verbTipoLab(v.tipo, v.autore_ruolo))}</span> · ${X(VERB_STL[v.stato] || v.stato)}${v.mio ? '' : ' · di ' + X([v.autore_nome, VERB_RL[v.autore_ruolo]].filter(Boolean).join(', '))}</div></div><button class="sh-btn sm gh" type="button" style="margin-left:auto" aria-label="Apri il verbale ${X(v.titolo || '')} del ${X(giData(v.data))}" onclick="verbDa('${X(v.id)}')">Apri</button></div>`).join('');
+  return h + `</section>`;
+}
+function verbEmbRedraw(){
+  const E = SH._verbE; if(!E) return;
+  if(SH.view === 'piano' && PN.sez === 'vbl' && E.ctx === 'piano'){ pnRender(); return; }
+  const pp = $('panel-pp'); if(pp && SH.ppv === 'verb' && pp.classList.contains('active')) pp.innerHTML = verbEmbHTML(E.ctx);
+}
+// apre la pagina Verbali (su un verbale o su un nuovo verbale) ricordando da dove si arriva
+window.verbDa = function(id, tipo){
+  SH._verbRit = SH.view === 'piano' && PN.p ? {k:'piano', id:PN.p.id} : {k:'scheda'};
+  SH._verbRitOk = true; SH._verbApri = id || ''; SH._verbNuovoTipo = id ? '' : (tipo || ''); show('verbali');
+};
+window.verbRitorna = function(){
+  const r = SH._verbRit; SH._verbRit = null; SH._verbDir = false;
+  if(r && r.k === 'piano'){ PN.rip = false; show('piano', r.id); let n = 0; const t = setInterval(() => { n++; if(SH.view === 'piano' && PN.p && PN.p.id === r.id && $('sh-root') && PN.d){ clearInterval(t); pnSez('vbl'); } else if(n > 40) clearInterval(t); }, 150); return; }
+  shGoHome(); setTimeout(() => { try{ window.shVerb(); }catch(e){} }, 400);
+};
+window.verbEmbCtx = verbEmbCtx;
+window.verbEmbHTML = verbEmbHTML; window.verbEmbStart = verbEmbStart;
 window.verbOpen = function(){ show('verbali'); };
 window.verbTipiPer = verbTipiPer;
 async function verbCarica(){
@@ -19223,15 +19288,17 @@ async function verbPage(){
   const r = $('sh-root');
   r.innerHTML = top(true) + `<main class="sh-wrap"><p class="sh-sub" role="status">Apro i verbali…</p></main>`;
   SH._verb = {anno:'all', f:'all', rows:[], st:'', msg:'', det:null, ed:null, err:''};
+  if(!SH._verbRitOk) SH._verbRit = null; SH._verbRitOk = false;
   if(!verbOk(SH.prof)){ shGoHome(); return; }
   await verbCarica(); if(SH.view !== 'verbali') return; verbDraw();
-  const ap = SH._verbApri; SH._verbApri = '';
+  const ap = SH._verbApri, nt = SH._verbNuovoTipo; SH._verbApri = ''; SH._verbNuovoTipo = ''; SH._verbDir = !!SH._verbRit;
+  if(nt && verbTipiPer(SH.prof).includes(nt)){ window.verbNuovo(); if(SH._verb.ed && SH._verb.ed.tipo !== nt) window.verbSet('tipo', nt, true); }
   if(ap){ const v = SH._verb.rows.find(x => x.id === ap); if(v){ if(v.mio && v.stato !== 'approvato') window.verbModifica(ap); else window.verbApri(ap); } }
 }
 const verbRiga = v => `<div class="pn-row" style="border-left:6px solid ${VERB_COL[v.tipo] || '#555'};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${esc(giData(v.data))}</div><div style="min-width:0"><b>${esc(v.titolo || verbTipoLab(v.tipo, v.autore_ruolo))}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${VERB_COL[v.tipo] || '#555'}">${esc(verbTipoLab(v.tipo, v.autore_ruolo))}</span> · ${esc(verbModoTxt(v.modalita))} · ${esc(VERB_STL[v.stato] || v.stato)}${v.tipo === 'cos' && v.sez ? ' · aperto a tutta la Sezione' : ''}${v.mio ? '' : ' · di ' + esc([v.autore_nome, VERB_RL[v.autore_ruolo], v.tipo !== 'cos' && v.gruppo ? grpLabel(v.gruppo) : ''].filter(Boolean).join(', '))}</div></div><button class="sh-btn sm gh" type="button" style="margin-left:auto" aria-label="Apri il verbale ${esc(v.titolo || '')} del ${esc(giData(v.data))}" onclick="verbApri('${esc(v.id)}')">Apri</button></div>`;
 function verbListaHTML(){
   const V = SH._verb, E = esc, p = SH.prof || {}, y = annoScoutStart();
-  let h = `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">Verbali</h1><div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${verbTipiPer(p).length ? `<button class="sh-btn sm" type="button" onclick="verbNuovo()">Nuovo verbale</button>` : ''}<button class="sh-btn sm gh" type="button" onclick="shGoHome()">Torna ai progetti</button></div></div>`;
+  let h = `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">Verbali</h1><div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${verbTipiPer(p).length ? `<button class="sh-btn sm" type="button" onclick="verbNuovo()">Nuovo verbale</button>` : ''}${SH._verbRit ? `<button class="sh-btn sm gh" type="button" id="vb-rit" onclick="verbRitorna()">Torna al progetto</button>` : ''}<button class="sh-btn sm gh" type="button" onclick="shGoHome()">Torna ai progetti</button></div></div>`;
   if(VERB_DEMO) h += `<div class="sh-msg err" role="note" style="display:block;margin:10px 0 0"><b>Versione di prova.</b> Usa dati inventati: finché l’iscrizione all’app è libera, chiunque si dichiari della tua Sezione può leggere ciò che condividi con la Sezione.</div>`;
   h += `<section class="pn-card" aria-labelledby="vb-t"><h2 class="pn-h" id="vb-t">I verbali che puoi leggere</h2>`;
   if(V.st === 'old') return h + `<p class="sh-hint" style="margin:0">I verbali saranno disponibili dopo l’aggiornamento del database (script SQL del 28 novembre «Verbali»).</p></section>`;
@@ -19249,7 +19316,7 @@ function verbListaHTML(){
 function verbDettHTML(v){
   const E = esc, T = x => E(x).replace(/\n/g, '<br>'), blocco = (t, x) => String(x || '').trim() ? `<h3 style="margin:14px 0 4px;font-size:15px">${E(t)}</h3><p style="margin:0;line-height:1.5">${T(x)}</p>` : '';
   const az = (v.azioni || []).filter(a => a && (a.chi || a.cosa));
-  let h = `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${E(v.titolo || verbTipoLab(v.tipo, v.autore_ruolo))}</h1><div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap"><button class="sh-btn sm gh" type="button" onclick="verbBack()">Torna ai verbali</button></div></div>
+  let h = `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${E(v.titolo || verbTipoLab(v.tipo, v.autore_ruolo))}</h1><div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${SH._verbDir ? `<button class="sh-btn sm gh" type="button" id="vb-rit" onclick="verbRitorna()">Torna al progetto</button>` : ''}<button class="sh-btn sm gh" type="button" onclick="verbBack()">Torna ai verbali</button></div></div>
     <section class="pn-card" aria-label="Verbale"><p class="sh-hint" style="margin:0"><b style="color:${VERB_COL[v.tipo] || '#555'}">${E(verbTipoLab(v.tipo, v.autore_ruolo))}</b> · ${E(giData(v.data))} · ${E(verbModoTxt(v.modalita))}${v.luogo ? ' · ' + E(v.luogo) : ''} · ${E(VERB_STL[v.stato] || v.stato)}${v.stato === 'approvato' && v.approvato_il ? ' il ' + E(giData(v.approvato_il)) : ''}${v.mio ? '' : ' · scritto da ' + E([v.autore_nome, VERB_RL[v.autore_ruolo]].filter(Boolean).join(', '))}</p>
     ${blocco('Chi c’era', v.partecipanti)}${blocco('Ordine del giorno', v.odg)}${blocco('Cosa è emerso', v.sintesi)}${blocco('Decisioni', v.decisioni)}`;
   if(az.length) h += `<h3 style="margin:14px 0 4px;font-size:15px">Azioni</h3><ul style="margin:0;padding-left:20px">${az.map(a => `<li>${E(a.cosa || '—')}${a.chi ? ' · ' + E(a.chi) : ''}${a.entro ? ' · entro ' + E(giData(a.entro)) : ''}</li>`).join('')}</ul>`;
@@ -19260,7 +19327,7 @@ function verbDettHTML(v){
 function verbEdHTML(){
   const V = SH._verb, e = V.ed, E = esc, p = SH.prof || {}, tipi = verbTipiPer(p), nuovo = !e.id;
   const ta = (k, lab, rows, ph) => `<div><label class="sh-lb" for="vb-${k}">${E(lab)}</label><textarea class="sh-in pn-ta" id="vb-${k}" rows="${rows}" maxlength="${{partecipanti:4000, odg:8000, sintesi:30000, decisioni:12000}[k]}" placeholder="${E(ph || '')}" oninput="verbSet('${k}',this.value);pnGrow(this)">${E(e[k] || '')}</textarea></div>`;
-  let h = `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${nuovo ? 'Nuovo verbale' : 'Modifica il verbale'}</h1><div style="margin-left:auto"><button class="sh-btn sm gh" type="button" onclick="verbAnnulla()">Annulla</button></div></div>
+  let h = `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${nuovo ? 'Nuovo verbale' : 'Modifica il verbale'}</h1><div style="margin-left:auto"><button class="sh-btn sm gh" type="button" id="vb-annulla" onclick="verbAnnulla()">${SH._verbDir ? 'Annulla e torna al progetto' : 'Annulla'}</button></div></div>
     ${VERB_DEMO ? `<div class="sh-msg err" role="note" style="display:block;margin:10px 0 0"><b>Versione di prova.</b> Usa dati inventati.</div>` : ''}
     <section class="pn-card" aria-label="Verbale"><div class="sh-g2"><div><label class="sh-lb" for="vb-tipo">Che riunione è</label><select class="sh-in" id="vb-tipo" onchange="verbSet('tipo',this.value,true)"${nuovo ? '' : ' disabled'}>${tipi.map(k => `<option value="${k}"${e.tipo === k ? ' selected' : ''}>${E(verbTipoLab(k, p.ruolo))}</option>`).join('')}</select></div>
     <div><label class="sh-lb" for="vb-data">Data</label><input class="sh-in" type="date" id="vb-data" value="${E(e.data || '')}" onchange="verbSet('data',this.value)"></div></div>
@@ -19300,7 +19367,7 @@ window.verbRiapri = async function(id){
   try{ await VERB.salva(Object.assign({}, v, {stato:'condiviso', approvato_il:''})); await verbCarica(); V.det = V.rows.find(x => x.id === id) || null; verbDraw(); clToast('Verbale riaperto.'); }
   catch(e){ clToast(verbErr(e)); }
 };
-window.verbAnnulla = function(){ const V = SH._verb; if(!V) return; if(V.ed && V.ed.sporco && !confirm('Uscire senza salvare le modifiche?')) return; V.ed = null; verbDraw(); };
+window.verbAnnulla = function(){ const V = SH._verb; if(!V) return; if(V.ed && V.ed.sporco && !confirm('Uscire senza salvare le modifiche?')) return; V.ed = null; if(SH._verbDir){ window.verbRitorna(); return; } verbDraw(); };
 window.verbSet = function(k, v, redraw){
   const V = SH._verb, e = V && V.ed; if(!e || !['tipo', 'titolo', 'data', 'modalita', 'luogo', 'partecipanti', 'odg', 'sintesi', 'decisioni', 'prossima', 'stato', 'approvato_il', 'sez'].includes(k)) return;
   if(k === 'tipo' && !verbTipiPer(SH.prof).includes(v)) return;
@@ -20186,7 +20253,7 @@ function pnMenu(){
   // Progetto di Clan: al posto degli «Spunti dalle Unità» le richieste dei Gruppi e le disponibilità del Clan (gli spunti già scritti restano visibili)
   const lavoro = [['ana', 'Dove siamo', 'eye'], ['obi', 'Obiettivi e azioni', 'check'], ['ver', 'Verifiche', 'clock']].concat(clan ? (coord && (SH.prof || {}).ruolo === 'coords' ? [['ric', 'Richieste dei Gruppi', 'users']] : []).concat([['dis', 'Disponibilità e prospettive', 'flag']].concat(d.spunti && d.spunti.length ? [['spu', 'Spunti dalle Unità', 'list']] : [])) : [['spu', 'Spunti dalle Unità', 'list']]);
   // ordine di lavoro (27/11): Panoramica, Ascolto, Dove siamo, Obiettivi, Verifiche
-  const G = g ? [{g:'Il Piano', it:[['pan', 'Panoramica', 'dash'], ['qua', 'Chi, cosa, quando', 'cal'], ['cal', 'Calendario', 'cal'], ['per', 'Chi fa parte', 'users']]}] : [{g:'Il Piano', it:[['pan', 'Panoramica', 'dash'], ['qua', 'Chi, cosa, quando', 'cal'], ['cal', 'Calendario', 'cal'], ['per', 'Chi fa parte', 'users']].concat(lavoro)}];
+  const G = g ? [{g:'Il Piano', it:[['pan', 'Panoramica', 'dash'], ['qua', 'Chi, cosa, quando', 'cal'], ['cal', 'Calendario', 'cal'], ...(calSezOk(SH.prof) ? [['cals', 'Tutti i calendari', 'cal']] : []), ['per', 'Chi fa parte', 'users']]}] : [{g:'Il Piano', it:[['pan', 'Panoramica', 'dash'], ['qua', 'Chi, cosa, quando', 'cal'], ['cal', 'Calendario', 'cal'], ...(calSezOk(SH.prof) ? [['cals', 'Tutti i calendari', 'cal']] : []), ['per', 'Chi fa parte', 'users']].concat(lavoro)}];
   if(g){
     const it = [['g-giro', GI.g && GI.g.stato === 'aperto' ? 'Ascolto · aperto' : 'Ascolto', 'users']];
     if(GI.g){
@@ -20202,9 +20269,11 @@ function pnMenu(){
     G.push({g:'Ascolto', it});
     G.push({g:'Costruire il Piano', it:lavoro});
   }
+  if(verbOk(SH.prof) && pnVerbTipiOk()){ const f = G[0].it, k = f.findIndex(x => x[0] === 'cals'); f.splice((k < 0 ? f.findIndex(x => x[0] === 'cal') : k) + 1, 0, ['vbl', 'Verbali', 'doc']); }
   if(d.uniti && d.uniti.length) G.push({g:'Archivio', it:[['uni', 'Obiettivi uniti', 'arch']]});
   return G;
 }
+const pnVerbTipiOk = () => !!(PN.p && VERB_PER_PIANO[PN.p.tipo]);
 function pnSezOk(){ const ok = pnMenu().some(G => G.it.some(x => x[0] === PN.sez)); const s = ok ? PN.sez : 'pan'; if(s !== PN.sez) PN.sez = s; GI.vista = s.indexOf('g-') === 0 ? 'giro' : 'piano'; return s; }
 function pnSideHTML(cur){
   const E = esc;
@@ -20220,7 +20289,7 @@ function pnRiprendiHTML(cur){
 window.pnSez = async function(id){
   if(id === PN.sez) return; await giFlush();
   PN.rip = false; if(PN.p && id !== 'pan') pnPosSet(PN.p.id, id);
-  PN.sez = id; pnRender(); if(id.indexOf('g-') === 0) giCarica(true);
+  PN.sez = id; if(id === 'cals') SH._cals = null; if(id === 'vbl') SH._verbE = null; pnRender(); if(id.indexOf('g-') === 0) giCarica(true);
   const r = $('sh-root'); if(r) r.scrollTop = 0;
 };
 // ── il piano in Word (25/11): senza le carte dell’Ascolto (hanno i nomi e non sono parte del Piano) ──
@@ -20477,6 +20546,8 @@ function pnPaneHTML(id){
   else if(id === 'naz'){ h += pnNazHTML(); }
   else if(id === 'qua'){ h += pnQuadroHTML(); }
   else if(id === 'cal'){ h += pnCalHTML(); }
+  else if(id === 'cals'){ h += calsEmbedHTML('piano'); }
+  else if(id === 'vbl'){ h += verbEmbHTML('piano'); }
   else if(id === 'per'){ h += pnPerHTML(); }
   else if(id === 'uni'){
   if(d.uniti.length) h += `<section class="pn-card" aria-labelledby="pn-un-t"><h2 class="pn-h" id="pn-un-t">Obiettivi uniti</h2><p class="sh-hint" style="margin:0">Gli obiettivi originali, tenuti come nota.</p>${d.uniti.map(u => `<div class="pn-un"><b>${E(u.testo || '—')}</b><div class="sh-hint" style="margin:2px 0 0">${(u.aree || []).map(a => E(pnLab(PN_AREE, a))).join(', ')}${u.nota ? ' · ' + E(u.nota) : ''}</div></div>`).join('')}</section>`;
@@ -22155,6 +22226,7 @@ const NAV_AN = [
   {id:'r-cal', t:'Calendario e attività', ic:'cal', go:'shCal()'},
   {id:'r-ele', t:'Elenco dell’anno', ic:'list', go:'shEle()'},
   {id:'r-tip', t:'Anno tipo', ic:'cal', go:'shTip()'},
+  {id:'r-cals', t:'Tutti i calendari', ic:'cal', go:'shCalUni()', cond:'cals'},
     
   {g:'Misurare'},
   {id:'m-4', k:'4', t:'Verifica delle attività', ic:'check', go:"shSec('4')"},
@@ -22163,6 +22235,7 @@ const NAV_AN = [
   {id:'r-bil', t:'Spese mese per mese', ic:'doc', go:'shBil()'},
   {id:'m-anno', t:'Verifica dell’anno', ic:'check', go:'shAnnoV()'},
   {g:'Conservare'},
+  {id:'i-verb', t:'Verbali', ic:'doc', go:'shVerb()', cond:'verb'},
   {id:'k-arc', t:'Archivio degli anni', ic:'arch', go:'shGoHome()'},
   {g:'Condividere'},
   {id:'d-cdu', t:'Carta di Unità', ic:'users', go:'shCdU()', cond:'cdu'},
@@ -22189,8 +22262,10 @@ const NAV_ST = [
   {id:'st2', t:'Riepilogo', ic:'list', go:'goPhase(2)'},
   {g:'Realizzare'},
   {id:'usc', t:'Uscite e campi', ic:'tent', go:"shSec('usc')"},
+  {id:'r-cals', t:'Tutti i calendari', ic:'cal', go:'shCalUni()', cond:'cals'},
     
   {g:'Misurare e conservare'},
+  {id:'i-verb', t:'Verbali', ic:'doc', go:'shVerb()', cond:'verb'},
   {id:'sha', t:'Condividi con lo staff', ic:'users', go:'shShare()'},
   {id:'arc', t:'Archivio degli anni', ic:'arch', go:'shGoHome()'}
 ];
@@ -22206,8 +22281,10 @@ const NAV_CG = [
   {g:'Realizzare'},
   {id:'r-cal', t:'Calendario', ic:'cal', go:'shCal()'},
   {id:'usc', t:'Eventi per gli adulti', ic:'tent', go:"shSec('usc')"},
+  {id:'r-cals', t:'Tutti i calendari', ic:'cal', go:'shCalUni()', cond:'cals'},
   {id:'r-chk', t:'Check degli adulti', ic:'users', go:'shChk()'},
   {g:'Misurare e conservare'},
+  {id:'i-verb', t:'Verbali', ic:'doc', go:'shVerb()', cond:'verb'},
   {id:'sha', t:'Condividi', ic:'users', go:'shShare()'},
   {id:'arc', t:'Archivio degli anni', ic:'arch', go:'shGoHome()'}
 ];
@@ -22224,7 +22301,7 @@ function subHTML(inSheet){
   const sc = subCur();
   return `<div class="sh-sub" role="group" aria-label="Sezione 1">` + SUB1.map(x => `<button type="button" class="sh-si sh-ss${sc === x[0] ? ' on' : ''}" data-sub="${x[0]}" ${sc === x[0] ? 'aria-current="page"' : ''} onclick="${inSheet ? 'shSheetClose();' : 'shDrawer(false);'}shSub('${x[0].split(':')[0]}','${x[0].split(':')[0] === '1b' ? (x[0].split(':')[1] || '') : ''}','${x[0].split(':')[0] === '1a' ? (x[0].split(':')[1] || '') : ''}')"><span>${esc(x[1])}</span></button>`).join('') + `</div>`;
 }
-function navCond(i){ if(i.cond === 'sez'){ try{ return cgCds() && !window.BRO && !(CL && CL.ctx && CL.ctx.ruolo); }catch(e){ return false; } } if(i.cond === 'owner'){ try{ return !(CL && CL.ctx && CL.ctx.ruolo); }catch(e){ return true; } } if(i.cond === 'cdu'){ try{ const rl = CL && CL.ctx && CL.ctx.ruolo; return (!rl || rl === 'cotitolare') && !window.BRO && MODE === 'giovani' && !isPP() && (rl === 'cotitolare' || /^(cu|vcu)$/.test((SH.prof || {}).ruolo || '') || !!unitaOf()); }catch(e){ return false; } } if(i.cond === 'back'){ try{ return !!(scheda && scheda.staffDi); }catch(e){ return false; } } if(i.cond === 'prev'){ try{ return !!SH._prev; }catch(e){ return false; } } if(i.cond === 'conf'){ try{ return gSteps().some(x => x[0] === '1s'); }catch(e){ return false; } } return true; }
+function navCond(i){ if(i.cond === 'verb'){ try{ return typeof window.verbEmbHTML === 'function' && !window.BRO && !(CL && CL.ctx && CL.ctx.ruolo) && !!String((SH.prof || {}).sezione || '').trim(); }catch(e){ return false; } } if(i.cond === 'cals'){ try{ return typeof window.calSezOk === 'function' && window.calSezOk(SH.prof) && !window.BRO; }catch(e){ return false; } } if(i.cond === 'sez'){ try{ return cgCds() && !window.BRO && !(CL && CL.ctx && CL.ctx.ruolo); }catch(e){ return false; } } if(i.cond === 'owner'){ try{ return !(CL && CL.ctx && CL.ctx.ruolo); }catch(e){ return true; } } if(i.cond === 'cdu'){ try{ const rl = CL && CL.ctx && CL.ctx.ruolo; return (!rl || rl === 'cotitolare') && !window.BRO && MODE === 'giovani' && !isPP() && (rl === 'cotitolare' || /^(cu|vcu)$/.test((SH.prof || {}).ruolo || '') || !!unitaOf()); }catch(e){ return false; } } if(i.cond === 'back'){ try{ return !!(scheda && scheda.staffDi); }catch(e){ return false; } } if(i.cond === 'prev'){ try{ return !!SH._prev; }catch(e){ return false; } } if(i.cond === 'conf'){ try{ return gSteps().some(x => x[0] === '1s'); }catch(e){ return false; } } return true; }
 function navGroups(){ const gs = []; navItems().forEach(i => { if(i.g) gs.push({g:i.g, items:[]}); else { if(!gs.length) gs.push({g:null, items:[]}); gs[gs.length - 1].items.push(i); } }); return gs; }
 function groupOf(id){ const G = navGroups().find(x => x.items.some(i => i.id === id)); return G ? G.g : null; }
 SH._gt = SH._gt || {};
@@ -22245,11 +22322,11 @@ function navHTML(){
 function bbHTML(){
   const pp = isPP();
   if(isST()){ const B2 = [['st1','Osservazione','eye','goPhase(1)'],['st2','Riepilogo','list','goPhase(2)'],['usc','Uscite','tent',"shSec('usc')"],['more','Altro','more',"shSheet('Altro')"]];
-    return B2.map(b => { const on = b[0] === 'more' ? ['sha','arc','r-chk','p-sez','r-cal'].includes(cur) : cur === b[0]; return `<button type="button" class="sh-bbb${on ? ' on' : ''}" ${on ? 'aria-current="page"' : ''} onclick="${b[3]}">${ico(b[2])}${b[1]}${window.sgpNb ? (b[0] === 'more' ? window.sgpNbSum(['r-chk']) : window.sgpNb(b[0])) : ''}</button>`; }).join(''); }
+    return B2.map(b => { const on = b[0] === 'more' ? ['sha','arc','r-chk','p-sez','r-cal','r-cals','i-verb'].includes(cur) : cur === b[0]; return `<button type="button" class="sh-bbb${on ? ' on' : ''}" ${on ? 'aria-current="page"' : ''} onclick="${b[3]}">${ico(b[2])}${b[1]}${window.sgpNb ? (b[0] === 'more' ? window.sgpNbSum(['r-chk']) : window.sgpNb(b[0])) : ''}</button>`; }).join(''); }
   const B = pp ? [['pp0','Stato','clock',"shPP('0')"],['sec','Sezioni','list',"shSheet('Progettare')"],['ppi','Invii','mail',"shPP('i')"],['more','Altro','more',"shSheet('Altro')"]]
                : [['dash','Dashboard','dash','shDash()'],['sec','Osservare','eye',"shSheet('Capire|Osservare')"],['usc','Progettare','list',"shSheet('Progettare|Realizzare')"],['more','Altro','more',"shSheet('Altro')"]];
   const secIds = pp ? ['pp1','pp2','pp3','pp4','pp5'] : ['a-unit','a-ctx','a-staff','o-occ','o-staff','o-P','o-C','o-S','o-conf','o-1c','o-1d'];
-  const act = b => b[0] === 'sec' ? secIds.includes(cur) : b[0] === 'usc' ? ['p-2','p-3P','p-3C','p-3S','p-vis','p-pf','r-cal','r-ele','r-tip','r-chk'].includes(cur) : b[0] === 'more' ? ['m-4','m-5','m-num','r-bil','m-anno','k-arc','d-sha','d-chk','ppc','ppa'].includes(cur) : cur === b[0];
+  const act = b => b[0] === 'sec' ? secIds.includes(cur) : b[0] === 'usc' ? ['p-2','p-3P','p-3C','p-3S','p-vis','p-pf','r-cal','r-cals','r-ele','r-tip','r-chk'].includes(cur) : b[0] === 'more' ? ['m-4','m-5','m-num','r-bil','m-anno','k-arc','i-verb','d-sha','d-chk','ppc','ppa'].includes(cur) : cur === b[0];
   return B.map(b => `<button type="button" class="sh-bbb${act(b) ? ' on' : ''}" ${act(b) ? 'aria-current="page"' : ''} onclick="${b[3]}">${ico(b[2])}${b[1]}</button>`).join('');
 }
 function paint(){
@@ -22261,7 +22338,7 @@ window.shDrawer = function(on){ document.body.classList.toggle('sh-drawer', !!on
 window.shSheet = function(g){
   const it = navItems(); let h = '';
   if(g === 'Altro'){
-    const keep = isPP() ? ['ppc','ppa'] : isST() ? ['r-cal','r-chk','p-sez','sha','arc'] : ['m-4','m-5','m-num','r-bil','m-anno','k-arc','d-sha','d-chk'];
+    const keep = isPP() ? ['ppc','ppa'] : isST() ? ['r-cal','r-cals','r-chk','p-sez','i-verb','sha','arc'] : ['m-4','m-5','m-num','r-bil','m-anno','k-arc','d-sha','d-chk'];
     h = it.filter(i => keep.includes(i.id) && (i.id !== 'p-sez' || navCond(i))).map(i => `<button type="button" class="sh-si" onclick="shSheetClose();${i.go}">${ico(i.ic)}<span>${esc(i.t)}</span>${window.sgpNb ? window.sgpNb(i.id) : ''}</button>`).join('')
       + `<div class="sh-sg">Altro</div><button type="button" class="sh-si" onclick="shSheetClose();shGoHome()">${ico('proj')}<span>I tuoi progetti</span></button><button type="button" class="sh-si" onclick="shSheetClose();shGuide()">${ico('help')}<span>Guida e video</span></button><button type="button" class="sh-si" onclick="shSheetClose();fbOpen()">${ico('help')}<span>Suggerimenti?</span></button><button type="button" class="sh-si" onclick="shSheetClose();shProfileOpen()">${ico('user')}<span>Profilo</span></button>`;
   }else if(!isPP() && !isST()){
@@ -22283,7 +22360,7 @@ function active(){
   if(window._stEmb) return 'o-staff';
   const ptab = $('panel-dash'), ppp = $('panel-pp');
   if(ptab && ptab.classList.contains('active')) return 'dash';
-  if(ppp && ppp.classList.contains('active')) return SH.ppv === 'cal' ? 'r-cal' : SH.ppv === 'tip' ? 'r-tip' : SH.ppv === 'cap' ? 'a-cap' : SH.ppv === 'vis' ? 'p-vis' : SH.ppv === 'annov' ? 'm-anno' : SH.ppv === 'num' ? 'm-num' : SH.ppv === 'cdu' ? 'd-cdu' : SH.ppv === 'share' ? ((isPP() || isST()) ? 'sha' : 'd-sha') : SH.ppv === 'bil' ? 'r-bil' : SH.ppv === 'ele' ? 'r-ele' : SH.ppv === 'stp' ? 'r-stp' : SH.ppv === 'chk' ? 'r-chk' : SH.ppv === 'pf' ? 'p-pf' : SH.ppv === 'sez' ? 'p-sez' : SH.ppv === 'staffobs' ? 'o-staff' : (SH.ppv === 'conf' ? (isPP() ? 'pp1' : 'o-conf') : 'pp' + (SH.ppv || '0'));
+  if(ppp && ppp.classList.contains('active')) return SH.ppv === 'cal' ? 'r-cal' : SH.ppv === 'calu' ? 'r-cals' : SH.ppv === 'verb' ? 'i-verb' : SH.ppv === 'tip' ? 'r-tip' : SH.ppv === 'cap' ? 'a-cap' : SH.ppv === 'vis' ? 'p-vis' : SH.ppv === 'annov' ? 'm-anno' : SH.ppv === 'num' ? 'm-num' : SH.ppv === 'cdu' ? 'd-cdu' : SH.ppv === 'share' ? ((isPP() || isST()) ? 'sha' : 'd-sha') : SH.ppv === 'bil' ? 'r-bil' : SH.ppv === 'ele' ? 'r-ele' : SH.ppv === 'stp' ? 'r-stp' : SH.ppv === 'chk' ? 'r-chk' : SH.ppv === 'pf' ? 'p-pf' : SH.ppv === 'sez' ? 'p-sez' : SH.ppv === 'staffobs' ? 'o-staff' : (SH.ppv === 'conf' ? (isPP() ? 'pp1' : 'o-conf') : 'pp' + (SH.ppv || '0'));
   const p = n => { const e = $('panel' + n); return e && e.classList.contains('active'); };
   if(isST()){ if(p(4)) return 'usc'; if(p(2)) return 'st2'; return 'st1'; }
   if(!isPP()){
@@ -24557,6 +24634,8 @@ const TIP_BES = [
   else { const S = (typeof ATT_SCHEDE !== 'undefined' && ATT_SCHEDE['Il Patto di servizio dello staff']) || {}; t = 'Il Patto di servizio dello staff'; src = 'Documentazione formativa CNGEI (Percorso Senior e materiale su CU e gestione dei gruppi)';
     const pr = S.prep || []; L = [['A cosa serve', S.scopo], ['Quando', pr[0]], ['Che cos’è, e che cosa non è', pr[1]], ['Che cosa dovrebbe contenere', pr[2]], ['Come si fa, in breve', (S.passi || []).join(' · ')], ['Attenzioni', (S.attenzione || []).join(' ')]].filter(x => String(x[1] || '').trim()); }
   modalShow(`<div style="font-size:15px;font-weight:800;margin-bottom:8px">${esc(t)}</div><div style="max-height:64vh;overflow:auto;padding-right:6px">${L.map(x => `<div style="margin:0 0 10px"><b style="font-size:13px">${esc(x[0])}</b><div style="font-size:13px;line-height:1.55">${esc(x[1])}</div></div>`).join('')}</div><p style="font-size:12px;color:var(--ink-mid);margin:8px 0 10px">Fonte: ${esc(src)}. Sintesi: per i dettagli guarda il materiale originale.</p><div style="text-align:right"><button class="btn-primary" onclick="modalClose()">Chiudi</button></div>`); }; })();
+window.shVerb = function(){ ownOff(); ensurePanels(); SH.ppv = 'verb'; SH._verbE = null; $('panel-pp').innerHTML = window.verbEmbHTML(window.verbEmbCtx()); own('panel-pp'); };
+window.shCalUni = function(){ ownOff(); ensurePanels(); SH.ppv = 'calu'; SH._cals = null; $('panel-pp').innerHTML = window.calsEmbedHTML('panel'); own('panel-pp'); };
 window.shTip = function(){ ownOff(); ensurePanels(); SH.ppv = 'tip'; $('panel-pp').innerHTML = tipHTML(); own('panel-pp'); };
 // ——— «Anno tipo»: griglia per filoni × mesi, uguale per Gruppo, Branco, Reparto, Compagnia ———
 (function(){

@@ -32,7 +32,7 @@ const apri = async S => { await S.ev(() => calsOpen()); await sleep(1800); };
 const righe = S => S.ev(() => [...document.querySelectorAll('#cs-t')].length ? [...document.getElementById('cs-t').parentNode.querySelectorAll('.pn-row b')].map(b => b.textContent) : []);
 // ── Commissario ──
 let S = await mk('cds');
-ok(await S.ev(() => /Il calendario della Sezione/.test((document.getElementById('sh-piani') || {}).textContent || '') && !!document.querySelector('#sh-piani button[onclick="calsOpen()"]')), 'home: la card «Calendari» con il pulsante');
+ok(await S.ev(() => /Calendari/.test((document.getElementById('sh-piani') || {}).textContent || '') && !!document.querySelector('#sh-piani button[onclick="calsOpen()"]')), 'home: la card «Calendari» con il pulsante');
 await S.P.click('#sh-piani button[onclick="calsOpen()"]'); await sleep(1800);
 ok(await S.ev(() => SH.view === 'calendari' && /Calendario della Sezione/.test(document.body.textContent)), 'si apre la pagina Calendari');
 const r1 = await righe(S);
@@ -64,7 +64,7 @@ await S.pa.ctx.close();
 // ── Capo Unità, Tesoriere, Coordinatore: leggono ──
 for(const k of ['cu', 'tes', 'coords']){ S = await mk(k); await apri(S); ok((await righe(S)).length === 7, k + ': legge il calendario della Sezione'); await S.pa.ctx.close(); }
 // ── Volontario: nessuna card ──
-S = await mk('vol'); ok(await S.ev(() => !/Il calendario della Sezione/.test((document.getElementById('sh-piani') || {}).textContent || '')), 'Adulto in formazione: nessun calendario della Sezione in home'); await S.pa.ctx.close();
+S = await mk('vol'); ok(await S.ev(() => !/Calendari/.test((document.getElementById('sh-piani') || {}).textContent || '')), 'Adulto in formazione: nessun calendario della Sezione in home'); await S.pa.ctx.close();
 // ── database non aggiornato ──
 db.sqlCal = false; S = await mk('cds'); await apri(S);
 ok(await S.ev(() => /sarà disponibile dopo l’aggiornamento del database/.test(document.body.textContent) && /Assemblea/.test(document.getElementById('cm-t').parentNode.textContent)), 'database non aggiornato: messaggio chiaro, i calendari dei piani restano'); await S.pa.ctx.close();

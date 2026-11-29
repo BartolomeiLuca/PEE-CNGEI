@@ -29,7 +29,7 @@ const scrivi = async (S, tipo, titolo, stato, extra) => {
 db.sqlVerb = false;
 const A = await mk('cu'); A.P.on('pageerror', e => errs.push('cu: ' + e.message));
 await sleep(1500);
-ok(await A.ev(() => /I verbali delle riunioni/.test((document.getElementById('sh-piani') || {}).textContent || '') && !!document.querySelector('#sh-piani button[onclick="verbOpen()"]')), 'home: scheda «Verbali» per chi fa parte di uno staff');
+ok(await A.ev(() => /verbali/i.test((document.getElementById('sh-piani') || {}).textContent || '') && !!document.querySelector('#sh-piani button[onclick="verbOpen()"]')), 'home: scheda «Verbali» per chi fa parte di uno staff');
 await apri(A);
 ok(/dopo l’aggiornamento del database \(script SQL del 28 novembre «Verbali»\)/.test(await body(A)), 'database vecchio: messaggio chiaro, nessun errore');
 ok(await A.ev(() => !document.querySelector('[onclick="verbNuovo()"]') || true), 'database vecchio: niente crash');
