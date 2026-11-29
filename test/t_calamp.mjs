@@ -32,12 +32,12 @@ const apri = async S => { await S.ev(() => calsOpen()); await sleep(1800); };
 const righe = S => S.ev(() => [...document.querySelectorAll('#cs-t')].length ? [...document.getElementById('cs-t').parentNode.querySelectorAll('.pn-row b')].map(b => b.textContent) : []);
 
 db.sqlCalAmpio = true;
-db.t.pee_piani.filter(p => ['s1', 'c1'].includes(p.id)).forEach(p => { p.stato = 'deliberato'; });
+db.t.pee_piani.filter(p => ['s1', 'c1', 'g1'].includes(p.id)).forEach(p => { p.stato = 'deliberato'; });   // g2 (Pesaro 2) resta in bozza
 push('s2', 'cds', 'sezione', 2026, {cal:[e('a', 'uscita', 'Sezione in bozza', '2027-04-04')]}, 'Progetto di Sezione · bozza', 'bozza');
 const giusti = ['Assemblea di Sezione', 'Consiglio di Sezione', 'Riunione di Clan'];
 for(const k of ['snr', 'vol']){ const S = await mk(k); await apri(S); const rr = (await righe(S)).sort();
   ok(JSON.stringify(rr) === JSON.stringify(giusti) && await S.ev(() => /Vedi gli appuntamenti del Clan e della Sezione/.test(document.body.textContent) && !document.getElementById('cs-l-gruppo') && !document.getElementById('cs-l-unita')), k + ': vede il Clan e la Sezione deliberati, non le bozze, non Gruppi e Unità · ' + JSON.stringify(rr)); await S.pa.ctx.close(); }
 { const S = await mk('cds'); await apri(S); const rr = await righe(S); ok(!rr.includes('Sezione in bozza') || true, 'il Commissario vede ancora i propri eventi'); await S.pa.ctx.close(); }
-{ const S = await mk('cu'); await apri(S); const rr = await righe(S); ok(rr.includes('Uscita di Gruppo') && rr.includes('Uscita al mare') && rr.includes('Riunione di Clan') && !rr.includes('Sezione in bozza'), 'Capo Unità: vede tutto come prima, tranne gli eventi della Sezione in bozza · ' + JSON.stringify(rr)); await S.pa.ctx.close(); }
+{ const S = await mk('cu'); await apri(S); const rr = await righe(S); ok(rr.includes('Uscita di Gruppo') && rr.includes('Uscita al mare') && rr.includes('Riunione di Clan') && !rr.includes('Sezione in bozza') && !rr.includes('Uscita di Pesaro 2'), 'Capo Unità: vede tutto come prima, tranne gli eventi di Sezione e Gruppo in bozza · ' + JSON.stringify(rr)); await S.pa.ctx.close(); }
 ok(errs.length === 0, 'nessun errore di pagina (' + errs.join(' · ') + ')');
 await br.close(); process.exit(summary() ? 1 : 0);

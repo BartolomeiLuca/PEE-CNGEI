@@ -35,7 +35,7 @@ await piano('comm', 'sezione', {cal:[e('1', 'assemblea', 'Assemblea di Sezione',
 await piano('coord', 'clan', {cal:[e('1', 'consiglio', 'Riunione di Clan', '2027-01-12'), e('2', 'uscita', 'Uscita del Clan', '2027-05-01', '2027-05-02', {ris:true})]});
 await piano('comm', 'sezione', {cal:'non è una lista'}); await piano('comm', 'sezione', {});
 await piano('cg', 'gruppo', {cal:[e('1', 'campo', 'Campo estivo', '2027-07-20', '2027-07-28')]});   // duplicato (stesso evento)
-await db.query(`update pee_piani set stato = 'deliberato' where tipo in ('sezione', 'clan')`);
+await db.query(`update pee_piani set stato = 'deliberato'`);
 await piano('coord', 'clan', {cal:[e('1', 'uscita', 'Evento del Clan in bozza', '2027-02-02')]}); await piano('comm', 'sezione', {cal:[e('1', 'uscita', 'Evento di Sezione in bozza', '2027-02-03')]});
 await piano('coord', 'clan', {cal:[e('9', 'riunione', 'Invito al Clan', '2027-02-04', '', {invm:['voln@x.it']})]});
 await db.query(`update pee_piani set stato = 'deliberato' where data::text like '%Invito al Clan%'`);
@@ -73,8 +73,10 @@ const stesse = ['Consiglio di Sezione', 'Riunione di Clan', 'Assemblea di Sezion
 for(const w of ['volN', 'norole', 'snr']){ const r = await cal(w, 2026); ok(Array.isArray(r) && JSON.stringify(tit(r)) === JSON.stringify(stesse), w + ': vede gli eventi del Clan e della Sezione (non Gruppi, non Unità, non i riservati) · ' + JSON.stringify(r.err ? r.err : tit(r))); }
 ok((await cal('noSez', 2026)).err !== undefined, 'senza Sezione nel profilo: errore chiaro');
 ok(!tit(r0).some(t => /in bozza/.test(t)) && !tit(await cal('snr', 2026)).some(t => /in bozza/.test(t)), 'gli eventi di un Clan/Sezione in bozza non escono');
-await piano('cgFano', 'gruppo', {cal:[]}); await piano('cg', 'gruppo', {cal:[e('1', 'uscita', 'Uscita di Gruppo in bozza', '2027-02-05')]});
-ok((await cal('comm', 2026)).some(x => x.titolo === 'Uscita di Gruppo in bozza'), 'il Piano di Gruppo in bozza resta com’era: i suoi eventi escono');
+await piano('cg', 'gruppo', {cal:[e('1', 'uscita', 'Uscita di Gruppo in bozza', '2027-02-05')], tappe:[{id:'tb', anno:1, tipo:'cdg', data:'2027-02-06'}]});
+ok(!(await cal('comm', 2026)).some(x => x.titolo === 'Uscita di Gruppo in bozza') && (await cal('comm', 2026)).filter(x => x.titolo === 'Consiglio di Gruppo').length === 1, 'anche il Piano di Gruppo in bozza non esce (né i suoi Consigli di Gruppo con data); quello deliberato sì');
+await db.query(`update pee_piani set stato = 'deliberato' where data::text like '%Uscita di Gruppo in bozza%'`);
+ok((await cal('comm', 2026)).some(x => x.titolo === 'Uscita di Gruppo in bozza'), 'da deliberato: gli eventi del Gruppo escono per tutta la Sezione');
 ok(!(await cal('snr', 2026)).some(x => x.titolo === 'Uscita di Gruppo in bozza'), '…ma il Senior non vede gli eventi dei Gruppi');
 const inv = async w => { const r = await as(w, `select * from pee_cal_inviti(2026)`); return r.err ? {err:r.err} : r.rows; };
 ok(JSON.stringify((await inv('volN')).map(x => x.titolo)) === JSON.stringify(['Invito al Clan']), 'inviti: anche un iscritto senza ruolo di Unità/Gruppo legge le riunioni a cui è invitato');

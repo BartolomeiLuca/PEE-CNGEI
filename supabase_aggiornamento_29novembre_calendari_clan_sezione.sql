@@ -1,11 +1,11 @@
--- 29 novembre 2026 (sera) — Calendari: gli appuntamenti del Clan e della Sezione li vede TUTTA la Sezione, da quando il progetto è deliberato.
+-- 29 novembre 2026 (sera) — Calendari: gli appuntamenti di Gruppo, Clan e Sezione li vede TUTTA la Sezione, da quando il piano è deliberato.
 -- Da eseguire dopo supabase_aggiornamento_28novembre_calendario_sezione.sql e _29novembre_calendario_inviti.sql. Rieseguibile. NON crea tabelle, NON copia e NON modifica nessun dato.
 --
 -- Cosa cambia:
 --  • pee_cal_sezione: chiunque abbia una Sezione nel profilo la legge. Figure di Unità, di Gruppo e di Sezione e chi ha la spunta del Comitato vedono tutto, come prima.
 --    Gli altri iscritti (Senior, volontari...) vedono gli appuntamenti del Clan E della Sezione (prima il Senior vedeva solo il Clan).
---  • Gli appuntamenti del Progetto di Clan e del Progetto di Sezione escono solo quando il progetto è «deliberato» o «approvato» (prima uscivano anche in bozza).
---    Quelli dei Piani di Gruppo e delle Unità restano com'erano. Sempre fuori: riunioni, eventi «Riservato», staff, senza data.
+--  • Gli appuntamenti del Progetto di Clan, del Progetto di Sezione e del Piano di Gruppo (compresi i Consigli di Gruppo con data) escono solo quando il piano è «deliberato» o «approvato»
+--    (prima uscivano anche in bozza). Quelli delle Unità restano com'erano. Sempre fuori: riunioni, eventi «Riservato», staff, senza data.
 --  • pee_cal_inviti: la legge chiunque abbia una Sezione nel profilo (prima solo le figure di Unità, Gruppo e Sezione).
 
 drop function if exists public.pee_cal_sezione(int);
@@ -39,14 +39,14 @@ begin
       cross join lateral jsonb_array_elements(case when jsonb_typeof(p.data->'cal') = 'array' then p.data->'cal' else '[]'::jsonb end) as t(o)
      where p.tipo in ('gruppo', 'sezione', 'clan') and public.pee_norm(pr.sezione) = v_sez
        and jsonb_typeof(t.o) = 'object' and coalesce(t.o->>'tipo', '') <> 'riunione' and coalesce(t.o->>'ris', 'false') <> 'true'
-       and (p.tipo = 'gruppo' or p.stato in ('deliberato', 'approvato'))   -- Clan e Sezione: da quando il progetto è deliberato
+       and p.stato in ('deliberato', 'approvato')   -- Gruppo, Clan e Sezione: da quando il piano è deliberato, mai in bozza
     union all
     -- Consigli di Gruppo con una data (tappe del Piano di Gruppo)
     select 'gruppo', 'consiglio', 'Consiglio di Gruppo', public.pee_data_iso(t.o->>'data'), null, coalesce(pr.gruppo, ''), '', ''
       from public.pee_piani p
       join public.pee_profili pr on pr.user_id = p.owner_id
       cross join lateral jsonb_array_elements(case when jsonb_typeof(p.data->'tappe') = 'array' then p.data->'tappe' else '[]'::jsonb end) as t(o)
-     where p.tipo = 'gruppo' and public.pee_norm(pr.sezione) = v_sez and jsonb_typeof(t.o) = 'object' and t.o->>'tipo' = 'cdg'
+     where p.tipo = 'gruppo' and p.stato in ('deliberato', 'approvato') and public.pee_norm(pr.sezione) = v_sez and jsonb_typeof(t.o) = 'object' and t.o->>'tipo' = 'cdg'
     union all
     -- uscite, bivacchi e campi delle Unità (non quelli dello staff, non le riunioni, non i «Riservati»)
     select 'unita', (case when u.v->>'modello' = 'giorno' then 'uscita' when u.v->>'modello' = 'bivacco' then 'bivacco' else 'campo' end)::text,
