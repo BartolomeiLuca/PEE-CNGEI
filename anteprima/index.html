@@ -19070,7 +19070,7 @@ function calsTutti(){
     const d2 = ax.durata === 'piu' && calsIso(ax.dataFine) > d1 ? calsIso(ax.dataFine) : ''; if((d2 || d1) < da) return;
     const st = (a.meta && a.meta.mode === 'staff') || u.dest === 'staff', m = u.modello;
     const tipo = m === 'giorno' ? 'uscita' : m === 'bivacco' ? 'bivacco' : m === 'campo' ? 'campo' : /riunione|pit/i.test(String(u.tipo || '') + ' ' + String(u.testo || '')) ? 'riunione' : 'altro';
-    put({lv:st ? 'staff' : 'unita', tipo, titolo:String(u.testo || u.tipo || '').trim().slice(0, 100) || (tipo === 'uscita' || tipo === 'bivacco' || tipo === 'campo' ? 'Uscita senza titolo' : 'Senza titolo'), d1, d2, gruppo:(SH.prof || {}).gruppo || '', unita:unit, branca:a.mio ? ((SH.prof || {}).branca || '') : '', src:'scheda', ris:!!(u.risSez || st), mio:!!a.mio}, 3); }));
+    put({lv:st ? 'staff' : 'unita', tipo, titolo:String(u.testo || u.tipo || '').trim().slice(0, 100) || (tipo === 'uscita' || tipo === 'bivacco' || tipo === 'campo' ? 'Uscita senza titolo' : 'Senza titolo'), d1, d2, gruppo:(SH.prof || {}).gruppo || '', unita:unit, branca:a.mio ? ((SH.prof || {}).branca || '') : '', src:'scheda', ris:!!(u.risSez || st), mio:!!a.mio, aid:a.id, uid:String(u.id), md:(a.meta && a.meta.mode === 'staff') ? 'staff' : 'giovani', piano:String(a.meta && a.meta.titolo || '').slice(0, 80)}, 3); }));
   return [...out.values()].sort((a, b) => a.d1 < b.d1 ? -1 : a.d1 > b.d1 ? 1 : a.tipo < b.tipo ? -1 : a.tipo > b.tipo ? 1 : a.titolo < b.titolo ? -1 : 1);
 }
 const calsGrKey = x => (x.lv === 'gruppo' || x.lv === 'unita') ? 'g:' + String(x.gruppo || '').trim().toLowerCase() : '';
@@ -19112,7 +19112,7 @@ function calsUniHTML(){
 }
 function calsRigaHTML(x){
   const E = esc, liv = calsLivDi(x.lv), tp = pnCalCol(x.tipo), f = x.d2, extra = [x.src === 'invito' ? 'Tra gli invitati' : '', x.ris ? 'Riservato' : '', x.modo === 'online' ? 'online' : x.modo === 'presenza' ? 'in presenza' : ''].filter(Boolean).join(' · ');
-  return `<div class="pn-row cs-r" data-lv="${E(x.lv)}" style="border-left:6px solid ${liv[2]};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${E(calsDt(x.d1))}${f ? `<div class="sh-hint" style="margin:0">→ ${E(calsDt(f))}</div>` : ''}</div><div style="min-width:0"><b>${E(x.titolo)}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${liv[2]}">${E(liv[1])}</span> · <span style="font-weight:800;color:${tp}">${E(calsTipoLab(x.tipo, x.lv))}</span> · ${E(calsChiTxt(x))}${extra ? ' · ' + E(extra) : ''}${x.src !== 'pub' && x.piano ? ' · ' + E(x.piano) : ''}</div></div>${x.pid ? `<button class="sh-btn sm gh" type="button" style="margin-left:auto" onclick="calsPiano('${E(x.pid)}')">Apri</button>` : ''}</div>`;
+  return `<div class="pn-row cs-r" data-lv="${E(x.lv)}" style="border-left:6px solid ${liv[2]};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${E(calsDt(x.d1))}${f ? `<div class="sh-hint" style="margin:0">→ ${E(calsDt(f))}</div>` : ''}</div><div style="min-width:0"><b>${E(x.titolo)}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${liv[2]}">${E(liv[1])}</span> · <span style="font-weight:800;color:${tp}">${E(calsTipoLab(x.tipo, x.lv))}</span> · ${E(calsChiTxt(x))}${extra ? ' · ' + E(extra) : ''}${x.src !== 'pub' && x.piano ? ' · ' + E(x.piano) : ''}</div></div>${x.pid ? `<button class="sh-btn sm gh" type="button" style="margin-left:auto" onclick="calsPiano('${E(x.pid)}')">Apri</button>` : x.aid ? `<button class="sh-btn sm gh cs-apri" type="button" style="margin-left:auto" aria-label="Apri l’evento ${E(x.titolo)}" onclick="calsScheda('${E(x.aid)}','${E(x.uid)}','${E(x.md)}')">Apri</button>` : ''}</div>`;
 }
 // «Linea del tempo»: la stessa della dashboard della programmazione (dodici mesi, zoom da ×1 a ×8, segni con la data, «oggi»), con una corsia per livello.
 // Il colore è il livello, la forma è il tipo (riunione, uscita, bivacco, campo), il tratteggio è «Riservato». Chi non ha la data nell'anno scout non compare.
@@ -19122,9 +19122,10 @@ function calsTempoHTML(L, livs){
   const lane = ([k, t, col]) => { const A = L.filter(x => x.lv === k); let n = 0;
     const mk = A.map(x => { const x0 = tlkX(x.d1, y0) !== null ? tlkX(x.d1, y0) : (x.d2 && x.d2 >= y0 + '-09-01' ? 0 : null); if(x0 === null) return ''; n++;
       const tip = [x.titolo, calsTipoLab(x.tipo, x.lv) + ' · ' + calsChiTxt(x), fmtDL(x.d1) + (x.d2 ? ' → ' + fmtDL(x.d2) : ''), [x.src === 'invito' ? 'Tra gli invitati' : '', x.ris ? 'Riservato' : '', x.modo === 'online' ? 'online' : ''].filter(Boolean).join(' · '), x.src !== 'pub' ? x.piano : ''];
-      const go = x.pid ? ` onclick="calsPiano('${E(x.pid)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();calsPiano('${E(x.pid)}')}"` : '';
-      let m = tlkMk({x:x0, cls:'vis-ev vis-oc' + (x.ris ? ' stf' : ''), svg:tlkShape(CAL_SHAPE[x.tipo] || 'riu', col, x.d1 <= oggi, 22, !!x.ris), date:tlkShort(x.d1 < y0 + '-09-01' ? y0 + '-09-01' : x.d1), tip:x.pid ? tip.concat(['Clicca per aprire il piano']) : tip, dn:go});
-      return x.pid ? m.replace('role="img"', 'role="button"') : m; }).join('');
+      const act = x.pid ? `calsPiano('${E(x.pid)}')` : x.aid ? `calsScheda('${E(x.aid)}','${E(x.uid)}','${E(x.md)}')` : '';
+      const go = act ? ` onclick="${act}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${act}}"` : '';
+      let m = tlkMk({x:x0, cls:'vis-ev vis-oc' + (x.ris ? ' stf' : ''), svg:tlkShape(CAL_SHAPE[x.tipo] || 'riu', col, x.d1 <= oggi, 22, !!x.ris), date:tlkShort(x.d1 < y0 + '-09-01' ? y0 + '-09-01' : x.d1), tip:act ? tip.concat([x.pid ? 'Clicca per aprire il piano' : 'Clicca per aprire l’evento']) : tip, dn:go});
+      return act ? m.replace('role="img"', 'role="button"') : m; }).join('');
     return `<div class="vis-r"><div class="vis-l"><span class="vis-amb" style="background:${col}" aria-hidden="true">${E(t.slice(0, 1))}</span><b>${E(t)}</b><small>${n ? n + (n === 1 ? ' appuntamento' : ' appuntamenti') : 'nessun appuntamento'}</small></div><div class="vis-t" data-lay="free">${tlkGrid(y0, -1)}${tlkTodayI(y0)}${mk}</div></div>`; };
   const act = livs.filter(q => C.liv[q[0]]);
   const leg = `<div class="vis-leg" aria-label="Legenda">${act.map(([, t, c]) => `<span><i class="vis-sw" style="background:${c}"></i>${E(t)}</span>`).join('')}${[['riu', 'Riunione, consiglio, altro'], ['usc', 'Uscita'], ['biv', 'Bivacco'], ['camp', 'Campo']].map(([f, t]) => `<span>${tlkShape(f, '#37474f', true, 14)} ${E(t)}</span>`).join('')}<span>Tratteggiato: riservato</span></div>`;
@@ -19165,6 +19166,18 @@ window.calsF = function(k){ if(!SH._cals) return; SH._cals.f = k; calsDraw(); };
 window.calsVista = function(v){ const C = SH._cals; if(!C) return; C.vista = v === 'tempo' ? 'tempo' : 'lista'; calsDraw(); const b = $('cs-v-' + C.vista); if(b) b.focus(); };
 window.calsLiv = function(k){ const C = SH._cals; if(!C || !(k in C.liv)) return; C.liv[k] = !C.liv[k]; calsDraw(); const b = $('cs-l-' + k); if(b) b.focus(); };
 window.calsPiano = function(id){ PN.goto = 'cal'; PN.rip = false; show('piano', id); };
+// Evento di una scheda (propria o condivisa): apre il progetto e, dopo la ricarica, l'evento. Se il progetto è già aperto si va direttamente all'evento.
+window.calsScheda = function(aid, uid, md){
+  try{
+    const qui = CL.ctx && CL.ctx.id === aid;
+    if(qui && md !== 'staff'){ shSrUsc(uid); return; }
+    if(qui && md === 'staff'){ uscArcOpen(aid, uid, 'staff'); return; }
+    if(md !== 'staff') sessionStorage.setItem('pee_goto_usc', uid);
+    localStorage.setItem('bussola_pos:' + aid + ':' + md, JSON.stringify({n:4, step:'usc', k:'usc', usc:uid, y:0, t:Date.now()}));
+  }catch(e){}
+  const arc = (SH._cals && SH._cals.arch || []).find(r => r.a.id === aid);
+  if(arc && !arc.a.mio) clOpenShared(aid); else clOpenProject(aid);
+};
 // ── Verbali delle riunioni degli adulti (27/11 sera): dallo staff di Unità al Comitato di Sezione. Integrano il libro dei verbali, non lo sostituiscono. ──
 const VERB_RUOLI = ['cu', 'vcu', 'senior', 'cg', 'vcg', 'cds', 'vcds', 'pres', 'tes', 'coords', 'cos'];
 const verbOk = p => !!p && !!String(p.sezione || '').trim();   // tutti gli iscritti di una Sezione: chi non scrive né legge per ruolo vede solo i verbali del Comitato aperti a tutta la Sezione
