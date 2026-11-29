@@ -1,8 +1,18 @@
 // 29/11: piani e verbali di un tipo che il ruolo attuale non scrive più → sola lettura, senza perdere nulla
 import { FakeDB, serve, launch, person, loginAs, sleep, ok, summary } from './harness.mjs';
+import { devices } from 'playwright';
+const PROFILES = {
+  'safari-mac': ['webkit', devices['Desktop Safari']], 'iphone': ['webkit', devices['iPhone 13']], 'iphone-se': ['webkit', devices['iPhone SE']],
+  'ipad': ['webkit', devices['iPad (gen 7)']], 'ipad-land': ['webkit', devices['iPad Pro 11 landscape']],
+  'firefox-win': ['firefox', devices['Desktop Firefox']], 'firefox-small': ['firefox', {viewport:{width:400, height:800}}],
+  'chrome-win': ['chromium', devices['Desktop Chrome']], 'edge-win': ['chromium', devices['Desktop Edge']],
+  'android': ['chromium', devices['Pixel 7']], 'android-small': ['chromium', devices['Galaxy S8']], 'tablet-android': ['chromium', devices['Galaxy Tab S4']]
+};
+const _arg = process.argv[2] || 'chromium'; const _prof = PROFILES[_arg];
+const engine = _prof ? _prof[0] : _arg; const DEV = Object.assign({}, _prof ? _prof[1] : {}); delete DEV.defaultBrowserType; if(engine === 'firefox') delete DEV.isMobile;
 process.env.SITE = process.env.SITE || '/tmp/site_sh';
 const base = (await serve()) + 'anteprima/';
-const br = await launch(process.argv[2] || 'chromium'); const db = new FakeDB();
+const br = await launch(engine); const db = new FakeDB();
 const now = '2026-10-20T10:00:00Z';
 const mk = (k, ruolo, gr) => { const u = db.addUser(k + '@x.it', 'password123', 'Persona ' + k); db.t.pee_profili.push({user_id:u.id, nome:'Persona ' + k, ruolo, branca:'', sezione:'Pesaro', gruppo:gr || '', area_rcdf:'altoadriatico', dashboard:{}}); return u; };
 const a = mk('a', 'cds'), b = mk('b', 'cg', 'Pesaro 1'), c = mk('c', 'cu', 'Pesaro 1');
@@ -14,7 +24,7 @@ const v = (id, u, tipo, titolo, o) => db.t.pee_verbali.push(Object.assign({id, o
 v('v-cdg', c, 'cdg', 'Consiglio vecchio del Capo Unità');   // il Capo Unità non scrive il Consiglio di Gruppo
 v('v-staff', c, 'staff', 'Staff di novembre');
 const errs = [];
-const sess = async (u) => { const pa = await person(br, db, {ctx:{viewport:{width:1280, height:900}}}); await pa.page.clock.setFixedTime(new Date('2026-12-10T10:00:00+01:00')); pa.page.on('pageerror', x => errs.push(x.message)); await loginAs(pa.page, base, u); await sleep(2500); return {pa, P:pa.page, ev:(f, x) => pa.page.evaluate(f, x)}; };
+const sess = async (u) => { const pa = await person(br, db, {ctx:Object.assign({}, DEV, {viewport:DEV.viewport || {width:1280, height:900}})}); await pa.page.clock.setFixedTime(new Date('2026-12-10T10:00:00+01:00')); pa.page.on('pageerror', x => errs.push(x.message)); await loginAs(pa.page, base, u); await sleep(2500); return {pa, P:pa.page, ev:(f, x) => pa.page.evaluate(f, x)}; };
 // 1) Commissario: il piano di Gruppo di prima è in sola lettura; il Progetto di Sezione no
 let S = await sess(a);
 await S.ev(() => pnOpen('p-vecchio')); await sleep(1900);

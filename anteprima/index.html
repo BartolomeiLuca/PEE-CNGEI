@@ -19584,7 +19584,7 @@ function pnCarica(p){
   const d = (p.data && typeof p.data === 'object') ? p.data : {}; const v = Object.assign(pnVuoto(), pnClone(d));
   ['analisi', 'obiettivi', 'azioni', 'uniti', 'spunti', 'disp', 'spg', 'tappe', 'cal'].forEach(k => { if(!Array.isArray(v[k])) v[k] = []; });
   if(!v.delibera || typeof v.delibera !== 'object') v.delibera = {data:'', luogo:''};
-  if(!PN.p || PN.p.id !== p.id) { PN.membri = null; PN.sez = "pan"; PN.ap = true; PN.qf = {}; PN.pds = null; PN.pdg = null; PN.pdgOk = false; PN.ric = null; PN.ricOk = false; PN.pdc = null; PN.pdcOk = false; }
+  if(!PN.p || PN.p.id !== p.id) { PERDA.org = ''; PN.membri = null; PN.sez = "pan"; PN.ap = true; PN.qf = {}; PN.pds = null; PN.pdg = null; PN.pdgOk = false; PN.ric = null; PN.ricOk = false; PN.pdc = null; PN.pdcOk = false; }
   Object.assign(PN, {p, d:v, base:pnClone(v), meta:{titolo:p.titolo, stato:p.stato}, baseMeta:{titolo:p.titolo, stato:p.stato}, ruolo:pnRuoloEff(p), dirty:false, saving:false, again:false, st:'', sel:{}});
 }
 
@@ -21278,11 +21278,43 @@ function pnPerHTML(){
         <div><label class="sh-lb" for="pn-pr-${id}">Ruolo</label><input class="sh-in" id="pn-pr-${id}" maxlength="40" list="pn-per-dl-${org}" value="${E(r.ruolo || '')}" oninput="pnPerSet('${org}','${id}','ruolo',this.value)"${dis}></div>
         <div><label class="sh-lb" for="pn-pm-${id}">Email</label><input class="sh-in" id="pn-pm-${id}" type="email" inputmode="email" maxlength="120" value="${E(r.mail || '')}" oninput="pnPerSet('${org}','${id}','mail',this.value)"${dis}><div class="st-bad" id="pn-pmb-${id}" role="alert">${mailBad ? 'Controlla l’email' : ''}</div></div>
         ${tutto ? `<button class="pn-ib" type="button" aria-label="Togli ${E(r.nome || 'la persona')}" onclick="pnPerDel('${org}','${id}')">✕</button>` : '<span></span>'}</div>`; });
-    if(tutto) h += `<div><button class="sh-btn sm gh" type="button" onclick="pnPerAdd('${org}')">+ Una persona</button></div>`;
+    if(tutto) h += `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="sh-btn sm gh" type="button" onclick="pnPerAdd('${org}')">+ Una persona</button>${tp === 'sezione' ? `<button class="sh-btn sm gh" type="button" id="pn-perda-b-${org}" onclick="pnPerDa('${org}')">Aggiungi dai profili registrati</button>` : ''}</div>${tp === 'sezione' ? pnPerDaHTML(org) : ''}`;
     h += `</section>`;
   });
   return h;
 }
+// 29/11: la tabella del Consiglio di Sezione (e del COS) si può precompilare dalle persone iscritte con il profilo nella Sezione, oppure a mano. Si spunta chi aggiungere: nessuno entra da solo.
+const PN_PERDA_RUOLI = {cosez:['cg', 'vcg', 'coords', 'vcds'], cos:['pres', 'tes', 'vcds']};
+const PERDA = {org:'', st:'', righe:[], msg:''};
+function pnPerDaHTML(org){
+  const E = esc; if(PERDA.org !== org) return '';
+  if(PERDA.st === 'load') return `<p class="sh-hint" role="status" style="margin:0">Cerco le persone iscritte…</p>`;
+  if(PERDA.st === 'manca') return `<p class="sh-hint" role="note" style="margin:0">L’elenco non è ancora disponibile: serve l’aggiornamento del database del 25 novembre. Intanto aggiungi le persone a mano.</p>`;
+  if(PERDA.st === 'err') return `<p class="sh-msg err" role="alert" style="display:block;margin:0">${E(PERDA.msg || 'Non riesco a caricare l’elenco.')}</p>`;
+  const gia = new Set(((PN.d.persone || {})[org] || []).map(r => clLc((r && r.mail) || '')).filter(Boolean));
+  const L = PERDA.righe.filter(x => x.email && !gia.has(clLc(x.email)));
+  if(!L.length) return `<p class="sh-hint" role="note" style="margin:0">${PERDA.righe.length ? 'Hai già aggiunto tutte le persone iscritte.' : 'Nessuna persona iscritta con il profilo nella tua Sezione, per ora.'}</p>`;
+  return `<div id="pn-perda-${org}" role="group" aria-label="Persone iscritte nella tua Sezione"><p class="sh-hint" style="margin:0">Spunta chi vuoi aggiungere (nome, ruolo ed email dal profilo). Ho spuntato i ruoli che di solito ne fanno parte.</p>${L.map((x, i) => `<div class="pn-sh-r"><label class="pn-chk" style="flex:1 1 220px;min-width:0"><input type="checkbox" data-n="${E(x.nome || '')}" data-r="${E(pnRuoloEt(x))}" data-m="${E(x.email)}"${(PN_PERDA_RUOLI[org] || []).includes(x.ruolo) ? ' checked' : ''}> <span><b>${E(x.nome || x.email)}</b><span class="sh-hint" style="display:block;margin:0">${E(pnRuoloEt(x))}${x.gruppo ? ' · ' + E(x.gruppo) : ''}</span></span></label></div>`).join('')}<div style="display:flex;justify-content:flex-end;gap:8px"><button class="sh-btn sm gh" type="button" onclick="pnPerDaChiudi()">Chiudi</button><button class="sh-btn sm" type="button" id="pn-perda-ok" onclick="pnPerDaAggiungi('${org}')">Aggiungi le persone spuntate</button></div></div>`;
+}
+window.pnPerDa = async function(org){
+  if(!pnTutto() || !pnPerOk(org)) return; const pid = PN.p.id;
+  if(PERDA.org === org && PERDA.st){ PERDA.org = ''; pnRender(); return; }   // secondo clic: chiude
+  Object.assign(PERDA, {org, st:'load', righe:[], msg:''}); pnRender();
+  let r; try{ r = await PIANI.persone('sezione'); }catch(e){ r = {ok:false, msg:pianoErr(e)}; }
+  if(!PN.p || PN.p.id !== pid || PERDA.org !== org) return;
+  Object.assign(PERDA, r.ok ? {st:'ok', righe:r.righe || []} : r.manca ? {st:'manca'} : {st:'err', msg:r.msg || ''}); pnRender();
+  const f = $('pn-perda-' + org) || $('pn-perda-b-' + org); try{ if(f) f.scrollIntoView({block:'nearest'}); }catch(e){}
+};
+window.pnPerDaChiudi = function(){ PERDA.org = ''; pnRender(); };
+window.pnPerDaAggiungi = function(org){
+  if(!pnTutto() || !pnPerOk(org)) return;
+  const sel = [...document.querySelectorAll('#pn-perda-' + org + ' input[type=checkbox]:checked')]; if(!sel.length) return;
+  if(!PN.d.persone || typeof PN.d.persone !== 'object' || Array.isArray(PN.d.persone)) PN.d.persone = {};
+  const L = Array.isArray(PN.d.persone[org]) ? PN.d.persone[org] : (PN.d.persone[org] = []);
+  sel.forEach(i => { if(L.length >= PN_PER_MAX) return; const m = clLc(i.dataset.m || ''); if(L.some(r => r && clLc(r.mail || '') === m)) return;
+    L.push({id:pnUid(), nome:String(i.dataset.n || '').slice(0, 80), ruolo:String(i.dataset.r || '').slice(0, 40), mail:String(i.dataset.m || '').slice(0, 120)}); });
+  PERDA.org = ''; pnTouch(); pnRender(); try{ clToast('Persone aggiunte alla tabella.'); }catch(e){}
+};
 const pnPerOk = org => !!PN.p && (PN_PER_ORGANI[PN.p.tipo] || []).some(x => x[0] === org);
 window.pnPerAdd = function(org){
   if(!pnTutto() || !pnPerOk(org)) return;

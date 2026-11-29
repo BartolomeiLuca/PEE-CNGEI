@@ -1,11 +1,21 @@
 // 29/11: Consiglio di Gruppo come tipo di evento; Consiglio di Clan (verbale «clan», lo leggono i Senior salvo «Riservato»); traccia di riapertura; Disponibilità con date
 import { FakeDB, serve, launch, person, loginAs, sleep, ok, summary } from './harness.mjs';
+import { devices } from 'playwright';
+const PROFILES = {
+  'safari-mac': ['webkit', devices['Desktop Safari']], 'iphone': ['webkit', devices['iPhone 13']], 'iphone-se': ['webkit', devices['iPhone SE']],
+  'ipad': ['webkit', devices['iPad (gen 7)']], 'ipad-land': ['webkit', devices['iPad Pro 11 landscape']],
+  'firefox-win': ['firefox', devices['Desktop Firefox']], 'firefox-small': ['firefox', {viewport:{width:400, height:800}}],
+  'chrome-win': ['chromium', devices['Desktop Chrome']], 'edge-win': ['chromium', devices['Desktop Edge']],
+  'android': ['chromium', devices['Pixel 7']], 'android-small': ['chromium', devices['Galaxy S8']], 'tablet-android': ['chromium', devices['Galaxy Tab S4']]
+};
+const _arg = process.argv[2] || 'chromium'; const _prof = PROFILES[_arg];
+const engine = _prof ? _prof[0] : _arg; const DEV = Object.assign({}, _prof ? _prof[1] : {}); delete DEV.defaultBrowserType; if(engine === 'firefox') delete DEV.isMobile;
 process.env.SITE = process.env.SITE || '/tmp/site_sh';
 const base = (await serve()) + 'anteprima/';
-const br = await launch(process.argv[2] || 'chromium'); const db = new FakeDB();
+const br = await launch(engine); const db = new FakeDB();
 const U = {}; const prof2 = (k, nome, ruolo, gr) => { U[k] = db.addUser(k + '@x.it', 'password123', nome); db.t.pee_profili.push({user_id:U[k].id, nome, ruolo, branca:'', sezione:'Pesaro', gruppo:gr || '', stato:'ok'}); };
 prof2('cg', 'Carla CG', 'cg', 'Pesaro 1'); prof2('co', 'Cora Coordinatrice', 'coords'); prof2('sn', 'Sam Senior', 'snr'); prof2('cds', 'Dino Commissario', 'cds');
-const mk = async k => { const pa = await person(br, db, {ctx:{viewport:{width:1280, height:900}}}); await pa.page.clock.setFixedTime(new Date('2026-12-10T10:00:00+01:00')); await loginAs(pa.page, base, U[k]); await sleep(2200); return {pa, P:pa.page, ev:(f, a) => pa.page.evaluate(f, a)}; };
+const mk = async k => { const pa = await person(br, db, {ctx:Object.assign({}, DEV, {viewport:DEV.viewport || {width:1280, height:900}})}); await pa.page.clock.setFixedTime(new Date('2026-12-10T10:00:00+01:00')); await loginAs(pa.page, base, U[k]); await sleep(2200); return {pa, P:pa.page, ev:(f, a) => pa.page.evaluate(f, a)}; };
 const errs = [];
 // 1) Capo Gruppo: «Consiglio di Gruppo» tra i tipi di evento → verbale del Consiglio di Gruppo
 let S = await mk('cg'); S.P.on('pageerror', e => errs.push('cg: ' + e.message));
