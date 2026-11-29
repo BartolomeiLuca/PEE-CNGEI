@@ -19189,8 +19189,8 @@ window.calsScheda = function(aid, uid, md){
 const VERB_RUOLI = ['cu', 'vcu', 'senior', 'cg', 'vcg', 'cds', 'vcds', 'pres', 'tes', 'coords', 'cos'];
 const verbOk = p => !!p && !!String(p.sezione || '').trim();   // tutti gli iscritti di una Sezione: chi non scrive né legge per ruolo vede solo i verbali del Comitato aperti a tutta la Sezione
 const VERB_DEMO = false;   // finché l’app è uno strumento dimostrativo con iscrizione libera: riga d’avviso ben visibile (si toglie quando passa sul portale)
-const VERB_TIPI = {staff:'Riunione di staff', cdg:'Consiglio di Gruppo', rica:'Riunione dei Capi (RiCa)', cosez:'Consiglio di Sezione', cos:'Comitato di Sezione (COS)'};
-const VERB_COL = {staff:'#2f7d5b', cdg:'#b0482f', rica:'#4a6b8a', cosez:'#7a3f8f', cos:'#2C3E7A'};
+const VERB_TIPI = {staff:'Riunione di staff', cdg:'Consiglio di Gruppo', rica:'Riunione dei Capi (RiCa)', cosez:'Consiglio di Sezione', cos:'Comitato di Sezione (COS)', clan:'Consiglio di Clan'};
+const VERB_COL = {clan:'#8a4f9e', staff:'#2f7d5b', cdg:'#b0482f', rica:'#4a6b8a', cosez:'#7a3f8f', cos:'#2C3E7A'};
 const VERB_RL = {cu:'Capo Unità', vcu:'Vice Capo Unità', senior:'Senior in Servizio', cg:'Capo Gruppo', vcg:'Vice Capo Gruppo', cds:'Commissario', vcds:'Vice Commissario', pres:'Presidente', tes:'Tesoriere', coords:'Coordinatore Senior', cos:'Comitato di Sezione', volontario:'Comitato di Sezione'};
 const VERB_STATI = [['bozza', 'Bozza: la vedi solo tu'], ['condiviso', 'Condiviso: lo leggono le persone indicate'], ['approvato', 'Approvato: non si modifica più']];
 const VERB_STL = {bozza:'Bozza', condiviso:'Condiviso', approvato:'Approvato'};
@@ -19199,13 +19199,15 @@ function verbTipiPer(p){
   if(['cds', 'vcds', 'coords'].includes(r) || (['cu', 'vcu', 'senior', 'cg', 'vcg'].includes(r) && gr)) L.push('staff');
   if(['cg', 'vcg'].includes(r) && gr) L.push('cdg');
   if(['cds', 'vcds'].includes(r)) L.push('rica', 'cosez');
+  if(r === 'coords') L.push('clan');   // 29/11: lo staff del Clan è il Consiglio di Clan (un solo consiglio); i verbali «staff» di prima restano leggibili
   if(['cds', 'pres'].includes(r)) L.push('cos');   // il COS lo scrivono Commissario e Presidente; Tesoriere e membri lo leggono
   return L;
 }
 const verbTipoLab = (tipo, ruolo) => tipo !== 'staff' ? (VERB_TIPI[tipo] || 'Verbale') : (['cu', 'vcu', 'senior'].includes(ruolo) ? 'Staff di Unità' : ['cg', 'vcg'].includes(ruolo) ? 'Staff di Gruppo' : ruolo === 'coords' ? 'Staff del Clan' : ['cds', 'vcds'].includes(ruolo) ? 'Staff del Commissario' : 'Riunione di staff');
-function verbChiVede(tipo, ruolo, sez){
+function verbChiVede(tipo, ruolo, sez, riserv){
   if(tipo === 'staff') return ['cu', 'vcu', 'senior'].includes(ruolo) ? 'il Capo Gruppo e il Vice del tuo Gruppo, il Commissario e il Vice Commissario' : ['cds', 'vcds'].includes(ruolo) ? 'il Presidente' : 'il Commissario e il Vice Commissario';
   if(tipo === 'cdg') return 'tutti gli adulti del Gruppo, il Commissario e il Vice Commissario';
+  if(tipo === 'clan') return riserv ? 'il Coordinatore Senior, il Commissario, il Vice Commissario e il Presidente (non i Senior: l’hai segnato «Riservato»)' : 'il Coordinatore Senior, il Commissario, il Vice Commissario, il Presidente e tutti i Senior della Sezione';
   if(tipo === 'rica') return 'tutti i Capi della Sezione, il Coordinatore Senior, il Commissario e il Vice Commissario';
   if(tipo === 'cosez') return 'i Capi Gruppo e i Vice, il Coordinatore Senior, il Commissario e il Vice Commissario';
   return sez ? 'tutti gli adulti della Sezione' : 'il Commissario, il Presidente, il Tesoriere e le persone scritte nel COS (Progetto di Sezione → Chi fa parte), che lo leggono soltanto';
@@ -19218,6 +19220,7 @@ const VERB = {
       odg:String(v.odg || '').slice(0, 8000), sintesi:String(v.sintesi || '').slice(0, 30000), decisioni:String(v.decisioni || '').slice(0, 12000),
       azioni:(v.azioni || []).filter(a => (a.chi || a.cosa || a.entro)).slice(0, 100).map(a => ({chi:String(a.chi || '').slice(0, 120), cosa:String(a.cosa || '').slice(0, 400), entro:/^\d{4}-\d{2}-\d{2}$/.test(a.entro || '') ? a.entro : ''})),
       prossima:/^\d{4}-\d{2}-\d{2}$/.test(v.prossima || '') ? v.prossima : null, stato:v.stato, approvato_il:v.stato === 'approvato' && /^\d{4}-\d{2}-\d{2}$/.test(v.approvato_il || '') ? v.approvato_il : null, sez:v.tipo === 'cos' && !!v.sez};
+    if(v.tipo === 'clan') row.riservato = !!v.riservato;   // la colonna esiste solo dopo lo script SQL del 29 novembre: gli altri tipi non la toccano
     if(v.id){ const {data, error} = await CL.sb.from('pee_verbali').update(row).eq('id', v.id).select('id').maybeSingle(); if(error) throw error; if(!data) throw Object.assign(new Error('row-level security'), {code:'42501'}); return data.id; }
     const {data, error} = await CL.sb.from('pee_verbali').insert(row).select('id').single(); if(error) throw error; return data.id;
   },
@@ -19265,6 +19268,7 @@ window.verbPersTutti = function(){
 function verbErr(e){
   const m = String(e && (e.message || e.code) || e), c = String(e && e.code || '');
   if(c === 'PGRST202' || c === '42P01' || c === 'PGRST205' || /pee_verbali/i.test(m) && /(does not exist|schema cache|Could not find)/i.test(m)) return 'I verbali saranno disponibili dopo l’aggiornamento del database (script SQL del 28 novembre «Verbali»).';
+  if(/pee_verbali_tipo_ck|riservato/i.test(m) || (/check constraint/i.test(m) && /tipo/i.test(m))) return 'Il Consiglio di Clan sarà disponibile dopo l’aggiornamento del database (script SQL del 29 novembre «Consiglio di Clan e riaperture»).';
   if(/approvato non si modifica/i.test(m)) return 'Il verbale approvato non si modifica: riaprilo prima.';
   if(/non puoi scrivere questo tipo/i.test(m)) return 'Con il tuo ruolo non puoi scrivere questo tipo di verbale.';
   if(/manca la Sezione/i.test(m)) return 'Nel tuo profilo manca la Sezione.';
@@ -19273,7 +19277,7 @@ function verbErr(e){
   return clErr(e);
 }
 // ── Verbali dentro i progetti (29/11): elenco in sola lettura sotto «Conservare»; il verbale si apre nella pagina Verbali, con «Torna al progetto» ──
-const VERB_PER_PIANO = {gruppo:['cdg'], sezione:['cosez', 'cos', 'rica'], clan:['staff']};
+const VERB_PER_PIANO = {gruppo:['cdg'], sezione:['cosez', 'cos', 'rica'], clan:['clan']};
 function verbEmbTipi(ctx){
   if(ctx === 'piano') return VERB_PER_PIANO[PN.p && PN.p.tipo] || [];
   const r = (SH.prof || {}).ruolo;
@@ -19333,7 +19337,7 @@ async function verbPage(){
   const ap = SH._verbApri; SH._verbApri = ''; SH._verbDir = !!SH._verbRit;
   if(ap){ const v = SH._verb.rows.find(x => x.id === ap); if(v){ if(verbPuoMod(v)) window.verbModifica(ap); else window.verbApri(ap); } }
 }
-const verbRiga = v => `<div class="pn-row" style="border-left:6px solid ${VERB_COL[v.tipo] || '#555'};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${esc(giData(v.data))}</div><div style="min-width:0"><b>${esc(v.titolo || verbTipoLab(v.tipo, v.autore_ruolo))}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${VERB_COL[v.tipo] || '#555'}">${esc(verbTipoLab(v.tipo, v.autore_ruolo))}</span> · ${esc(verbModoTxt(v.modalita))} · ${esc(VERB_STL[v.stato] || v.stato)}${v.tipo === 'cos' && v.sez ? ' · aperto a tutta la Sezione' : ''}${v.mio ? '' : ' · di ' + esc([v.autore_nome, VERB_RL[v.autore_ruolo], v.tipo !== 'cos' && v.gruppo ? grpLabel(v.gruppo) : ''].filter(Boolean).join(', '))}</div></div><button class="sh-btn sm gh" type="button" style="margin-left:auto" aria-label="Apri il verbale ${esc(v.titolo || '')} del ${esc(giData(v.data))}" onclick="verbApri('${esc(v.id)}')">Apri</button></div>`;
+const verbRiga = v => `<div class="pn-row" style="border-left:6px solid ${VERB_COL[v.tipo] || '#555'};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${esc(giData(v.data))}</div><div style="min-width:0"><b>${esc(v.titolo || verbTipoLab(v.tipo, v.autore_ruolo))}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${VERB_COL[v.tipo] || '#555'}">${esc(verbTipoLab(v.tipo, v.autore_ruolo))}</span> · ${esc(verbModoTxt(v.modalita))} · ${esc(VERB_STL[v.stato] || v.stato)}${v.tipo === 'cos' && v.sez ? ' · aperto a tutta la Sezione' : ''}${v.tipo === 'clan' ? (v.riservato ? ' · riservato agli adulti' : ' · lo leggono anche i Senior') : ''}${(v.riaperture || []).length ? ' · riaperto' : ''}${v.mio ? '' : ' · di ' + esc([v.autore_nome, VERB_RL[v.autore_ruolo], v.tipo !== 'cos' && v.gruppo ? grpLabel(v.gruppo) : ''].filter(Boolean).join(', '))}</div></div><button class="sh-btn sm gh" type="button" style="margin-left:auto" aria-label="Apri il verbale ${esc(v.titolo || '')} del ${esc(giData(v.data))}" onclick="verbApri('${esc(v.id)}')">Apri</button></div>`;
 // righe filtrate (tipo + testo) e raggruppate per mese; il testo cerca in titolo, presenti, ordine del giorno, sintesi, decisioni, azioni e autore
 const verbNorm = t => String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function verbFiltra(){
@@ -19371,6 +19375,7 @@ function verbDettHTML(v){
     <section class="pn-card" aria-label="Verbale"><p class="sh-hint" style="margin:0"><b style="color:${VERB_COL[v.tipo] || '#555'}">${E(verbTipoLab(v.tipo, v.autore_ruolo))}</b> · ${E(giData(v.data))} · ${E(verbModoTxt(v.modalita))}${v.luogo ? ' · ' + E(v.luogo) : ''} · ${E(VERB_STL[v.stato] || v.stato)}${v.stato === 'approvato' && v.approvato_il ? ' il ' + E(giData(v.approvato_il)) : ''}${v.mio ? '' : ' · scritto da ' + E([v.autore_nome, VERB_RL[v.autore_ruolo]].filter(Boolean).join(', '))}</p>
     ${blocco('Chi c’era', v.partecipanti)}${blocco('Ordine del giorno', v.odg)}${blocco('Cosa è emerso', v.sintesi)}${blocco('Decisioni', v.decisioni)}`;
   if(az.length) h += `<h3 style="margin:14px 0 4px;font-size:15px">Azioni</h3><ul style="margin:0;padding-left:20px">${az.map(a => `<li>${E(a.cosa || '—')}${a.chi ? ' · ' + E(a.chi) : ''}${a.entro ? ' · entro ' + E(giData(a.entro)) : ''}</li>`).join('')}</ul>`;
+  if((v.riaperture || []).length) h += `<p class="sh-hint" id="vb-riap" style="margin:14px 0 0"><b>Riaperto dopo l’approvazione:</b> ${v.riaperture.map(r => E(giData(r.il)) + (r.appr ? ' (era approvato il ' + E(giData(r.appr)) + ')' : '')).join(' · ')}</p>`;
   if(v.prossima) h += `<p class="sh-hint" style="margin:14px 0 0">Prossima riunione: ${E(giData(v.prossima))}</p>`;
   h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="sh-btn sm" type="button" id="vb-word" onclick="verbWord('${E(v.id)}')">Scarica in Word</button>${verbPuoMod(v) ? `<button class="sh-btn sm gh" type="button" id="vb-mod" onclick="verbModifica('${E(v.id)}')">Modifica</button>` : ''}${v.mio && v.stato === 'approvato' && verbTipiPer(SH.prof).includes(v.tipo) ? `<button class="sh-btn sm gh" type="button" id="vb-riapri" onclick="verbRiapri('${E(v.id)}')">Riapri per modificare</button>` : ''}</div>${v.mio && !verbTipiPer(SH.prof).includes(v.tipo) ? `<p class="sh-hint" id="vb-rotipo" role="note" style="margin:10px 0 0">Lo puoi solo leggere: con il tuo ruolo attuale non scrivi più questo tipo di verbale. Non hai perso nulla.</p>` : ''}</section>`;
   return h;
@@ -19384,7 +19389,7 @@ function verbEdHTML(inl){
     ${VERB_DEMO ? `<div class="sh-msg err" role="note" style="display:block;margin:10px 0 0"><b>Versione di prova.</b> Usa dati inventati.</div>` : ''}
     <section class="pn-card" aria-label="Verbale"><div class="sh-g2"><div><label class="sh-lb" for="vb-tipo">Che riunione è</label><select class="sh-in" id="vb-tipo" onchange="verbSet('tipo',this.value,true)"${nuovo && !inl ? '' : ' disabled'}>${tipi.map(k => `<option value="${k}"${e.tipo === k ? ' selected' : ''}>${E(verbTipoLab(k, p.ruolo))}</option>`).join('')}</select></div>
     <div><label class="sh-lb" for="vb-data">Data</label><input class="sh-in" type="date" id="vb-data" value="${E(e.data || '')}" onchange="verbSet('data',this.value)"></div></div>
-    <p class="sh-hint" style="margin:0" id="vb-chi">Lo leggono: ${E(verbChiVede(e.tipo, p.ruolo, e.sez))}. Finché è «bozza» lo vedi solo tu.</p>
+    <p class="sh-hint" style="margin:0" id="vb-chi">Lo leggono: ${E(verbChiVede(e.tipo, p.ruolo, e.sez, e.riservato))}. Finché è «bozza» lo vedi solo tu.</p>
     ${['staff', 'cdg'].includes(e.tipo) ? `<div class="sh-msg err" role="note" style="display:block;margin:0"><b>Niente nomi di ragazzi o ragazze</b> se non servono davvero: scrivi i fatti e le decisioni, non le persone.</div>` : ''}
     <div><label class="sh-lb" for="vb-titolo">Titolo</label><input class="sh-in" id="vb-titolo" maxlength="160" placeholder="${E(verbTipoLab(e.tipo, p.ruolo))} del …" value="${E(e.titolo || '')}" oninput="verbSet('titolo',this.value)"></div>
     <fieldset class="pn-fs" style="border:0;padding:0;margin:0"><legend class="sh-lb">Come ci si è incontrati</legend><div class="pn-chips"><label class="pn-chip${e.modalita === 'presenza' ? ' on' : ''}"><input type="radio" name="vb-modo" id="vb-modo-p" value="presenza" ${e.modalita === 'presenza' ? 'checked' : ''} onchange="verbSet('modalita','presenza',true)">In presenza</label><label class="pn-chip${e.modalita === 'online' ? ' on' : ''}"><input type="radio" name="vb-modo" id="vb-modo-o" value="online" ${e.modalita === 'online' ? 'checked' : ''} onchange="verbSet('modalita','online',true)">Online</label></div></fieldset>
@@ -19392,6 +19397,7 @@ function verbEdHTML(inl){
     ${ta('partecipanti', 'Chi c’era', 2, 'Nomi degli adulti presenti e di chi era assente')}<div id="vb-pers">${verbPersHTML()}</div><datalist id="vb-pers-dl">${(((V.pers || {})[e.tipo]) || []).map(r => `<option value="${E(r.nome)}">`).join('')}</datalist>${ta('odg', 'Ordine del giorno', 3, 'Un punto per riga')}${ta('sintesi', 'Cosa è emerso', 6, 'La discussione in sintesi')}${ta('decisioni', 'Decisioni', 3, 'Cosa si è deciso')}
     <div><h3 style="margin:0 0 6px;font-size:15px">Azioni</h3>${(e.azioni || []).map((a, i) => `<div class="vb-azr"><div><label class="sh-lb" for="vb-az-c-${i}">Cosa</label><input class="sh-in" id="vb-az-c-${i}" maxlength="400" value="${E(a.cosa || '')}" oninput="verbAz(${i},'cosa',this.value)"></div><div><label class="sh-lb" for="vb-az-w-${i}">Chi</label><input class="sh-in" id="vb-az-w-${i}" list="vb-pers-dl" maxlength="120" value="${E(a.chi || '')}" oninput="verbAz(${i},'chi',this.value)"></div><div><label class="sh-lb" for="vb-az-e-${i}">Entro</label><input class="sh-in" type="date" id="vb-az-e-${i}" value="${E(a.entro || '')}" onchange="verbAz(${i},'entro',this.value)"></div><button class="pn-ib" type="button" aria-label="Elimina l’azione ${i + 1}" onclick="verbAzDel(${i})">✕</button></div>`).join('')}<button class="pn-sug" type="button" id="vb-az-add" onclick="verbAzAdd()">+ Azione</button></div>
     <div style="max-width:260px"><label class="sh-lb" for="vb-prossima">Prossima riunione</label><input class="sh-in" type="date" id="vb-prossima" value="${E(e.prossima || '')}" onchange="verbSet('prossima',this.value)"></div>
+    ${e.tipo === 'clan' ? `<label class="pn-chip sm${e.riservato ? ' on' : ''}"><input type="checkbox" id="vb-ris" ${e.riservato ? 'checked' : ''} onchange="verbSet('riservato',this.checked,true)">Riservato: lo leggono solo gli adulti, non i Senior</label>` : ''}
     ${e.tipo === 'cos' ? `<label class="pn-chip sm${e.sez ? ' on' : ''}"><input type="checkbox" id="vb-sez" ${e.sez ? 'checked' : ''} onchange="verbSet('sez',this.checked,true)">Visibile a tutta la Sezione</label>` : ''}
     <div><label class="sh-lb" for="vb-stato">Stato</label><select class="sh-in" id="vb-stato" onchange="verbSet('stato',this.value,true)">${VERB_STATI.map(([k, t]) => `<option value="${k}"${e.stato === k ? ' selected' : ''}>${E(t)}</option>`).join('')}</select></div>
     ${e.stato === 'approvato' ? `<div style="max-width:260px"><label class="sh-lb" for="vb-appr">Approvato il</label><input class="sh-in" type="date" id="vb-appr" value="${E(e.approvato_il || giOggi())}" onchange="verbSet('approvato_il',this.value)"></div>` : ''}
@@ -19437,7 +19443,7 @@ window.verbEvApri = async function(kind, ref){
   if(ad.verb){ try{ v = (await VERB.lista(null)).find(x => x.id === ad.verb) || null; }catch(er){ clToast(verbErr(er)); V.inline = null; return; } }
   if(v && (!v.mio || v.stato === 'approvato')){ V.inline = null; window.verbDa(v.id); return; }   // di altri o approvato: si legge nella pagina Verbali (da lì si può riaprire)
   V.ed = v ? JSON.parse(JSON.stringify(Object.assign({}, v, {prossima:v.prossima || '', approvato_il:v.approvato_il || '', azioni:Array.isArray(v.azioni) ? v.azioni : []})))
-           : {id:'', tipo:ad.tipo, titolo:ad.titolo, data:ad.data, modalita:ad.modalita, luogo:'', partecipanti:ad.partecipanti, odg:'', sintesi:'', decisioni:'', azioni:[], prossima:'', stato:'bozza', approvato_il:'', sez:false};
+           : {id:'', tipo:ad.tipo, titolo:ad.titolo, data:ad.data, modalita:ad.modalita, luogo:'', partecipanti:ad.partecipanti, odg:'', sintesi:'', decisioni:'', azioni:[], prossima:'', stato:'bozza', approvato_il:'', sez:false, riservato:false};
   verbInlRedraw(); verbPersCarica();
   setTimeout(() => { const f = $('vb-sintesi') || $('vb-titolo'); if(f){ try{ f.focus(); }catch(er){} } }, 60);
 };
@@ -19451,7 +19457,7 @@ window.verbApri = function(id){ const V = SH._verb; const v = V && V.rows.find(x
 // Non c'è più un pulsante: un verbale nasce solo dall'evento (verbEvApri). La funzione resta per provare l'editor nei test.
 window.verbNuovo = function(){
   const V = SH._verb, p = SH.prof || {}, t = verbTipiPer(p); if(!V || !t.length) return;
-  V.det = null; V.ed = {id:'', tipo:t[0], titolo:'', data:giOggi(), modalita:'presenza', luogo:'', partecipanti:'', odg:'', sintesi:'', decisioni:'', azioni:[], prossima:'', stato:'bozza', approvato_il:'', sez:false}; verbDraw(); window.scrollTo(0, 0);
+  V.det = null; V.ed = {id:'', tipo:t[0], titolo:'', data:giOggi(), modalita:'presenza', luogo:'', partecipanti:'', odg:'', sintesi:'', decisioni:'', azioni:[], prossima:'', stato:'bozza', approvato_il:'', sez:false, riservato:false}; verbDraw(); window.scrollTo(0, 0);
   verbPersCarica();
   const f = $('vb-titolo'); if(f) f.focus();
 };
@@ -19464,17 +19470,17 @@ window.verbRiapri = async function(id){
 };
 window.verbAnnulla = function(){ const V = SH._verb; if(!V) return; if(V.ed && V.ed.sporco && !confirm('Uscire senza salvare le modifiche?')) return; V.ed = null; if(SH._verbDir){ window.verbRitorna(); return; } verbDraw(); };
 window.verbSet = function(k, v, redraw){
-  const V = SH._verb, e = V && V.ed; if(!e || !['tipo', 'titolo', 'data', 'modalita', 'luogo', 'partecipanti', 'odg', 'sintesi', 'decisioni', 'prossima', 'stato', 'approvato_il', 'sez'].includes(k)) return;
+  const V = SH._verb, e = V && V.ed; if(!e || !['tipo', 'titolo', 'data', 'modalita', 'luogo', 'partecipanti', 'odg', 'sintesi', 'decisioni', 'prossima', 'stato', 'approvato_il', 'sez', 'riservato'].includes(k)) return;
   if(k === 'tipo' && !verbTipiPer(SH.prof).includes(v)) return;
   if(k === 'modalita' && !['presenza', 'online'].includes(v)) return;
   if(k === 'stato' && !VERB_STATI.some(x => x[0] === v)) return;
   if(k === 'data' || k === 'prossima' || k === 'approvato_il') v = /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : '';
-  if(k === 'sez') v = !!v;
+  if(k === 'sez' || k === 'riservato') v = !!v;
   e[k] = v; e.sporco = true;
   if(k === 'stato' && v === 'approvato' && !e.approvato_il) e.approvato_il = giOggi();
   if(k === 'tipo' && v !== 'cos') e.sez = false;
-  if(redraw){ const s = window.scrollY; verbDraw(); window.scrollTo(0, s); const f = $({tipo:'vb-tipo', modalita:'vb-modo-' + (v === 'online' ? 'o' : 'p'), sez:'vb-sez', stato:'vb-stato'}[k] || ''); if(f) f.focus(); }
-  else if(k === 'sez'){ const c = $('vb-chi'); if(c) c.textContent = 'Lo leggono: ' + verbChiVede(e.tipo, (SH.prof || {}).ruolo, e.sez) + '. Finché è «bozza» lo vedi solo tu.'; }
+  if(redraw){ const s = window.scrollY; verbDraw(); window.scrollTo(0, s); const f = $({tipo:'vb-tipo', modalita:'vb-modo-' + (v === 'online' ? 'o' : 'p'), sez:'vb-sez', riservato:'vb-ris', stato:'vb-stato'}[k] || ''); if(f) f.focus(); }
+  else if(k === 'sez' || k === 'riservato'){ const c = $('vb-chi'); if(c) c.textContent = 'Lo leggono: ' + verbChiVede(e.tipo, (SH.prof || {}).ruolo, e.sez, e.riservato) + '. Finché è «bozza» lo vedi solo tu.'; }
 };
 window.verbSet = (f => function(k, v, redraw){ f(k, v, redraw); if(k === 'tipo') verbPersCarica(); })(window.verbSet);
 window.verbAz = function(i, k, v){ const e = SH._verb && SH._verb.ed; if(!e || !e.azioni[i] || !['cosa', 'chi', 'entro'].includes(k)) return; if(k === 'entro') v = /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : ''; e.azioni[i][k] = v; e.sporco = true; };
@@ -19519,6 +19525,7 @@ async function verbWordDoc(L, titolo){
       [['Chi c’era', v.partecipanti], ['Ordine del giorno', v.odg], ['Cosa è emerso', v.sintesi], ['Decisioni', v.decisioni]].forEach(([t, x]) => { if(String(x || '').trim()){ ch.push(dPara(t, {size:20, bold:true, color:GRTXT, before:120, after:20, keepNext:true})); ch.push(...dMulti(X(x))); } });
       const az = (v.azioni || []).filter(a => a && (a.cosa || a.chi));
       if(az.length){ ch.push(dPara('Azioni', {size:20, bold:true, color:GRTXT, before:120, after:40, keepNext:true})); ch.push(dGridTable(['Cosa', 'Chi', 'Entro'], az.map(a => [X(a.cosa), X(a.chi), a.entro ? giData(a.entro) : '']), [5338, 2600, 1700], 17)); }
+      if((v.riaperture || []).length) ch.push(dPara('Riaperto dopo l’approvazione: ' + v.riaperture.map(r => giData(r.il) + (r.appr ? ' (era approvato il ' + giData(r.appr) + ')' : '')).join(' · '), {size:19, color:'444444', before:100, after:0}));
       if(v.prossima) ch.push(dPara('Prossima riunione: ' + giData(v.prossima), {size:19, color:'444444', before:100, after:0}));
     });
     await dSave(dDocument(ch, titolo), (L.length === 1 ? 'Verbale_' + String(L[0].titolo || verbTipoLab(L[0].tipo, L[0].autore_ruolo)).replace(/[^\w\-]+/g, '_').slice(0, 40) + '_' + String(L[0].data || '') : 'Libro_dei_verbali_' + giOggi()) + '.docx');
@@ -21053,19 +21060,27 @@ function pnDisHTML(){
     <p class="sh-hint" style="margin:0">Che cosa il Clan può offrire alla Sezione e che cosa vede all’orizzonte, in forma aggregata. Il Coordinatore Senior lo porta in Consiglio di Sezione, a Commissario e Capi Gruppo; il Commissario lo legge anche qui nell’app.</p>
     <div class="sh-msg err" role="note" style="display:block;margin:0"><b>Niente nomi di persone:</b> scrivi quante persone e per che cosa. Le disponibilità dei singoli Senior si raccolgono di persona.</div>`;
   d.disp.forEach((q, i) => { h += `<div class="pn-sp"><div style="flex:1;min-width:0"><input class="sh-in" id="pn-dpc-${E(q.id)}" aria-label="Disponibilità ${i + 1}: che cosa" placeholder="Che cosa (es. persone per i campi estivi)" maxlength="300" value="${E(q.cosa)}" oninput="pnDisSet('${E(q.id)}','cosa',this.value)"${dis}>
-      <div class="sh-g2" style="margin-top:6px"><input class="sh-in" aria-label="Quante persone o quanto" placeholder="Quante" maxlength="80" value="${E(q.quanti)}" oninput="pnDisSet('${E(q.id)}','quanti',this.value)"${dis}><input class="sh-in" aria-label="Quando" placeholder="Quando" maxlength="120" value="${E(q.quando)}" oninput="pnDisSet('${E(q.id)}','quando',this.value)"${dis}></div>
+      <div class="sh-g2" style="margin-top:6px"><input class="sh-in" aria-label="Quante persone o quanto" placeholder="Quante" maxlength="80" value="${E(q.quanti)}" oninput="pnDisSet('${E(q.id)}','quanti',this.value)"${dis}><input class="sh-in" aria-label="Quando, a parole" placeholder="Quando, a parole (es. estate, ogni mese)" maxlength="120" value="${E(pnDisQtxt(q))}" oninput="pnDisSet('${E(q.id)}','qtxt',this.value)"${dis}></div>
+      <div class="sh-g2" style="margin-top:6px"><div><label class="sh-lb" for="pn-dpd-${E(q.id)}">Dal (facoltativo)</label><input class="sh-in" type="date" id="pn-dpd-${E(q.id)}" value="${E(q.da || '')}" onchange="pnDisSet('${E(q.id)}','da',this.value)"${dis}></div><div><label class="sh-lb" for="pn-dpa-${E(q.id)}">Al (facoltativo)</label><input class="sh-in" type="date" id="pn-dpa-${E(q.id)}" value="${E(q.a || '')}" min="${E(q.da || '')}" onchange="pnDisSet('${E(q.id)}','a',this.value)"${dis}></div></div>
       <textarea class="sh-in pn-ta" aria-label="Note" rows="2" placeholder="Note (facoltative)" maxlength="600" oninput="pnDisSet('${E(q.id)}','note',this.value);pnGrow(this)"${dis}>${E(q.note)}</textarea></div>${tutto ? `<div class="pn-col"><button class="pn-ib" type="button" aria-label="Elimina la disponibilità ${i + 1}" onclick="pnDisDel('${E(q.id)}')">✕</button></div>` : ''}</div>`; });
   if(!d.disp.length) h += `<p class="sh-sub" style="margin:0">Ancora nessuna disponibilità.</p>`;
   if(tutto) h += `<div class="pn-chips">${PN_DISP_SUG.filter(t => !d.disp.some(q => q.cosa === t)).map(t => `<button class="pn-sug" type="button" onclick="pnDisAdd(${E(JSON.stringify(t)).replace(/&quot;/g, '&#34;')})">+ ${E(t)}</button>`).join('')}<button class="pn-sug" type="button" onclick="pnDisAdd('')">+ Un’altra voce</button></div>`;
   return h + `</section>`;
 }
-window.pnDisAdd = function(t){ if(!pnTutto()) return; const q = {id:pnUid(), cosa:t || '', quanti:'', quando:'', note:''}; PN.d.disp.push(q); pnTouch(); pnRender(); const f = $('pn-dpc-' + q.id); if(f) f.focus(); };
-window.pnDisSet = function(id, k, v){ const q = PN.d.disp.find(x => x.id === id); if(!q || !pnTutto()) return; q[k] = v; pnTouch(); };
+window.pnDisAdd = function(t){ if(!pnTutto()) return; const q = {id:pnUid(), cosa:t || '', quanti:'', quando:'', qtxt:'', da:'', a:'', note:''}; PN.d.disp.push(q); pnTouch(); pnRender(); const f = $('pn-dpc-' + q.id); if(f) f.focus(); };
+// 29/11: «Quando» con date vere (calendario) e, se serve, qualche parola. Il campo `quando` resta il testo che leggono Word, Commissario e Progetto di Sezione: si ricompone da solo.
+const pnDisIso = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? v : '';
+const pnDisQtxt = q => q.qtxt !== undefined ? q.qtxt : (q.da || q.a ? '' : (q.quando || ''));
+function pnDisQuando(q){ const d = pnDisIso(q.da), a = pnDisIso(q.a), t = d && a ? (d === a ? 'il ' + giData(d) : 'dal ' + giData(d) + ' al ' + giData(a)) : d ? 'dal ' + giData(d) : a ? 'entro il ' + giData(a) : ''; return [t, String(pnDisQtxt(q) || '').trim()].filter(Boolean).join(' · ').slice(0, 200); }
+window.pnDisSet = function(id, k, v){ const q = PN.d.disp.find(x => x.id === id); if(!q || !pnTutto()) return;
+  if(k === 'da' || k === 'a'){ v = pnDisIso(v); q[k] = v; if(q.da && q.a && q.a < q.da){ if(k === 'da') q.a = ''; else q.da = ''; } q.quando = pnDisQuando(q); pnTouch(); pnRender(); const f = $((k === 'da' ? 'pn-dpd-' : 'pn-dpa-') + id); if(f) f.focus(); return; }
+  if(k === 'qtxt'){ q.qtxt = v; q.quando = pnDisQuando(q); pnTouch(); return; }
+  q[k] = v; pnTouch(); };
 window.pnDisDel = function(id){ if(!pnTutto()) return; const q = PN.d.disp.find(x => x.id === id); if(q && (q.cosa || q.note || '').trim() && !confirm('Eliminare questa voce?')) return; PN.d.disp = PN.d.disp.filter(x => x.id !== id); pnTouch(); pnRender(); };
 // per chi guida la Sezione: il Progetto di Clan (obiettivi e disponibilità), da portare nel Progetto di Sezione
 // ── Calendario del piano (27/11): appuntamenti per gli adulti. Salgono al calendario della Sezione (solo titolo, date, tipo) quelli che non sono riunioni e non sono «Riservati» ──
 const PN_CALT_ALL = [['riunione', 'Riunione', '#4a6b8a'], ['uscita', 'Uscita', '#2f7d5b'], ['bivacco', 'Bivacco', '#a0612b'], ['campo', 'Campo', '#7a3f8f'], ['consiglio', 'Consiglio', '#b0482f'], ['assemblea', 'Assemblea', '#8a6d00'], ['altro', 'Altro', '#555555']];
-function pnCalTipi(){ const t = PN.p && PN.p.tipo; return PN_CALT_ALL.filter(x => (x[0] !== 'consiglio' || t === 'sezione' || t === 'clan') && (x[0] !== 'assemblea' || t === 'sezione')).map(x => x[0] === 'consiglio' ? [x[0], t === 'clan' ? 'Consiglio di Clan' : 'Consiglio di Sezione', x[2]] : x); }
+function pnCalTipi(){ const t = PN.p && PN.p.tipo; return PN_CALT_ALL.filter(x => (x[0] !== 'assemblea' || t === 'sezione')).map(x => x[0] === 'consiglio' ? [x[0], t === 'clan' ? 'Consiglio di Clan' : t === 'gruppo' ? 'Consiglio di Gruppo' : 'Consiglio di Sezione', x[2]] : x); }
 function pnCalTipoLab(k){ const x = pnCalTipi().find(q => q[0] === k) || PN_CALT_ALL.find(q => q[0] === k); return x ? x[1] : 'Evento'; }
 const pnCalCol = k => (PN_CALT_ALL.find(q => q[0] === k) || PN_CALT_ALL[6])[2];
 const pnCalOrd = () => ((PN.d && PN.d.cal) || []).filter(e => e && typeof e === 'object' && e.id).slice().sort((a, b) => { const x = a.d1 || '9999', y = b.d1 || '9999'; return x < y ? -1 : x > y ? 1 : 0; });
@@ -21132,7 +21147,7 @@ window.pnCalSet = function(id, k, v, soft){
 function pnCalVerbTipo(e){
   if(!e || !PN_CAL_RIU.includes(e.tipo) || !PN.p) return '';
   const t = PN.p.tipo, ok = verbTipiPer(SH.prof);
-  const w = t === 'gruppo' ? (e.tipo === 'riunione' ? ['cdg'] : []) : t === 'sezione' ? (e.tipo === 'consiglio' ? ['cosez'] : e.tipo === 'riunione' ? ['cos', 'cosez'] : []) : t === 'clan' ? ['staff'] : [];
+  const w = t === 'gruppo' ? ((e.tipo === 'riunione' || e.tipo === 'consiglio') ? ['cdg'] : []) : t === 'sezione' ? (e.tipo === 'consiglio' ? ['cosez'] : e.tipo === 'riunione' ? ['cos', 'cosez'] : []) : t === 'clan' ? ['clan'] : [];
   return w.find(k => ok.includes(k)) || '';
 }
 function pnCalVerbHTML(e){
