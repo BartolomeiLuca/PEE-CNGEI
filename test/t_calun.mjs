@@ -30,6 +30,19 @@ await S.ev(() => { calsLiv('clan'); calsLiv('sezione'); calsLiv('unita'); }); aw
 ok(await S.ev(() => /Hai spento tutti i livelli/.test(document.body.textContent)), 'tutto spento: messaggio chiaro');
 await S.ev(() => { ['unita', 'gruppo', 'clan', 'sezione'].forEach(k => calsLiv(k)); }); await sleep(300);
 ok((await righe(S)).length === 5, 'tutto acceso di nuovo');
+// linea del tempo, come in dashboard: corsie per livello, segni, zoom
+await S.ev(() => calsVista('tempo')); await sleep(600);
+ok(await S.ev(() => !!document.getElementById('cs-tl') && document.querySelectorAll('#cs-tl .vis-sc .vis-r').length === 4 && document.getElementById('cs-v-tempo').getAttribute('aria-pressed') === 'true'), 'Linea del tempo: una corsia per livello acceso');
+ok(await S.ev(() => document.querySelectorAll('#cs-tl .vis-mk').length === 5 && !!document.querySelector('#cs-tl .vis-zm') && !!document.querySelector('#cs-tl .vis-tdl')), 'cinque segni, barra dello zoom e «oggi»');
+ok(await S.ev(() => { const m = [...document.querySelectorAll('#cs-tl .vis-mk')].find(x => /Consiglio di Gruppo di gennaio/.test(x.getAttribute('aria-label'))); return !!m && /Tra gli invitati/.test(m.getAttribute('aria-label')) && /20 gen/.test(m.textContent); }), 'il segno porta titolo, «Tra gli invitati» e la data');
+await S.ev(() => document.querySelector('#cs-tl .vis-zb[aria-label="Ingrandisci"]').click()); await sleep(300);
+ok(await S.ev(() => (SH.vz || 1) > 1 && /×1\.5/.test(document.querySelector('#cs-tl .vis-zv').textContent)), 'zoom: «+» ingrandisce');
+await S.ev(() => { SH.vz = 1; calsLiv('gruppo'); }); await sleep(400);
+ok(await S.ev(() => document.querySelectorAll('#cs-tl .vis-sc .vis-r').length === 3 && document.querySelectorAll('#cs-tl .vis-mk').length === 3), 'Gruppo spento: via la corsia e i suoi segni');
+await S.ev(() => calsLiv('gruppo')); await sleep(300);
+await S.ev(() => { [...document.querySelectorAll('#cs-tl .vis-mk')].find(x => /Consiglio di Sezione/.test(x.getAttribute('aria-label'))).click(); }); await sleep(2200);
+ok(await S.ev(() => SH.view === 'piano'), 'un segno di un tuo piano apre quel piano');
+await S.ev(() => calsOpen()); await sleep(1800); await S.ev(() => calsVista('lista')); await sleep(300);
 await S.ev(() => calsAnno(2027)); await sleep(1200);
 ok((await righe(S)).length === 0, 'altro anno scout: nessun appuntamento');
 await S.pa.ctx.close();

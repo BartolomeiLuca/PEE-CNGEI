@@ -19029,7 +19029,7 @@ async function calsCarica(){
 async function calsPage(){
   const r = $('sh-root');
   r.innerHTML = top(true) + `<main class="sh-wrap"><p class="sh-sub" role="status">Apro i calendari…</p></main>`;
-  SH._cals = {anno:annoScoutStart(), f:'all', rows:[], inv:[], invSt:'', mine:[], st:'', msg:'', liv:{unita:true, gruppo:true, clan:true, sezione:true}};
+  SH._cals = {anno:annoScoutStart(), f:'all', rows:[], inv:[], invSt:'', mine:[], st:'', msg:'', liv:{unita:true, gruppo:true, clan:true, sezione:true}, vista:'lista'};
   await calsCarica(); if(SH.view !== 'calendari') return; calsDraw();
 }
 function calsConflitti(L){
@@ -19070,6 +19070,7 @@ function calsUniHTML(){
   const T = calsTutti().filter(x => !clanSolo || x.lv === 'clan'), livs = CAL_LIV.filter(q => !clanSolo || q[0] === 'clan');
   const n = k => T.filter(x => x.lv === k).length;
   h += `<div class="pn-seg" role="group" aria-label="Livelli">${livs.map(([k, t, c]) => `<button type="button" class="pn-segb${C.liv[k] ? ' on' : ''}" id="cs-l-${k}" aria-pressed="${!!C.liv[k]}" onclick="calsLiv('${k}')"><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c};margin-right:6px"></span>${E(t)} (${n(k)})</button>`).join('')}</div>`;
+  h += `<div class="pn-seg" role="group" aria-label="Come lo vedi"><button type="button" class="pn-segb${C.vista !== 'tempo' ? ' on' : ''}" id="cs-v-lista" aria-pressed="${C.vista !== 'tempo'}" onclick="calsVista('lista')">Elenco</button><button type="button" class="pn-segb${C.vista === 'tempo' ? ' on' : ''}" id="cs-v-tempo" aria-pressed="${C.vista === 'tempo'}" onclick="calsVista('tempo')">Linea del tempo</button></div>`;
   const grup = []; T.forEach(x => { const k = calsGrKey(x); if(k && !grup.some(q => q[0] === k)) grup.push([k, x.gruppo ? grpLabel(x.gruppo) : 'Gruppo']); });
   if(grup.length > 1) h += `<div class="pn-seg" role="group" aria-label="Di quale Gruppo"><button type="button" class="pn-segb${C.f === 'all' ? ' on' : ''}" aria-pressed="${C.f === 'all'}" onclick="calsF('all')">Tutti i Gruppi</button>${grup.map(([k, t]) => `<button type="button" class="pn-segb${C.f === k ? ' on' : ''}" aria-pressed="${C.f === k}" onclick="calsF('${E(k).replace(/'/g, '&#39;')}')">${E(t)}</button>`).join('')}</div>`;
   if(C.st === 'old') h += `<p class="sh-hint" style="margin:0">La parte pubblica dei calendari sarà disponibile dopo l’aggiornamento del database (script SQL del 28 novembre «Calendario della Sezione»).</p>`;
@@ -19079,13 +19080,33 @@ function calsUniHTML(){
   if(conf.length) h += `<div class="sh-msg" role="note" style="display:block;margin:0"><b>Da guardare</b> · nello stesso fine settimana ci sono appuntamenti di Gruppi diversi. Non è un divieto: è uno spunto per sentirvi.<ul style="margin:6px 0 0;padding-left:20px">${conf.slice(0, 8).map(c => `<li>${E(giData(c.k))}: ${c.L.map(x => E(x.titolo) + ' (' + E(calsChi(x)) + ')').join(' · ')}</li>`).join('')}</ul></div>`;
   if(sov.length) h += `<div class="sh-msg" role="note" id="cs-sov" style="display:block;margin:0"><b>Si sovrappongono</b> · tra i tuoi piani e i tuoi inviti ci sono appuntamenti negli stessi giorni.<ul style="margin:6px 0 0;padding-left:20px">${sov.map(([a, b]) => `<li>${E(a.titolo)} (${E(giData(a.d1))}) e ${E(b.titolo)} (${E(giData(b.d1))})</li>`).join('')}</ul></div>`;
   if(!L.length){ h += `<p class="sh-sub" style="margin:0">${livs.some(q => C.liv[q[0]]) ? 'Nessun appuntamento per ' + E(annoScoutTxt(y)) + (C.f !== 'all' ? ' con questo filtro' : '') + '. Compaiono da soli quando un piano o un’Unità segna uscite, bivacchi, campi o consigli con una data.' : 'Hai spento tutti i livelli: accendine uno.'}</p></section>`; return h; }
+  if(C.vista === 'tempo') return h + calsTempoHTML(L, livs) + `</section>`;
   let cur = '';
-  L.forEach(x => { const m = x.d1.slice(0, 7), liv = calsLivDi(x.lv), tp = pnCalCol(x.tipo);
+  L.forEach(x => { const m = x.d1.slice(0, 7);
     if(m !== cur){ if(cur) h += '</div>'; cur = m; h += `<div class="cal-mese"><h3>${E(PN_MESI_N[Number(m.slice(5, 7)) - 1].replace(/^./, c => c.toUpperCase()) + ' ' + m.slice(0, 4))}</h3>`; }
-    const f = x.d2, extra = [x.src === 'invito' ? 'Tra gli invitati' : '', x.ris ? 'Riservato' : '', x.modo === 'online' ? 'online' : x.modo === 'presenza' ? 'in presenza' : ''].filter(Boolean).join(' · ');
-    h += `<div class="pn-row cs-r" data-lv="${E(x.lv)}" style="border-left:6px solid ${liv[2]};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${E(calsDt(x.d1))}${f ? `<div class="sh-hint" style="margin:0">→ ${E(calsDt(f))}</div>` : ''}</div><div style="min-width:0"><b>${E(x.titolo)}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${liv[2]}">${E(liv[1])}</span> · <span style="font-weight:800;color:${tp}">${E(calsTipoLab(x.tipo, x.lv))}</span> · ${E(calsChiTxt(x))}${extra ? ' · ' + E(extra) : ''}${x.src !== 'pub' && x.piano ? ' · ' + E(x.piano) : ''}</div></div>${x.pid ? `<button class="sh-btn sm gh" type="button" style="margin-left:auto" onclick="calsPiano('${E(x.pid)}')">Apri</button>` : ''}</div>`; });
+    h += calsRigaHTML(x); });
   if(cur) h += '</div>';
   return h + `</section>`;
+}
+function calsRigaHTML(x){
+  const E = esc, liv = calsLivDi(x.lv), tp = pnCalCol(x.tipo), f = x.d2, extra = [x.src === 'invito' ? 'Tra gli invitati' : '', x.ris ? 'Riservato' : '', x.modo === 'online' ? 'online' : x.modo === 'presenza' ? 'in presenza' : ''].filter(Boolean).join(' · ');
+  return `<div class="pn-row cs-r" data-lv="${E(x.lv)}" style="border-left:6px solid ${liv[2]};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${E(calsDt(x.d1))}${f ? `<div class="sh-hint" style="margin:0">→ ${E(calsDt(f))}</div>` : ''}</div><div style="min-width:0"><b>${E(x.titolo)}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${liv[2]}">${E(liv[1])}</span> · <span style="font-weight:800;color:${tp}">${E(calsTipoLab(x.tipo, x.lv))}</span> · ${E(calsChiTxt(x))}${extra ? ' · ' + E(extra) : ''}${x.src !== 'pub' && x.piano ? ' · ' + E(x.piano) : ''}</div></div>${x.pid ? `<button class="sh-btn sm gh" type="button" style="margin-left:auto" onclick="calsPiano('${E(x.pid)}')">Apri</button>` : ''}</div>`;
+}
+// «Linea del tempo»: la stessa della dashboard della programmazione (dodici mesi, zoom da ×1 a ×8, segni con la data, «oggi»), con una corsia per livello.
+// Il colore è il livello, la forma è il tipo (riunione, uscita, bivacco, campo), il tratteggio è «Riservato». Chi non ha la data nell'anno scout non compare.
+const CAL_SHAPE = {riunione:'riu', consiglio:'riu', assemblea:'riu', altro:'riu', uscita:'usc', bivacco:'biv', campo:'camp'};
+function calsTempoHTML(L, livs){
+  const C = SH._cals, y0 = C.anno, oggi = giOggi(), E = esc;
+  const lane = ([k, t, col]) => { const A = L.filter(x => x.lv === k); let n = 0;
+    const mk = A.map(x => { const x0 = tlkX(x.d1, y0) !== null ? tlkX(x.d1, y0) : (x.d2 && x.d2 >= y0 + '-09-01' ? 0 : null); if(x0 === null) return ''; n++;
+      const tip = [x.titolo, calsTipoLab(x.tipo, x.lv) + ' · ' + calsChiTxt(x), fmtDL(x.d1) + (x.d2 ? ' → ' + fmtDL(x.d2) : ''), [x.src === 'invito' ? 'Tra gli invitati' : '', x.ris ? 'Riservato' : '', x.modo === 'online' ? 'online' : ''].filter(Boolean).join(' · '), x.src !== 'pub' ? x.piano : ''];
+      const go = x.pid ? ` onclick="calsPiano('${E(x.pid)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();calsPiano('${E(x.pid)}')}"` : '';
+      let m = tlkMk({x:x0, cls:'vis-ev vis-oc' + (x.ris ? ' stf' : ''), svg:tlkShape(CAL_SHAPE[x.tipo] || 'riu', col, x.d1 <= oggi, 22, !!x.ris), date:tlkShort(x.d1 < y0 + '-09-01' ? y0 + '-09-01' : x.d1), tip:x.pid ? tip.concat(['Clicca per aprire il piano']) : tip, dn:go});
+      return x.pid ? m.replace('role="img"', 'role="button"') : m; }).join('');
+    return `<div class="vis-r"><div class="vis-l"><span class="vis-amb" style="background:${col}" aria-hidden="true">${E(t.slice(0, 1))}</span><b>${E(t)}</b><small>${n ? n + (n === 1 ? ' appuntamento' : ' appuntamenti') : 'nessun appuntamento'}</small></div><div class="vis-t" data-lay="free">${tlkGrid(y0, -1)}${tlkTodayI(y0)}${mk}</div></div>`; };
+  const act = livs.filter(q => C.liv[q[0]]);
+  const leg = `<div class="vis-leg" aria-label="Legenda">${act.map(([, t, c]) => `<span><i class="vis-sw" style="background:${c}"></i>${E(t)}</span>`).join('')}${[['riu', 'Riunione, consiglio, altro'], ['usc', 'Uscita'], ['biv', 'Bivacco'], ['camp', 'Campo']].map(([f, t]) => `<span>${tlkShape(f, '#37474f', true, 14)} ${E(t)}</span>`).join('')}<span>Tratteggiato: riservato</span></div>`;
+  return `<div class="vis-wrap" id="cs-tl" style="--z:${SH.vz || 1}"><div class="vis-stk">${tlkZoomBar()}<div class="vis-stkh"><div class="vis-stki"><div class="vis-r vis-rh"><div class="vis-l"></div><div class="vis-t">${tlkHead(y0, -1)}</div></div></div></div></div><div class="vis-sc">${act.map(lane).join('')}</div>${leg}</div>`;
 }
 function calsMieiHTML(){
   const C = SH._cals, E = esc, oggi = giOggi();
@@ -19101,6 +19122,7 @@ function calsDraw(){
 }
 window.calsAnno = async function(y){ const C = SH._cals; if(!C) return; C.anno = y; C.f = 'all'; await calsCarica(); calsDraw(); };
 window.calsF = function(k){ if(!SH._cals) return; SH._cals.f = k; calsDraw(); };
+window.calsVista = function(v){ const C = SH._cals; if(!C) return; C.vista = v === 'tempo' ? 'tempo' : 'lista'; calsDraw(); const b = $('cs-v-' + C.vista); if(b) b.focus(); };
 window.calsLiv = function(k){ const C = SH._cals; if(!C || !(k in C.liv)) return; C.liv[k] = !C.liv[k]; calsDraw(); const b = $('cs-l-' + k); if(b) b.focus(); };
 window.calsPiano = function(id){ PN.goto = 'cal'; PN.rip = false; show('piano', id); };
 // ── Verbali delle riunioni degli adulti (27/11 sera): dallo staff di Unità al Comitato di Sezione. Integrano il libro dei verbali, non lo sostituiscono. ──
@@ -24034,6 +24056,8 @@ function tlkEvRows(pts, y0){ const oggi = td(); let h = '';
     h += `<div class="vis-r"><div class="vis-l"><b>${lab}</b><small>${L.length} con la data</small></div><div class="vis-t" data-lay="free">${tlkGrid(y0, -1)}${tlkTodayI(y0)}${mk}</div></div>`; });
   return h; }
 function tlkZoomBar(){ const z = SH.vz || 1; return `<div class="vis-zm" role="group" aria-label="Zoom della linea del tempo"><span class="vis-zl">Zoom</span><button type="button" class="vis-zb" aria-label="Rimpicciolisci" onclick="vzStep(this,-1)">−</button><input type="range" class="vis-zr" min="1" max="8" step="0.25" value="${z}" aria-label="Livello di zoom" oninput="vzSet(this,+this.value)"><button type="button" class="vis-zb" aria-label="Ingrandisci" onclick="vzStep(this,1)">+</button><span class="vis-zv">×${Math.round(z * 10) / 10}</span><button type="button" class="vis-zt" onclick="vzSet(this,1)">Tutto l’anno</button><button type="button" class="vis-zt" onclick="vzToday(this)">Vai a oggi</button><span class="vis-zh">Ctrl/⌘ + rotella o pizzico per ingrandire</span></div>`; }
+// 29/11: la linea del tempo la usa anche il calendario unico (pagina Calendari), che sta nell'altro script
+Object.assign(window, {tlkX, tlkShort, tlkMk, tlkShape, tlkGrid, tlkTodayI, tlkHead, tlkZoomBar, fmtDL});
 // ---- disposizione dei segni (dopo ogni disegno e a ogni cambio di larghezza o zoom) ----
 const TLK_GAP = 48, TLK_BAND = 44, TLK_BLK = 38;
 function tlkRelayout(w){
