@@ -59,12 +59,12 @@ ok(await S.ev(() => /Piano di Gruppo · Pesaro 1/.test(document.getElementById('
 await S.pa.ctx.close();
 // ── Senior: solo il Clan ──
 S = await mk('snr'); await apri(S);
-ok(JSON.stringify(await righe(S)) === JSON.stringify(['Riunione di Clan']) && await S.ev(() => /Come Senior vedi gli appuntamenti del Clan/.test(document.body.textContent)), 'Senior: solo gli appuntamenti del Clan');
+ok(JSON.stringify(await righe(S)) === JSON.stringify(['Riunione di Clan']) && await S.ev(() => /Vedi gli appuntamenti del Clan e della Sezione/.test(document.body.textContent)), 'Senior (database del 28/11): solo gli appuntamenti del Clan');
 await S.pa.ctx.close();
 // ── Capo Unità, Tesoriere, Coordinatore: leggono ──
 for(const k of ['cu', 'tes', 'coords']){ S = await mk(k); await apri(S); const rr = await righe(S); ok(rr.length === (k === 'cu' ? 9 : 7) && (k !== 'cu' || (rr.includes('Uscita riservata') && rr.includes('Riunione'))) && (k === 'cu' || (!rr.includes('Uscita riservata') && !rr.includes('Riunione'))), k + ': legge il calendario della Sezione' + (k === 'cu' ? ' più i propri eventi riservati e di staff' : '') + ' ' + JSON.stringify(rr)); await S.pa.ctx.close(); }
-// ── Volontario: nessuna card ──
-S = await mk('vol'); ok(await S.ev(() => !/Calendari/.test((document.getElementById('sh-piani') || {}).textContent || '')), 'Adulto in formazione: nessun calendario della Sezione in home'); await S.pa.ctx.close();
+// ── Volontario ──
+S = await mk('vol'); ok(await S.ev(() => /Calendari/.test((document.getElementById('sh-piani') || {}).textContent || '')), 'Adulto in formazione: ha anche lui i Calendari (29/11: tutti gli iscritti di una Sezione)'); await S.pa.ctx.close();
 // ── database non aggiornato ──
 db.sqlCal = false; S = await mk('cds'); await apri(S);
 ok(await S.ev(() => /sarà disponibile dopo l’aggiornamento del database/.test(document.body.textContent) && /Assemblea/.test(document.getElementById('cm-t').parentNode.textContent)), 'database non aggiornato: messaggio chiaro, i calendari dei piani restano'); await S.pa.ctx.close();

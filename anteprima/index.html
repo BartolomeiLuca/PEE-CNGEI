@@ -18858,7 +18858,7 @@ function figuraNuovaHome(p){
     pres:'Sei co-responsabile del Progetto di Sezione: lo scrivi insieme al Commissario da «I tuoi piani» (se lo ha già aperto lui, chiedigli di invitarti come Co-titolare). Il calendario della Sezione è in preparazione.',
     tes:'Come Tesoriere fai parte del Comitato di Sezione e leggi il Progetto di Sezione deliberato. Il calendario della Sezione è in preparazione. Intanto puoi ricevere inviti da chi lavora con te e aprire il tuo Progetto Personale.',
     coords:'Come Coordinatore Senior scrivi il Progetto di Clan da «I tuoi piani»; gli altri strumenti (calendario, Percorso Senior) sono in preparazione. Intanto puoi ricevere inviti da chi lavora con te e aprire il tuo Progetto Personale.',
-    snr:'Il Progetto di Clan della tua Sezione lo leggi da qui, quando è deliberato. Se il Coordinatore Senior ti invita in un altro piano lo trovi in «Condivisi con te». Il calendario della Sezione è in preparazione.',
+    snr:'Il Progetto di Clan della tua Sezione lo leggi da qui, quando è deliberato. Se il Coordinatore Senior ti invita in un altro piano lo trovi in «Condivisi con te». Gli appuntamenti del Clan e della Sezione li trovi in «Calendari».',
     senior:'Presti servizio in un’Unità. Se il Capo Unità o il Coordinatore Senior ti invita in un progetto lo trovi in «Condivisi con te». Il calendario condiviso della Sezione è in preparazione.',
     vcg:'Lavori con il Capo Gruppo: quando ti invita nel suo progetto lo trovi in «Condivisi con te». Gli strumenti per il Piano di Gruppo sono in preparazione.',
     vcds:'Lavori con il Commissario di Sezione: puoi scrivere un Progetto di Sezione da «I tuoi piani» o lavorare in quello del Commissario quando ti invita: lo trovi in «Condivisi con te». Il calendario condiviso della Sezione è in preparazione.'
@@ -19035,7 +19035,9 @@ async function pnHomeFill(){
 }
 // ── Pagina «Calendari» (27/11): il calendario della Sezione (somma, in sola lettura, di ciò che pubblicano i piani e le Unità) e il calendario di ogni piano ──
 const CAL_RUOLI = ['cu', 'vcu', 'senior', 'cg', 'vcg', 'cds', 'vcds', 'pres', 'tes', 'coords', 'snr', 'cos'];
-const calSezOk = p => !!p && (CAL_RUOLI.includes(p.ruolo) || cosMembro(p));
+const calSezOk = p => !!p && (CAL_RUOLI.includes(p.ruolo) || cosMembro(p) || (p.ruolo === 'volontario' && !!String(p.sezione || '').trim()));   // 29/11: tutti gli iscritti di una Sezione
+// chi vede solo il Clan e la Sezione (i Senior, i volontari...): non le figure di Unità, di Gruppo e di Sezione, né il Comitato
+const calLimitato = p => !!p && (p.ruolo === 'snr' || !(CAL_RUOLI.includes(p.ruolo) || cosMembro(p)));
 const CAL_BN = {L:'Lupetti e Lupette', E:'Esploratori ed Esploratrici', R:'Rover'};
 const calsChi = x => x.origine === 'sezione' ? 'Sezione' : x.origine === 'clan' ? 'Clan' : x.origine === 'unita' ? [x.unita || CAL_BN[x.branca] || 'Unità', x.gruppo ? grpLabel(x.gruppo) : ''].filter(Boolean).join(' · ') : (x.gruppo ? grpLabel(x.gruppo) : 'Gruppo');
 const calsKey = x => x.origine === 'sezione' ? 'sezione' : x.origine === 'clan' ? 'clan' : 'g:' + String(x.gruppo || '').trim().toLowerCase();
@@ -19106,13 +19108,13 @@ function calsSovrap(L){
   return out;
 }
 function calsUniHTML(){
-  const C = SH._cals, E = esc, p = SH.prof || {}, y = C.anno, clanSolo = p.ruolo === 'snr';
+  const C = SH._cals, E = esc, p = SH.prof || {}, y = C.anno, clanSolo = calLimitato(p);
   if(!calSezOk(p)) return '';
   let h = `<section class="pn-card" aria-labelledby="cs-t"><h2 class="pn-h" id="cs-t">Il calendario</h2>`;
   if(C.st === 'err') h += `<p class="sh-msg err" role="alert" style="display:block;margin:0">${E(C.msg || 'Non riesco a leggere il calendario della Sezione.')}</p>`;
-  h += `<p class="sh-hint" style="margin:0">${clanSolo ? 'Come Senior vedi gli appuntamenti del Clan.' : 'Tutto ciò che ti riguarda, in un posto solo: gli appuntamenti pubblicati da Unità, Gruppi, Clan e Sezione (solo titolo, date e di chi sono), i calendari dei tuoi piani per intero e le riunioni a cui sei invitato. Accendi e spegni i livelli per vedere le sovrapposizioni o per averlo pulito.'}</p>
+  h += `<p class="sh-hint" style="margin:0">${clanSolo ? 'Vedi gli appuntamenti del Clan e della Sezione, da quando il progetto è deliberato.' : 'Tutto ciò che ti riguarda, in un posto solo: gli appuntamenti pubblicati da Unità, Gruppi, Clan e Sezione (solo titolo, date e di chi sono), i calendari dei tuoi piani per intero e le riunioni a cui sei invitato. Accendi e spegni i livelli per vedere le sovrapposizioni o per averlo pulito.'}</p>
     <div class="pn-seg" role="group" aria-label="Anno scout">${[y - 1, y, y + 1].map(k => `<button type="button" class="pn-segb${k === y ? ' on' : ''}" aria-pressed="${k === y}" onclick="calsAnno(${k})">${E(annoScoutTxt(k))}</button>`).join('')}</div>`;
-  const T = calsTutti().filter(x => !clanSolo || x.lv === 'clan'), livs = CAL_LIV.filter(q => (!clanSolo || q[0] === 'clan') && (q[0] !== 'staff' || T.some(x => x.lv === 'staff')));
+  const T = calsTutti().filter(x => !clanSolo || x.lv === 'clan' || x.lv === 'sezione'), livs = CAL_LIV.filter(q => (!clanSolo || q[0] === 'clan' || q[0] === 'sezione') && (q[0] !== 'staff' || T.some(x => x.lv === 'staff')));
   const n = k => T.filter(x => x.lv === k).length;
   h += `<div class="pn-seg" role="group" aria-label="Livelli">${livs.map(([k, t, c]) => `<button type="button" class="pn-segb${C.liv[k] ? ' on' : ''}" id="cs-l-${k}" aria-pressed="${!!C.liv[k]}" onclick="calsLiv('${k}')"><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c};margin-right:6px"></span>${E(t)} (${n(k)})</button>`).join('')}</div>`;
   h += `<div class="pn-seg" role="group" aria-label="Come lo vedi"><button type="button" class="pn-segb${C.vista !== 'tempo' ? ' on' : ''}" id="cs-v-lista" aria-pressed="${C.vista !== 'tempo'}" onclick="calsVista('lista')">Elenco</button><button type="button" class="pn-segb${C.vista === 'tempo' ? ' on' : ''}" id="cs-v-tempo" aria-pressed="${C.vista === 'tempo'}" onclick="calsVista('tempo')">Linea del tempo</button></div>`;

@@ -56,7 +56,7 @@ ok(!r.includes('Consiglio di Gruppo di gennaio') && r.includes('Riunione di Clan
 await S.pa.ctx.close();
 // Senior: solo il Clan
 S = await mk('snr'); await S.ev(() => calsOpen()); await sleep(1800); r = await righe(S);
-ok(JSON.stringify(r) === JSON.stringify(['Riunione di Clan']) && await S.ev(() => document.querySelectorAll('[id^="cs-l-"]').length === 1 && !!document.getElementById('cs-l-clan')), 'Senior: un solo interruttore (Clan) e solo il Clan');
+ok(JSON.stringify(r) === JSON.stringify(['Riunione di Clan']) && await S.ev(() => document.querySelectorAll('[id^="cs-l-"]').length === 2 && !!document.getElementById('cs-l-clan') && !!document.getElementById('cs-l-sezione')), 'Senior: due interruttori (Clan e Sezione) e, col database di prima, solo il Clan');
 await S.pa.ctx.close();
 // database non aggiornato per gli inviti: messaggio, il resto funziona
 db.sqlInviti = false; S = await mk('cds'); await S.ev(() => calsOpen()); await sleep(1800);
