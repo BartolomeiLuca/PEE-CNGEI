@@ -4,7 +4,7 @@ import fs from 'fs';
 let oks = 0, fails = 0;
 const ok = (c, m) => { if(c){ oks++; console.log('  ✓ ' + m); } else { fails++; console.log('  ✗ ' + m); } };
 const db = new PGlite();
-const N = ['comm', 'pres', 'tes', 'cg', 'cgFano', 'cu', 'cuFano', 'coord', 'snr', 'sis', 'volC', 'volN', 'norole', 'noSez', 'cosV'];
+const N = ['comm', 'pres', 'tes', 'cg', 'cgFano', 'cu', 'cuFano', 'coord', 'snr', 'sis', 'volC', 'volN', 'norole', 'noSez', 'cosV', 'vcds', 'vcg', 'cg2', 'cu2'];
 const U = {}; N.forEach((k, i) => { U[k] = `${(i + 1).toString(16).padStart(2, '0').repeat(4)}-2222-1111-1111-111111111111`; });
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create schema auth;
@@ -22,6 +22,7 @@ await P('comm', 'cds', 'Pesaro', ''); await P('pres', 'pres', ' pesaro ', ''); a
 await P('cgFano', 'cg', 'Fano', 'Fano 1'); await P('cu', 'cu', 'Pesaro', 'Pesaro 1', {}, 'E'); await P('cuFano', 'cu', 'Fano', 'Fano 1', {}, 'L'); await P('coord', 'coords', 'Pesaro', '');
 await P('snr', 'snr', 'Pesaro', ''); await P('sis', 'senior', 'Pesaro', 'Pesaro 1', {}, 'E'); await P('volC', 'volontario', 'Pesaro', 'Pesaro 1', {cos:{membro:true}}); await P('volN', 'volontario', 'Pesaro', 'Pesaro 1');
 await P('norole', null, 'Pesaro', ''); await P('noSez', 'cg', '', 'X'); await P('cosV', 'cos', 'Pesaro', '');
+await P('vcds', 'vcds', 'Pesaro', ''); await P('vcg', 'vcg', 'Pesaro', 'Pesaro 1'); await P('cg2', 'cg', 'Pesaro', 'Pesaro 2'); await P('cu2', 'cu', 'Pesaro', 'Pesaro 2', {}, 'E');
 const sql = ['supabase_aggiornamento_28novembre_calendario_sezione.sql', 'supabase_aggiornamento_29novembre_calendario_inviti.sql', 'supabase_aggiornamento_29novembre_calendari_clan_sezione.sql'].map(f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8')).join('\n');
 let e1 = null, e2 = null; try { await db.exec(sql); } catch(e){ e1 = e; } ok(!e1, 'lo script gira' + (e1 ? ': ' + e1.message : ''));
 try { await db.exec(sql); } catch(e){ e2 = e; } ok(!e2, 'si può rieseguire' + (e2 ? ': ' + e2.message : ''));
@@ -73,8 +74,16 @@ const stesse = ['Consiglio di Sezione', 'Riunione di Clan', 'Assemblea di Sezion
 for(const w of ['volN', 'norole', 'snr']){ const r = await cal(w, 2026); ok(Array.isArray(r) && JSON.stringify(tit(r)) === JSON.stringify(stesse), w + ': vede gli eventi del Clan e della Sezione (non Gruppi, non Unità, non i riservati) · ' + JSON.stringify(r.err ? r.err : tit(r))); }
 ok((await cal('noSez', 2026)).err !== undefined, 'senza Sezione nel profilo: errore chiaro');
 ok(!tit(r0).some(t => /in bozza/.test(t)) && !tit(await cal('snr', 2026)).some(t => /in bozza/.test(t)), 'gli eventi di un Clan/Sezione in bozza non escono');
-await piano('cg', 'gruppo', {cal:[e('1', 'uscita', 'Uscita di Gruppo in bozza', '2027-02-05')], tappe:[{id:'tb', anno:1, tipo:'cdg', data:'2027-02-06'}]});
-ok(!(await cal('comm', 2026)).some(x => x.titolo === 'Uscita di Gruppo in bozza') && (await cal('comm', 2026)).filter(x => x.titolo === 'Consiglio di Gruppo').length === 1, 'anche il Piano di Gruppo in bozza non esce (né i suoi Consigli di Gruppo con data); quello deliberato sì');
+await piano('cg', 'gruppo', {cal:[e('1', 'uscita', 'Uscita di Gruppo in bozza', '2027-02-05'), e('2', 'consiglio', 'Consiglio per deliberare il Piano', '2027-02-07')], tappe:[{id:'tb', anno:1, tipo:'cdg', data:'2027-02-06'}]});
+await piano('coord', 'clan', {cal:[e('1', 'consiglio', 'Riunione di Clan per deliberare', '2027-02-08')]});
+await piano('comm', 'sezione', {cal:[e('1', 'consiglio', 'Consiglio di Sezione per deliberare', '2027-02-09')]});
+ok(!(await cal('comm', 2026)).some(x => /in bozza/.test(x.titolo)), 'le uscite di un piano in bozza (Gruppo, Clan, Sezione) non escono nemmeno per il Commissario');
+// i Consigli in bozza: 05 = uscita di Gruppo (mai), 06 = tappa Consiglio di Gruppo, 07 = Consiglio di Gruppo, 08 = Riunione di Clan, 09 = Consiglio di Sezione
+const bz = async w => { const r = await cal(w, 2026); return Array.isArray(r) ? r.map(dd).filter(d => ['2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09'].includes(d)).join() : 'ERR ' + r.err; };
+const atteso = {cg:'2027-02-06,2027-02-07,2027-02-08,2027-02-09', vcg:'2027-02-06,2027-02-07,2027-02-08', cu:'2027-02-06,2027-02-07,2027-02-08', sis:'2027-02-06,2027-02-07,2027-02-08',
+  comm:'2027-02-06,2027-02-07,2027-02-08,2027-02-09', vcds:'2027-02-06,2027-02-07,2027-02-08', cg2:'2027-02-08,2027-02-09', cu2:'2027-02-08', coord:'2027-02-08,2027-02-09',
+  pres:'2027-02-08', tes:'2027-02-08', cosV:'2027-02-08', volC:'2027-02-08', snr:'2027-02-08', volN:'2027-02-08', norole:'2027-02-08'};
+for(const w of Object.keys(atteso)){ const got = await bz(w); ok(got === atteso[w], 'Consigli in bozza · ' + w + ': ' + got.replace(/2027-02-/g, '') + ' (atteso ' + atteso[w].replace(/2027-02-/g, '') + ')'); }
 await db.query(`update pee_piani set stato = 'deliberato' where data::text like '%Uscita di Gruppo in bozza%'`);
 ok((await cal('comm', 2026)).some(x => x.titolo === 'Uscita di Gruppo in bozza'), 'da deliberato: gli eventi del Gruppo escono per tutta la Sezione');
 ok(!(await cal('snr', 2026)).some(x => x.titolo === 'Uscita di Gruppo in bozza'), '…ma il Senior non vede gli eventi dei Gruppi');
