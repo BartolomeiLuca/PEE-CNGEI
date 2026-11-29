@@ -18956,6 +18956,13 @@ function pnTipoCrea(p){
   if(r === 'coords') return 'clan';
   return '';
 }
+// 29/11: un piano che il ruolo attuale non scrive più (es. il Capo Gruppo che è diventato Commissario) resta leggibile ma non si modifica: nessun dato perso, si riapre con il ruolo giusto.
+function pnRuoloEff(p){
+  const r = p && p.ruolo || 'lettore', pr = String((SH.prof || {}).ruolo || '');
+  if((r === 'titolare' || r === 'cotitolare') && pr && !['cos', 'volontario'].includes(pr) && pnTipoCrea(SH.prof) !== p.tipo) return 'lettore';
+  return r;
+}
+const pnRoTipo = p => !!p && (p.ruolo === 'titolare' || p.ruolo === 'cotitolare') && pnRuoloEff(p) === 'lettore';
 const PN_PER = {gruppo:'Per il Gruppo', sezione:'Per la Sezione', clan:'Per il Clan'};
 const PN_INTRO = {gruppo:'Il Piano di Gruppo riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Qui lo scrivi con il Consiglio di Gruppo.',
   sezione:'Il Progetto di Sezione riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Quando lo deliberi, i Gruppi della Sezione ne leggono gli obiettivi e possono portarli nel loro Piano.',
@@ -19324,7 +19331,7 @@ async function verbPage(){
   if(!verbOk(SH.prof)){ shGoHome(); return; }
   await verbCarica(); if(SH.view !== 'verbali') return; verbDraw();
   const ap = SH._verbApri; SH._verbApri = ''; SH._verbDir = !!SH._verbRit;
-  if(ap){ const v = SH._verb.rows.find(x => x.id === ap); if(v){ if(v.mio && v.stato !== 'approvato') window.verbModifica(ap); else window.verbApri(ap); } }
+  if(ap){ const v = SH._verb.rows.find(x => x.id === ap); if(v){ if(verbPuoMod(v)) window.verbModifica(ap); else window.verbApri(ap); } }
 }
 const verbRiga = v => `<div class="pn-row" style="border-left:6px solid ${VERB_COL[v.tipo] || '#555'};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${esc(giData(v.data))}</div><div style="min-width:0"><b>${esc(v.titolo || verbTipoLab(v.tipo, v.autore_ruolo))}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${VERB_COL[v.tipo] || '#555'}">${esc(verbTipoLab(v.tipo, v.autore_ruolo))}</span> · ${esc(verbModoTxt(v.modalita))} · ${esc(VERB_STL[v.stato] || v.stato)}${v.tipo === 'cos' && v.sez ? ' · aperto a tutta la Sezione' : ''}${v.mio ? '' : ' · di ' + esc([v.autore_nome, VERB_RL[v.autore_ruolo], v.tipo !== 'cos' && v.gruppo ? grpLabel(v.gruppo) : ''].filter(Boolean).join(', '))}</div></div><button class="sh-btn sm gh" type="button" style="margin-left:auto" aria-label="Apri il verbale ${esc(v.titolo || '')} del ${esc(giData(v.data))}" onclick="verbApri('${esc(v.id)}')">Apri</button></div>`;
 // righe filtrate (tipo + testo) e raggruppate per mese; il testo cerca in titolo, presenti, ordine del giorno, sintesi, decisioni, azioni e autore
@@ -19365,9 +19372,11 @@ function verbDettHTML(v){
     ${blocco('Chi c’era', v.partecipanti)}${blocco('Ordine del giorno', v.odg)}${blocco('Cosa è emerso', v.sintesi)}${blocco('Decisioni', v.decisioni)}`;
   if(az.length) h += `<h3 style="margin:14px 0 4px;font-size:15px">Azioni</h3><ul style="margin:0;padding-left:20px">${az.map(a => `<li>${E(a.cosa || '—')}${a.chi ? ' · ' + E(a.chi) : ''}${a.entro ? ' · entro ' + E(giData(a.entro)) : ''}</li>`).join('')}</ul>`;
   if(v.prossima) h += `<p class="sh-hint" style="margin:14px 0 0">Prossima riunione: ${E(giData(v.prossima))}</p>`;
-  h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="sh-btn sm" type="button" id="vb-word" onclick="verbWord('${E(v.id)}')">Scarica in Word</button>${v.mio && v.stato !== 'approvato' ? `<button class="sh-btn sm gh" type="button" id="vb-mod" onclick="verbModifica('${E(v.id)}')">Modifica</button>` : ''}${v.mio && v.stato === 'approvato' ? `<button class="sh-btn sm gh" type="button" id="vb-riapri" onclick="verbRiapri('${E(v.id)}')">Riapri per modificare</button>` : ''}</div></section>`;
+  h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="sh-btn sm" type="button" id="vb-word" onclick="verbWord('${E(v.id)}')">Scarica in Word</button>${verbPuoMod(v) ? `<button class="sh-btn sm gh" type="button" id="vb-mod" onclick="verbModifica('${E(v.id)}')">Modifica</button>` : ''}${v.mio && v.stato === 'approvato' && verbTipiPer(SH.prof).includes(v.tipo) ? `<button class="sh-btn sm gh" type="button" id="vb-riapri" onclick="verbRiapri('${E(v.id)}')">Riapri per modificare</button>` : ''}</div>${v.mio && !verbTipiPer(SH.prof).includes(v.tipo) ? `<p class="sh-hint" id="vb-rotipo" role="note" style="margin:10px 0 0">Lo puoi solo leggere: con il tuo ruolo attuale non scrivi più questo tipo di verbale. Non hai perso nulla.</p>` : ''}</section>`;
   return h;
 }
+// 29/11: si modifica solo ciò che è tuo, non approvato e di un tipo che il ruolo attuale scrive ancora (altrimenti si legge soltanto: nessun dato perso)
+const verbPuoMod = v => !!v && !!v.mio && v.stato !== 'approvato' && verbTipiPer(SH.prof).includes(v.tipo);
 function verbEdHTML(inl){
   const V = SH._verb, e = V.ed, E = esc, p = SH.prof || {}, tipi = verbTipiPer(p), nuovo = !e.id;
   const ta = (k, lab, rows, ph) => `<div><label class="sh-lb" for="vb-${k}">${E(lab)}</label><textarea class="sh-in pn-ta" id="vb-${k}" rows="${rows}" maxlength="${{partecipanti:4000, odg:8000, sintesi:30000, decisioni:12000}[k]}" placeholder="${E(ph || '')}" oninput="verbSet('${k}',this.value);pnGrow(this)">${E(e[k] || '')}</textarea></div>`;
@@ -19446,9 +19455,9 @@ window.verbNuovo = function(){
   verbPersCarica();
   const f = $('vb-titolo'); if(f) f.focus();
 };
-window.verbModifica = function(id){ const V = SH._verb; const v = V && V.rows.find(x => x.id === id); if(!v || !v.mio || v.stato === 'approvato') return; V.det = null; V.ed = JSON.parse(JSON.stringify(Object.assign({}, v, {prossima:v.prossima || '', approvato_il:v.approvato_il || '', azioni:Array.isArray(v.azioni) ? v.azioni : []}))); verbDraw(); window.scrollTo(0, 0); verbPersCarica(); };
+window.verbModifica = function(id){ const V = SH._verb; const v = V && V.rows.find(x => x.id === id); if(!v || !verbPuoMod(v)) return; V.det = null; V.ed = JSON.parse(JSON.stringify(Object.assign({}, v, {prossima:v.prossima || '', approvato_il:v.approvato_il || '', azioni:Array.isArray(v.azioni) ? v.azioni : []}))); verbDraw(); window.scrollTo(0, 0); verbPersCarica(); };
 window.verbRiapri = async function(id){
-  const V = SH._verb; const v = V && V.rows.find(x => x.id === id); if(!v || !v.mio || v.stato !== 'approvato') return;
+  const V = SH._verb; const v = V && V.rows.find(x => x.id === id); if(!v || !v.mio || v.stato !== 'approvato' || !verbTipiPer(SH.prof).includes(v.tipo)) return;
   if(!confirm('Riaprire il verbale approvato? Tornerà «condiviso» e si potrà modificare.')) return;
   try{ await VERB.salva(Object.assign({}, v, {stato:'condiviso', approvato_il:''})); await verbCarica(); V.det = V.rows.find(x => x.id === id) || null; verbDraw(); clToast('Verbale riaperto.'); }
   catch(e){ clToast(verbErr(e)); }
@@ -19569,7 +19578,7 @@ function pnCarica(p){
   ['analisi', 'obiettivi', 'azioni', 'uniti', 'spunti', 'disp', 'spg', 'tappe', 'cal'].forEach(k => { if(!Array.isArray(v[k])) v[k] = []; });
   if(!v.delibera || typeof v.delibera !== 'object') v.delibera = {data:'', luogo:''};
   if(!PN.p || PN.p.id !== p.id) { PN.membri = null; PN.sez = "pan"; PN.ap = true; PN.qf = {}; PN.pds = null; PN.pdg = null; PN.pdgOk = false; PN.ric = null; PN.ricOk = false; PN.pdc = null; PN.pdcOk = false; }
-  Object.assign(PN, {p, d:v, base:pnClone(v), meta:{titolo:p.titolo, stato:p.stato}, baseMeta:{titolo:p.titolo, stato:p.stato}, ruolo:p.ruolo || 'lettore', dirty:false, saving:false, again:false, st:'', sel:{}});
+  Object.assign(PN, {p, d:v, base:pnClone(v), meta:{titolo:p.titolo, stato:p.stato}, baseMeta:{titolo:p.titolo, stato:p.stato}, ruolo:pnRuoloEff(p), dirty:false, saving:false, again:false, st:'', sel:{}});
 }
 
 // ── salvataggio (automatico) ──
@@ -19608,7 +19617,7 @@ async function pnUnisci(){
   if(m.overl > 0 && PIANI.puoScrivere(PN.ruolo)){ try{ await PIANI.versione(rem, {motivo:'auto', nota:'Prima di unire le modifiche di due persone (' + m.overl + ' punti toccati da entrambe)', data:rd, stato:rem.stato}); }catch(e){} }
   const meta = {}; ['titolo', 'stato'].forEach(k => { meta[k] = pnEq(PN.meta[k], PN.baseMeta[k]) ? rem[k] : PN.meta[k]; });
   const d = Object.assign(pnVuoto(), m.data);
-  Object.assign(PN, {p:rem, base:pnClone(rd), baseMeta:{titolo:rem.titolo, stato:rem.stato}, ruolo:rem.ruolo || PN.ruolo, d, meta, dirty:true});
+  Object.assign(PN, {p:rem, base:pnClone(rd), baseMeta:{titolo:rem.titolo, stato:rem.stato}, ruolo:rem.ruolo ? pnRuoloEff(rem) : PN.ruolo, d, meta, dirty:true});
   pnRender(); clToast(m.overl > 0 ? 'Un’altra persona ha modificato il piano: ho unito le modifiche. Controlla i punti toccati da entrambe.' : 'Un’altra persona ha modificato il piano: ho unito le sue modifiche alle tue.');
   await pnSave();
 }
@@ -20327,7 +20336,7 @@ function pnRender(){
     <p class="sh-sub" style="margin:0">${E(pnPeriodo(p))} · <b>${E(pnAnnoTxt(p))}</b> · ${E(rolo)}</p>
     <div class="pn-bar"><span class="pn-st" id="pn-st" role="status" aria-live="polite"></span>
       <button class="sh-btn sm gh" type="button" onclick="pnShare()">Chi ha accesso</button><button class="sh-btn sm gh" type="button" onclick="pnStorico()">Storico</button><button class="sh-btn sm gh" type="button" onclick="pnScarica()">Scarica il piano</button></div>
-    ${ro ? '<p class="sh-hint" style="margin:0">Puoi leggere il piano. I pareri si raccolgono in presenza: qui non si modifica.</p>' : ''}
+    ${ro ? (pnRoTipo(p) ? `<p class="sh-hint" role="note" style="margin:0">Questo piano è in sola lettura: con il tuo ruolo attuale (${E(VERB_RL[(SH.prof || {}).ruolo] || 'ruolo')}) non scrivi più ${E(PIANI_TIPI[p.tipo])}. Non hai perso nulla: si modifica di nuovo se torni al ruolo di prima, e chi ne ha il ruolo può scriverlo.</p>` : '<p class="sh-hint" style="margin:0">Puoi leggere il piano. I pareri si raccolgono in presenza: qui non si modifica.</p>') : ''}
   </section>`;
   h += `<div class="pn-lay">${pnSideHTML(sez)}<div class="pn-pane" id="pn-pane" tabindex="-1">${pnRiprendiHTML(sez)}${pnPaneHTML(sez)}</div></div></main>`;
   r.innerHTML = h;
