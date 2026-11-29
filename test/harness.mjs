@@ -141,6 +141,7 @@ export class FakeDB {
       if(req.name === 'pee_richieste_al_clan') return this.richiesteClan(uid);
       if(req.name === 'pee_pdc_della_mia_sezione') return this.pdcSezione(uid);
       if(req.name === 'pee_pdc_per_senior') return this.pdcSenior(uid);
+      if(req.name === 'pee_piani_letti') return this.pianiLetti(uid);
       if(req.name === 'pee_cal_sezione') return this.calSezione(req.args && req.args.p_anno, uid);
       if(req.name === 'pee_cal_inviti') return this.calInviti(req.args && req.args.p_anno, uid);
       if(req.name === 'pee_verbali_lista') return this.verbLista(req.args && req.args.p_anno, uid);
@@ -476,6 +477,22 @@ export class FakeDB {
     const sez = norm(me.sezione); if(!sez) return this.err('P0001', 'Nel tuo profilo manca la Sezione.');
     const rows = this.t.pee_piani.filter(p => p.tipo === 'clan' && ['deliberato', 'approvato'].includes(p.stato) && norm((this.t.pee_profili.find(x => x.user_id === p.owner_id) || {}).sezione) === sez)
       .sort((x, y) => y.anno_inizio - x.anno_inizio).map(p => ({id:p.id, tipo:p.tipo, titolo:p.titolo, anno_inizio:p.anno_inizio, durata:p.durata, stato:p.stato, data:JSON.parse(JSON.stringify(p.data || {})), rev:p.rev || 1, updated_at:p.updated_at, created_at:p.created_at}));
+    return {data:rows, error:null};
+  }
+  // 29/11: piani deliberati/approvati della Sezione (Sezione, Clan) e del Gruppo (Piano di Gruppo agli adulti del Gruppo), senza invito (SQL del 29 novembre); db.sqlLettura = false per il database non aggiornato
+  pianiLetti(uid){
+    if(this.sqlLettura !== true) return this.err('PGRST202', 'Could not find the function public.pee_piani_letti');
+    const norm = t => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const me = this.t.pee_profili.find(x => x.user_id === uid);
+    if(!me) return this.err('P0001', 'I piani della Sezione li leggono gli iscritti di una Sezione.');
+    const sez = norm(me.sezione), gr = norm(me.gruppo); if(!sez) return this.err('P0001', 'Nel tuo profilo manca la Sezione.');
+    const mail = ((this.user ? this.user(uid) : null) || {}).email || '';
+    const rows = this.t.pee_piani.filter(p => { const pr = this.t.pee_profili.find(x => x.user_id === p.owner_id) || {};
+        return ['deliberato', 'approvato'].includes(p.stato) && p.owner_id !== uid && norm(pr.sezione) === sez
+          && (['sezione', 'clan'].includes(p.tipo) || (p.tipo === 'gruppo' && gr && norm(pr.gruppo) === gr && ['cg', 'vcg', 'cu', 'vcu', 'senior'].includes(me.ruolo)))
+          && !(this.t.pee_piani_membri || []).some(m => m.piano_id === p.id && String(m.email).toLowerCase() === String(mail).toLowerCase()); })
+      .sort((x, y) => (x.tipo < y.tipo ? -1 : x.tipo > y.tipo ? 1 : 0) || y.anno_inizio - x.anno_inizio)
+      .map(p => ({id:p.id, tipo:p.tipo, titolo:p.titolo, anno_inizio:p.anno_inizio, durata:p.durata, stato:p.stato, data:JSON.parse(JSON.stringify(p.data || {})), rev:p.rev || 1, updated_at:p.updated_at, created_at:p.created_at, gruppo:(this.t.pee_profili.find(x => x.user_id === p.owner_id) || {}).gruppo || ''}));
     return {data:rows, error:null};
   }
   // Progetti di Sezione letti dal Gruppo (SQL del 28 novembre): stesse regole della funzione; db.sqlPds = false per provare il database non aggiornato

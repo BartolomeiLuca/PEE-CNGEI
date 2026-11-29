@@ -83,7 +83,7 @@ await C.pa.ctx.close();
 const K = await mk('coords'); K.P.on('pageerror', e => errs.push('coords: ' + e.message));
 await crea(K, 'clan'); await K.ev(() => pnSez('cal')); await sleep(500);
 ok(JSON.stringify(await tipi(K)) === JSON.stringify(['Riunione', 'Uscita', 'Bivacco', 'Campo', 'Riunione di Clan', 'Altro']), 'Clan: Riunione di Clan, senza Assemblea · ' + JSON.stringify(await tipi(K)));
-ok(await K.ev(() => /Appuntamenti tipici/.test(document.body.textContent) && /Riunione di Clan · Promemoria, non un obbligo: almeno ogni 2 mesi/.test(document.body.textContent) && /Riunione di tutti i Senior/.test(document.body.textContent) && /Incontro di primavera/.test(document.body.textContent)), 'Clan: gli appuntamenti tipici delle fonti');
+ok(await K.ev(() => /Appuntamenti tipici/.test(document.body.textContent) && /Riunione di Clan · Promemoria, non un obbligo: almeno ogni 2 mesi/.test(document.body.textContent) && !/Riunione di tutti i Senior/.test(document.body.textContent) && /Incontro di primavera/.test(document.body.textContent)), 'Clan: gli appuntamenti tipici delle fonti (la Riunione di Clan, non «di tutti i Senior»: il Clan è tutta la Sezione)');
 await K.ev(() => pnCalAdd('consiglio', 'Riunione di Clan')); await sleep(300);
 ok(await K.ev(() => PN.d.cal[0].tipo === 'consiglio'), 'Riunione di Clan creato');
 await sleep(1800);

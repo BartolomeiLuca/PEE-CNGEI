@@ -16297,7 +16297,9 @@ const PIANI = {
   async apri(id){
     const {data, error} = await CL.sb.from('pee_piani').select('*').eq('id', id).maybeSingle(); if(error) throw error;
     if(!data){
-      // il Senior non è invitato: il Progetto di Clan deliberato della sua Sezione lo apre dalla funzione di lettura
+      // non invitato: i piani deliberati della Sezione (e del suo Gruppo) si aprono in sola lettura dalla funzione di lettura
+      try{ const r = (await this.lettiSezione()).find(x => x.id === id); if(r) return Object.assign({owner_id:'', owner_email:'', archivio_id:null, updated_by_nome:''}, r, {ruolo:'lettore'}); }catch(e){}
+      // database non ancora aggiornato (SQL del 29 novembre): il Senior legge almeno il Progetto di Clan, come prima
       if(((SH.prof || {}).ruolo) === 'snr'){ try{ const r = (await this.pdcSenior()).find(x => x.id === id); if(r) return Object.assign({owner_id:'', owner_email:'', archivio_id:null, updated_by_nome:''}, r, {tipo:'clan', ruolo:'lettore'}); }catch(e){} }
       return null;
     }
@@ -16387,6 +16389,8 @@ const PIANI = {
   // il Senior legge il Progetto di Clan deliberato della sua Sezione (intero, in sola lettura), senza essere invitato
   async calInviti(anno){ const {data, error} = await CL.sb.rpc('pee_cal_inviti', {p_anno:anno}); if(error) throw error; return Array.isArray(data) ? data : []; },
   async calSezione(anno){ const {data, error} = await CL.sb.rpc('pee_cal_sezione', {p_anno:anno}); if(error) throw error; return Array.isArray(data) ? data : []; },
+  // 29/11: i piani deliberati/approvati della mia Sezione (Progetto di Sezione, Progetto di Clan) e del mio Gruppo (Piano di Gruppo), interi, in sola lettura, senza invito
+  async lettiSezione(){ const {data, error} = await CL.sb.rpc('pee_piani_letti'); if(error) throw error; return Array.isArray(data) ? data : []; },
   async pdcSenior(){ const {data, error} = await CL.sb.rpc('pee_pdc_per_senior'); if(error) throw error; return Array.isArray(data) ? data : []; },
   async pdcSezione(){ const {data, error} = await CL.sb.rpc('pee_pdc_della_mia_sezione'); if(error) throw error; return Array.isArray(data) ? data : []; },
   async giroStato(g){ const {data, error} = await CL.sb.rpc('pee_piano_giro_stato', {g}); if(error) throw error; return data || []; },
@@ -18964,9 +18968,9 @@ function pnRuoloEff(p){
 }
 const pnRoTipo = p => !!p && (p.ruolo === 'titolare' || p.ruolo === 'cotitolare') && pnRuoloEff(p) === 'lettore';
 const PN_PER = {gruppo:'Per il Gruppo', sezione:'Per la Sezione', clan:'Per il Clan'};
-const PN_INTRO = {gruppo:'Il Piano di Gruppo riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Qui lo scrivi con il Consiglio di Gruppo.',
-  sezione:'Il Progetto di Sezione riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Quando lo deliberi, i Gruppi della Sezione ne leggono gli obiettivi e possono portarli nel loro Piano.',
-  clan:'Il Progetto di Clan riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Lo leggono il Commissario, il Presidente e i Senior della Sezione; i Gruppi non lo vedono.'};
+const PN_INTRO = {gruppo:'Il Piano di Gruppo riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Qui lo scrivi con il Consiglio di Gruppo. Quando lo deliberi lo leggono, in sola lettura, gli adulti del Gruppo (Capo Gruppo, Vice, Capi Unità, Vice e Senior in Servizio).',
+  sezione:'Il Progetto di Sezione riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Quando lo deliberi lo legge tutta la Sezione, e i Gruppi ne leggono gli obiettivi e possono portarli nel loro Piano.',
+  clan:'Il Progetto di Clan riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Quando lo deliberi lo legge tutta la Sezione: il Clan è fatto da tutti i soci maggiorenni.'};
 // ── letture dalla Sezione (nella home) ──
 // Senior: il Progetto di Clan deliberato della Sezione, intero, in sola lettura. Chi fa parte del Comitato di Sezione (Tesoriere, o chi ha messo la spunta) e non ha una pagina
 // di piano da cui leggerlo: gli obiettivi del Progetto di Sezione deliberato.
@@ -18977,6 +18981,18 @@ async function pnLetturaHtml(){
   // 29/11: una sola riga compatta; i calendari e i verbali stanno anche dentro i progetti, sotto «Realizzare» e «Conservare»
   { const cs = calSezOk(p), vb = verbOk(p);
     if(cs || vb) h += `<div class="pn-rowc" style="margin-top:14px"><div style="min-width:0"><b>${cs && vb ? 'Calendari e verbali' : cs ? 'Calendari' : 'Verbali'}</b><div class="sh-hint" style="margin:2px 0 0">${cs ? 'Tutti i calendari che ti riguardano, accendibili e spegnibili.' : ''}${cs && vb ? ' ' : ''}${vb ? 'I verbali delle riunioni che puoi leggere.' : ''}</div></div><div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${cs ? '<button class="sh-btn sm" type="button" onclick="calsOpen()">Apri i calendari</button>' : ''}${vb ? '<button class="sh-btn sm" type="button" onclick="verbOpen()">Apri i verbali</button>' : ''}</div></div>`; }
+  // 29/11: tutti leggono i piani deliberati della Sezione (Progetto di Sezione, Progetto di Clan) e gli adulti del Gruppo il suo Piano di Gruppo; l'elenco viene da pee_piani_letti
+  let letti = null; try{ letti = await PIANI.lettiSezione(); }catch(e){ letti = null; }
+  const rigaL = (x, nome) => `<div class="pn-row"><div style="min-width:0"><b>${E(x.titolo || nome)}</b><div class="sh-hint" style="margin:2px 0 0">${E(nome)}${x.tipo === 'gruppo' && x.gruppo ? ' · ' + E(grpLabel(x.gruppo)) : ''} · ${E(pnPeriodo(x))} · ${E(pnAnnoTxt(x))} · ${E(PN_STATO_LETT[x.stato] || x.stato)}</div></div><button class="sh-btn sm" type="button" style="margin-left:auto" onclick="pnOpen('${E(x.id)}')">Leggi</button></div>`;
+  if(letti){
+    [['sezione', 'Il Progetto di Sezione', 'Progetto di Sezione'], ['clan', 'Il Progetto di Clan della tua Sezione', 'Progetto di Clan'], ['gruppo', 'Il Piano di Gruppo del tuo Gruppo', 'Piano di Gruppo']].forEach(([t, tit, nome]) => {
+      const l = letti.filter(x => x.tipo === t);
+      if(l.length) h += `<h2 style="margin-top:14px">${tit}</h2>` + l.map(x => rigaL(x, nome)).join('');
+      else if(t === 'clan' && p.ruolo === 'snr') h += `<h2 style="margin-top:14px">${tit}</h2><p class="sh-sub" style="margin:0">Quando il Coordinatore Senior delibera il Progetto di Clan lo trovi qui, da leggere.</p>`;
+    });
+    return h;
+  }
+  // database non ancora aggiornato (SQL del 29 novembre): come prima
   if(p.ruolo === 'snr'){
     let l = []; try{ l = await PIANI.pdcSenior(); }catch(e){ l = []; }
     const righe = l.map(x => `<div class="pn-row"><div style="min-width:0"><b>${E(x.titolo || 'Progetto di Clan')}</b><div class="sh-hint" style="margin:2px 0 0">Progetto di Clan · ${E(pnPeriodo(x))} · ${E(pnAnnoTxt(x))} · ${E(PN_STATO_LETT[x.stato] || x.stato)}</div></div><button class="sh-btn sm" type="button" style="margin-left:auto" onclick="pnOpen('${E(x.id)}')">Leggi</button></div>`).join('');
@@ -21090,7 +21106,7 @@ function pnCalDate(e){ if(!e.d1) return 'data da fissare'; return pnCalFine(e) ?
 const pnCalFine = e => !!(e.d1 && e.d2 && e.d2 > e.d1);
 function pnCalSug(){
   const t = PN.p.tipo, d = PN.d;
-  const base = t === 'clan' ? [['Riunione di Clan', 'consiglio', 'Promemoria, non un obbligo: almeno ogni 2 mesi.'], ['Riunione di tutti i Senior', 'riunione', 'Una volta a trimestre.'], ['Incontro di primavera con i Rover e il Consiglio di Sezione', 'altro', 'Circa aprile, con i Rover dell’ultimo anno.']]
+  const base = t === 'clan' ? [['Riunione di Clan', 'consiglio', 'Promemoria, non un obbligo: almeno ogni 2 mesi.'], ['Incontro di primavera con i Rover e il Consiglio di Sezione', 'altro', 'Circa aprile, con i Rover dell’ultimo anno.']]
     : t === 'sezione' ? [['Assemblea di Sezione', 'assemblea', ''], ['Consiglio di Sezione', 'consiglio', '']]
     : [['Riunione dei genitori', 'altro', ''], ['Campo estivo', 'campo', '']];
   return base.filter(x => !(d.cal || []).some(e => e.titolo === x[0]));
