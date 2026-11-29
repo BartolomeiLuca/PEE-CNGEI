@@ -10563,6 +10563,12 @@ function uscTipoSel(u, can){
 }
 function uscSetTipo(v){ const u = uscCur(); if(!u || !uscCan()) return; u.tipo = v || ''; if(v !== '__altro') delete u.tipoAltro; uscSave(); uscRe(); }
 function uscSetTipoAltro(v){ const u = uscCur(); if(!u || !uscCan()) return; u.tipoAltro = String(v || '').slice(0, 60); uscSave(); }
+// 29/11: il verbale nasce dall'evento: tab «Verbale» sulle Riunioni di staff e sui Pit stop della scheda
+function uscVerbOk(u){ try{ return !!u && uscSt() && uscFull() && /^(Riunione di staff|Pit stop)$/.test(String(u.tipo || '')) && typeof window.verbTipiPer === 'function' && window.verbTipiPer(SH.prof).includes('staff'); }catch(e){ return false; } }
+window.uscVerbAd = function(id){ const u = uscGet(id); if(!u) return null; const ax = u.ax || {}, ad = (ax.pres || {}).ad;
+  return {kind:'usc', ref:id, tipo:uscVerbOk(u) ? 'staff' : '', titolo:String(u.testo || u.tipo || '').trim(), data:/^\d{4}-\d{2}-\d{2}/.test(String(ax.data || '')) ? String(ax.data).slice(0, 10) : '', modalita:'presenza', partecipanti:(Array.isArray(ad) ? ad : []).join(', ').slice(0, 4000), verb:u.verb || '', setVerb:v => { if(v) u.verb = v; else delete u.verb; uscSave(); }}; };
+function uscVerbPageHTML(u){ return `<div class="usc-card2"><h3>Verbale della riunione</h3><p class="ax-hint" style="margin:0 0 6px">Il verbale vive dentro la riunione: data, titolo e persone sono già quelli dell’evento. Lo leggono chi c’era e chi sta sopra, secondo il tipo.</p>${window.verbEvHTML ? window.verbEvHTML('usc', u.id) : ''}</div>`; }
+window.uscRe = uscRe;
 window.uscSetTipo = uscSetTipo; window.uscSetTipoAltro = uscSetTipoAltro; window.uscTipoLab = uscTipoLab; window.uscTipi = uscTipi;
 function uscSetModello(m){ const u=uscCur(); if(!u||!uscCan()) return; const L=(u.ax.luogo=u.ax.luogo||{});
   if(m==='sede') uscLuogoTipo(u.ax,'sede'); else if(L.tipo==='sede'){ uscLuogoTipo(u.ax,'uscita'); L.tipo='uscita'; }
@@ -11088,6 +11094,7 @@ function uscOneHTML(u){ const j=uscJ(u.id), x=u.ax, N=axN(x), can=uscCan(); cons
   if(typeof USC_TAB==='number'&&(USC_TAB<1||(USC_TAB>n&&!out.length))) USC_TAB=Math.min(Math.max(1,USC_TAB),n);
   if(typeof USC_TAB==='string'&&/^m:/.test(USC_TAB)&&uscHidden(u,USC_TAB.slice(2))) USC_TAB='campo';
   if(typeof USC_TAB==='string'&&/^o:/.test(USC_TAB)&&!(u.own||{})[USC_TAB.slice(2)]) USC_TAB='campo';
+  if(USC_TAB==='verb'&&!uscVerbOk(u)) USC_TAB='campo';
   const md=uscModello(u); const d=axDateTxt(x); const L=x.luogo||{}; const dove=L.tipo==='sede'?'in sede':axPlaceTxt(L,'nome');
   let h=`<div class="usc-crumb"><a href="javascript:void(0)" onclick="uscHome()">Uscite</a> › <b id="usc-crumb-t">${uscE(uscTit(u))}</b></div>`;
   h+=`<div class="usc-hero"><div class="usc-hrow"><div style="min-width:0;flex:1"><div class="usc-eye">${uscE(md[1])} · ${uscE(md[2])}</div>
@@ -11097,7 +11104,7 @@ function uscOneHTML(u){ const j=uscJ(u.id), x=u.ax, N=axN(x), can=uscCan(); cons
     <div class="usc-tiles" id="usc-tiles">${uscRes(u)?'':uscTilesHTML(u)}</div>${uscSt()&&can&&uscFull()?`<label class="usc-res"><input type="checkbox" ${u.aperta?'':'checked'} onchange="uscSetRis(this.checked)"> Programma riservato allo staff di conduzione <span class="ax-opt">chi collabora o legge vede solo i momenti che gli affidi (togli la spunta per mostrargli tutto)</span></label>`:''}${!uscSt()&&can&&uscFull()&&uscModK(u)!=='sede'?`<label class="usc-res"><input type="checkbox" ${u.risSez?'checked':''} onchange="uscSetRisSez(this.checked)"> Tienilo solo per la mia Unità <span class="ax-opt">Senza spunta, uscite, bivacchi e campi con una data compaiono nel calendario della Sezione (si vedono solo titolo, date e nome dell’Unità). Con la spunta non esce dalla tua Unità.</span></label>`:''}${uscRes(u)?'<div class="ax-hint">Uscita dello staff: del programma vedi solo i momenti che ti sono affidati. Titolo, data e luogo restano visibili.</div>':''}</div>${uscRes(u)?'':uscTileDetail(u)}`;
   const tb=(id,t,s,cls)=>`<button type="button" role="tab"${typeof id==='string'&&uscMCol(id.replace(/^m:/,''))&&/^(m:|pasti)/.test(id)?` style="--mc:${uscMCol(id.replace(/^m:/,''))}"`:''} class="usc-tab ${cls||''}${USC_TAB===id?' on':''}" aria-selected="${USC_TAB===id}" id="usc-tab-${typeof id==='string'?id.replace(':','-'):id}" onclick="uscTab(${typeof id==='string'?`'${id}'`:id})">${uscE(t)}${s?`<small>${uscE(s)}</small>`:''}</button>`;
   const mods=uscModList(u).map(([k,l])=>tb(k==='pasti'?'pasti':'m:'+k,l,'',' mod'+(k!=='pasti'&&uscModFilled(u,k)?' done':''))).join('')+uscOwn(u).map(({k,o})=>tb('o:'+k,o.t||'Modulo','',' mod own')).join('');
-  h+=`<div class="usc-nav"><div class="usc-navr"><div class="usc-tabs usc-tabs1" id="usc-tabs" role="tablist" aria-label="Evento e moduli">${tb('campo','Visione d’insieme','','gen')}${mods}${can?`<button type="button" class="usc-tab mod add" onclick="USC_ADDMOD=!USC_ADDMOD;uscRe()" aria-expanded="${USC_ADDMOD}">+ Aggiungi un modulo</button>`:''}</div>
+  h+=`<div class="usc-nav"><div class="usc-navr"><div class="usc-tabs usc-tabs1" id="usc-tabs" role="tablist" aria-label="Evento e moduli">${tb('campo','Visione d’insieme','','gen')}${mods}${uscVerbOk(u)?tb('verb','Verbale','',' mod'):''}${can?`<button type="button" class="usc-tab mod add" onclick="USC_ADDMOD=!USC_ADDMOD;uscRe()" aria-expanded="${USC_ADDMOD}">+ Aggiungi un modulo</button>`:''}</div>
     ${can?`<button type="button" class="btn-ghost usc-btn" onclick="uscJsonDayIn()" title="Carica da file .json una giornata o un momento salvati: si aggiungono a quelli già presenti in questo evento, senza toccare il resto">⤒ Importa</button>`:''}<details class="usc-pm"><summary class="btn-ghost usc-btn">⤓ Esporta ▾</summary><div class="usc-pmm" role="menu">
       <button type="button" onclick="uscExport('tutto')">Tutto l’evento <small>Word</small></button><button type="button" onclick="uscJsonOut()">Tutto l’evento <small>JSON</small></button>${typeof USC_TAB==='number'&&USC_TAB<=n?`<button type="button" onclick="uscExport('giorno',${USC_TAB})">Questa giornata <small>Word</small></button><button type="button" onclick="uscJsonDay(${USC_TAB})">Questa giornata <small>JSON</small></button><button type="button" onclick="uscExport('ttg',${USC_TAB})">Time table della giornata <small>Word</small></button>`:''}
       <button type="button" onclick="uscExport('ttc')">Time table dell’evento <small>Word</small></button><button type="button" onclick="uscExcelTT()">Time table dell’evento <small>Excel</small></button><button type="button" onclick="uscExport('menu')">Menù e lista della spesa <small>Word</small></button><button type="button" onclick="uscExcel()">Menù, dosi e spesa <small>Excel</small></button><button type="button" onclick="uscExcelMat()">Materiali <small>Excel</small></button><button type="button" onclick="uscExport('quota')">Quota spiegata <small>Word</small></button>
@@ -11105,7 +11112,7 @@ function uscOneHTML(u){ const j=uscJ(u.id), x=u.ax, N=axN(x), can=uscCan(); cons
       <button type="button" class="usc-pmsec" onclick="uscPrint(typeof USC_TAB==='number'?'giorno':'tutto',typeof USC_TAB==='number'?USC_TAB:null)">🖨 Stampa questa vista</button></div></details></div>
     ${USC_ADDMOD&&can?uscAddModHTML(u):''}
     <div class="usc-tabs usc-tabs2" role="tablist" aria-label="Giornate">${uscDayTabs(u,n,tb)}${out.length?`<button type="button" class="usc-tab warn${typeof USC_TAB==='number'&&USC_TAB>n?' on':''}" onclick="uscTab(${n+1})">Fuori date<small>${out.length} da spostare</small></button>`:''}${can?`<button type="button" class="usc-tab add" onclick="uscDayAdd()">+ Giornata</button>`:''}</div></div>`;
-  if(USC_TAB==='campo') h+=uscCampoHTML(u,j); else if(USC_TAB==='pasti') h+=uscPastiHTML(u,j); else if(typeof USC_TAB==='string'&&/^m:/.test(USC_TAB)) h+=uscModPageHTML(u,j,USC_TAB.slice(2)); else if(typeof USC_TAB==='string'&&/^o:/.test(USC_TAB)) h+=uscOwnPageHTML(u,j,USC_TAB.slice(2)); else h+=uscDayHTML(u,j,USC_TAB);
+  if(USC_TAB==='campo') h+=uscCampoHTML(u,j); else if(USC_TAB==='pasti') h+=uscPastiHTML(u,j); else if(typeof USC_TAB==='string'&&/^m:/.test(USC_TAB)) h+=uscModPageHTML(u,j,USC_TAB.slice(2)); else if(typeof USC_TAB==='string'&&/^o:/.test(USC_TAB)) h+=uscOwnPageHTML(u,j,USC_TAB.slice(2)); else if(USC_TAB==='verb') h+=uscVerbPageHTML(u); else h+=uscDayHTML(u,j,USC_TAB);
   h+=`<div class="usc-foot"><button class="btn-ghost" onclick="uscHome()">← Tutte le uscite</button>${can?`<button class="btn-ghost usc-delbtn" onclick="uscDel()">Elimina l’uscita</button>`:''}</div>`;
   return h; }
 // ── scheda Campo ──
@@ -19026,18 +19033,26 @@ async function calsCarica(){
     const R = await Promise.all(l.map(async x => { try{ const f = await PIANI.apri(x.id); return {x, mio:x.owner_id === me, cal:(f && f.data && Array.isArray(f.data.cal)) ? f.data.cal.filter(e => e && typeof e === 'object' && e.id) : []}; }catch(e){ return null; } }));
     R.forEach(r => { if(r) C.mine.push(r); });
   }catch(e){}
+  // 29/11: le uscite e le riunioni delle schede (proprie e condivise con me): riservati e staff compaiono solo a chi ha l'archivio, con i suoi permessi
+  C.arch = [];
+  try{
+    const own = (await dbArcRaw()).filter(r => !(r.meta && (r.meta.cest || r.meta.mode === 'anno')) && Number(r.anno) === C.anno).map(r => ({id:r.id, meta:r.meta || {}, mio:true}));
+    let sh = []; try{ sh = (await dbShared()).filter(r => Number(r.anno) === C.anno && !(r.meta && r.meta.mode === 'anno')).map(r => ({id:r.id, meta:r.meta || {}, mio:false, ruolo:r.ruolo || ''})); }catch(e){}
+    const A = await Promise.all(own.concat(sh).slice(0, 12).map(async a => { try{ const f = await dbGet(a.id); const d = (f && f.data) || {}; const U = d.scheda && d.scheda.uscite; return {a, unit:String(d.UNIT_NAME || '').trim().slice(0, 60), U:(U && typeof U === 'object' && !Array.isArray(U)) ? U : {}}; }catch(e){ return null; } }));
+    A.forEach(r => { if(r) C.arch.push(r); });
+  }catch(e){}
 }
 async function calsPage(){
   const r = $('sh-root');
   r.innerHTML = top(true) + `<main class="sh-wrap"><p class="sh-sub" role="status">Apro i calendari…</p></main>`;
-  SH._cals = {anno:annoScoutStart(), f:'all', rows:[], inv:[], invSt:'', mine:[], st:'', msg:'', liv:{unita:true, gruppo:true, clan:true, sezione:true}, vista:'lista'};
+  SH._cals = {anno:annoScoutStart(), f:'all', rows:[], inv:[], invSt:'', mine:[], st:'', msg:'', liv:{unita:true, staff:true, gruppo:true, clan:true, sezione:true}, vista:'lista'};
   await calsCarica(); if(SH.view !== 'calendari') return; calsDraw();
 }
 function calsConflitti(L){
   const by = {}; L.filter(x => (x.origine === 'gruppo' || x.origine === 'unita') && ['uscita', 'bivacco', 'campo'].includes(x.tipo) && calsIso(x.data_da)).forEach(x => { (by[calsWk(calsIso(x.data_da))] = by[calsWk(calsIso(x.data_da))] || []).push(x); });
   return Object.keys(by).sort().map(k => ({k, L:by[k], g:[...new Set(by[k].map(calsKey))]})).filter(c => c.g.length > 1);
 }
-const CAL_LIV = [['unita', 'Unità', '#2f7d5b'], ['gruppo', 'Gruppo', '#b0482f'], ['clan', 'Clan', '#7a3f8f'], ['sezione', 'Sezione', '#2C3E7A']];
+const CAL_LIV = [['unita', 'Unità', '#2f7d5b'], ['staff', 'Il mio staff', '#8a6d1f'], ['gruppo', 'Gruppo', '#b0482f'], ['clan', 'Clan', '#7a3f8f'], ['sezione', 'Sezione', '#2C3E7A']];
 const calsLivDi = k => CAL_LIV.find(q => q[0] === k) || CAL_LIV[1];
 // Tutti gli appuntamenti che il ruolo può vedere, in una lista sola: la parte pubblica di ogni livello (server), i piani propri o condivisi con te per intero e gli inviti.
 // Lo stesso appuntamento arriva da più parti: si tiene la versione più ricca (piano > invito > pubblico).
@@ -19050,10 +19065,16 @@ function calsTutti(){
   (C.inv || []).forEach(r => { const d1 = calsIso(r.data_da); if(d1) put({lv:r.origine, tipo:r.tipo, titolo:r.titolo, d1, d2:calsIso(r.data_a), gruppo:r.gruppo || '', unita:'', branca:'', src:'invito', modo:r.modo || '', piano:r.piano || ''}, 2); });
   (C.mine || []).forEach(({x, mio, cal}) => cal.forEach(e => { const d1 = calsIso(e.d1); if(!d1 || d1 > a2 || (calsIso(e.d2) || d1) < da) return;
     put({lv:x.tipo, tipo:e.tipo, titolo:String(e.titolo || '').trim().slice(0, 100) || 'Senza titolo', d1, d2:calsIso(e.d2) > d1 ? calsIso(e.d2) : '', gruppo:mio && x.tipo === 'gruppo' ? mioGr : '', unita:'', branca:'', src:'piano', ris:!!e.ris, modo:e.modo || '', piano:x.titolo || '', pid:x.id, mio}, 3); }));
+  (C.arch || []).forEach(({a, unit, U}) => Object.keys(U).forEach(k => { const u = U[k]; if(!u || typeof u !== 'object' || u.del || !u.id) return;
+    const ax = (u.ax && typeof u.ax === 'object') ? u.ax : {}, d1 = calsIso(ax.data); if(!d1 || d1 > a2) return;
+    const d2 = ax.durata === 'piu' && calsIso(ax.dataFine) > d1 ? calsIso(ax.dataFine) : ''; if((d2 || d1) < da) return;
+    const st = (a.meta && a.meta.mode === 'staff') || u.dest === 'staff', m = u.modello;
+    const tipo = m === 'giorno' ? 'uscita' : m === 'bivacco' ? 'bivacco' : m === 'campo' ? 'campo' : /riunione|pit/i.test(String(u.tipo || '') + ' ' + String(u.testo || '')) ? 'riunione' : 'altro';
+    put({lv:st ? 'staff' : 'unita', tipo, titolo:String(u.testo || u.tipo || '').trim().slice(0, 100) || (tipo === 'uscita' || tipo === 'bivacco' || tipo === 'campo' ? 'Uscita senza titolo' : 'Senza titolo'), d1, d2, gruppo:(SH.prof || {}).gruppo || '', unita:unit, branca:a.mio ? ((SH.prof || {}).branca || '') : '', src:'scheda', ris:!!(u.risSez || st), mio:!!a.mio}, 3); }));
   return [...out.values()].sort((a, b) => a.d1 < b.d1 ? -1 : a.d1 > b.d1 ? 1 : a.tipo < b.tipo ? -1 : a.tipo > b.tipo ? 1 : a.titolo < b.titolo ? -1 : 1);
 }
 const calsGrKey = x => (x.lv === 'gruppo' || x.lv === 'unita') ? 'g:' + String(x.gruppo || '').trim().toLowerCase() : '';
-const calsChiTxt = x => x.lv === 'sezione' ? 'Sezione' : x.lv === 'clan' ? 'Clan' : x.lv === 'unita' ? [x.unita || CAL_BN[x.branca] || 'Unità', x.gruppo ? grpLabel(x.gruppo) : ''].filter(Boolean).join(' · ') : (x.gruppo ? grpLabel(x.gruppo) : 'Gruppo');
+const calsChiTxt = x => x.lv === 'staff' ? (x.unita || 'Staff') : x.lv === 'sezione' ? 'Sezione' : x.lv === 'clan' ? 'Clan' : x.lv === 'unita' ? [x.unita || CAL_BN[x.branca] || 'Unità', x.gruppo ? grpLabel(x.gruppo) : ''].filter(Boolean).join(' · ') : (x.gruppo ? grpLabel(x.gruppo) : 'Gruppo');
 // sovrapposizioni tra gli appuntamenti che riguardano te (piani tuoi o condivisi con te, inviti): stessi giorni, appuntamenti diversi
 function calsSovrap(L){
   const P = L.filter(x => x.src !== 'pub'), out = [];
@@ -19068,7 +19089,7 @@ function calsUniHTML(){
   if(C.st === 'err') h += `<p class="sh-msg err" role="alert" style="display:block;margin:0">${E(C.msg || 'Non riesco a leggere il calendario della Sezione.')}</p>`;
   h += `<p class="sh-hint" style="margin:0">${clanSolo ? 'Come Senior vedi gli appuntamenti del Clan.' : 'Tutto ciò che ti riguarda, in un posto solo: gli appuntamenti pubblicati da Unità, Gruppi, Clan e Sezione (solo titolo, date e di chi sono), i calendari dei tuoi piani per intero e le riunioni a cui sei invitato. Accendi e spegni i livelli per vedere le sovrapposizioni o per averlo pulito.'}</p>
     <div class="pn-seg" role="group" aria-label="Anno scout">${[y - 1, y, y + 1].map(k => `<button type="button" class="pn-segb${k === y ? ' on' : ''}" aria-pressed="${k === y}" onclick="calsAnno(${k})">${E(annoScoutTxt(k))}</button>`).join('')}</div>`;
-  const T = calsTutti().filter(x => !clanSolo || x.lv === 'clan'), livs = CAL_LIV.filter(q => !clanSolo || q[0] === 'clan');
+  const T = calsTutti().filter(x => !clanSolo || x.lv === 'clan'), livs = CAL_LIV.filter(q => (!clanSolo || q[0] === 'clan') && (q[0] !== 'staff' || T.some(x => x.lv === 'staff')));
   const n = k => T.filter(x => x.lv === k).length;
   h += `<div class="pn-seg" role="group" aria-label="Livelli">${livs.map(([k, t, c]) => `<button type="button" class="pn-segb${C.liv[k] ? ' on' : ''}" id="cs-l-${k}" aria-pressed="${!!C.liv[k]}" onclick="calsLiv('${k}')"><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c};margin-right:6px"></span>${E(t)} (${n(k)})</button>`).join('')}</div>`;
   h += `<div class="pn-seg" role="group" aria-label="Come lo vedi"><button type="button" class="pn-segb${C.vista !== 'tempo' ? ' on' : ''}" id="cs-v-lista" aria-pressed="${C.vista !== 'tempo'}" onclick="calsVista('lista')">Elenco</button><button type="button" class="pn-segb${C.vista === 'tempo' ? ' on' : ''}" id="cs-v-tempo" aria-pressed="${C.vista === 'tempo'}" onclick="calsVista('tempo')">Linea del tempo</button></div>`;
@@ -19079,7 +19100,7 @@ function calsUniHTML(){
   const L = T.filter(x => C.liv[x.lv] && (C.f === 'all' || !calsGrKey(x) || calsGrKey(x) === C.f));
   const conf = calsConflitti(L.map(x => ({origine:x.lv, tipo:x.tipo, titolo:x.titolo, data_da:x.d1, gruppo:x.gruppo, unita:x.unita, branca:x.branca}))), sov = calsSovrap(L);
   if(conf.length) h += `<div class="sh-msg" role="note" style="display:block;margin:0"><b>Da guardare</b> · nello stesso fine settimana ci sono appuntamenti di Gruppi diversi. Non è un divieto: è uno spunto per sentirvi.<ul style="margin:6px 0 0;padding-left:20px">${conf.slice(0, 8).map(c => `<li>${E(giData(c.k))}: ${c.L.map(x => E(x.titolo) + ' (' + E(calsChi(x)) + ')').join(' · ')}</li>`).join('')}</ul></div>`;
-  if(sov.length) h += `<div class="sh-msg" role="note" id="cs-sov" style="display:block;margin:0"><b>Si sovrappongono</b> · tra i tuoi piani e i tuoi inviti ci sono appuntamenti negli stessi giorni.<ul style="margin:6px 0 0;padding-left:20px">${sov.map(([a, b]) => `<li>${E(a.titolo)} (${E(giData(a.d1))}) e ${E(b.titolo)} (${E(giData(b.d1))})</li>`).join('')}</ul></div>`;
+  if(sov.length) h += `<div class="sh-msg" role="note" id="cs-sov" style="display:block;margin:0"><b>Si sovrappongono</b> · tra i tuoi appuntamenti (piani, schede e inviti) ci sono giorni in comune.<ul style="margin:6px 0 0;padding-left:20px">${sov.map(([a, b]) => `<li>${E(a.titolo)} (${E(giData(a.d1))}) e ${E(b.titolo)} (${E(giData(b.d1))})</li>`).join('')}</ul></div>`;
   if(!L.length){ h += `<p class="sh-sub" style="margin:0">${livs.some(q => C.liv[q[0]]) ? 'Nessun appuntamento per ' + E(annoScoutTxt(y)) + (C.f !== 'all' ? ' con questo filtro' : '') + '. Compaiono da soli quando un piano o un’Unità segna uscite, bivacchi, campi o consigli con una data.' : 'Hai spento tutti i livelli: accendine uno.'}</p></section>`; return h; }
   if(C.vista === 'tempo') return h + calsTempoHTML(L, livs) + `</section>`;
   let cur = '';
@@ -19124,7 +19145,7 @@ function calsDraw(){
 }
 // «Tutti i calendari» dentro i progetti (29/11): sotto «Realizzare» nelle schede e nel menu dei piani. Stesso calendario della pagina Calendari, senza il suo riquadro dei piani.
 async function calsEmbedStart(){
-  const C = SH._cals = {anno:annoScoutStart(), f:'all', rows:[], inv:[], invSt:'', mine:[], st:'', msg:'', liv:{unita:true, gruppo:true, clan:true, sezione:true}, vista:'lista', emb:true, busy:true};
+  const C = SH._cals = {anno:annoScoutStart(), f:'all', rows:[], inv:[], invSt:'', mine:[], st:'', msg:'', liv:{unita:true, staff:true, gruppo:true, clan:true, sezione:true}, vista:'lista', emb:true, busy:true};
   await calsCarica(); if(SH._cals !== C) return; C.busy = false; calsRedrawEmb();
 }
 function calsEmbedHTML(kind){
@@ -19253,10 +19274,8 @@ function verbEmbHTML(ctx){
   let h = `<div class="sh-dh"><div><h1>Verbali</h1><p class="sh-sub" style="margin:4px 0 0;max-width:70ch">Le riunioni di questo progetto che puoi leggere. Il verbale si apre nella pagina Verbali, da cui torni qui.</p></div></div>`;
   if(E.st === 'old') return h + `<p class="sh-hint">I verbali saranno disponibili dopo l’aggiornamento del database (script SQL del 28 novembre «Verbali»).</p>`;
   if(E.st === 'err') return h + `<p class="sh-msg err" role="alert" style="display:block">${X(E.msg || 'Non riesco a leggere i verbali.')}</p>`;
-  const mieiT = verbTipiPer(SH.prof), scr = E.tipi.filter(k => mieiT.includes(k));
   h += `<section class="pn-card" aria-label="Verbali del progetto">`;
-  if(scr.length) h += `<div><button class="sh-btn sm" type="button" id="vbe-nuovo" onclick="verbDa('','${X(scr[0])}')">Nuovo verbale</button></div>`;
-  if(!E.rows.length) h += `<p class="sh-sub" style="margin:0">Nessun verbale per questo progetto${scr.length ? '. Scrivi il primo con «Nuovo verbale»' : ''}.</p>`;
+  if(!E.rows.length) h += `<p class="sh-sub" style="margin:0">Nessun verbale per questo progetto. I verbali si scrivono dagli eventi: apri una riunione nel calendario e scegli «Scrivi il verbale».</p>`;
   h += E.rows.map(v => `<div class="pn-row vbe-r" style="border-left:6px solid ${VERB_COL[v.tipo] || '#555'};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${X(giData(v.data))}</div><div style="min-width:0"><b>${X(v.titolo || verbTipoLab(v.tipo, v.autore_ruolo))}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${VERB_COL[v.tipo] || '#555'}">${X(verbTipoLab(v.tipo, v.autore_ruolo))}</span> · ${X(VERB_STL[v.stato] || v.stato)}${v.mio ? '' : ' · di ' + X([v.autore_nome, VERB_RL[v.autore_ruolo]].filter(Boolean).join(', '))}</div></div><button class="sh-btn sm gh" type="button" style="margin-left:auto" aria-label="Apri il verbale ${X(v.titolo || '')} del ${X(giData(v.data))}" onclick="verbDa('${X(v.id)}')">Apri</button></div>`).join('');
   return h + `</section>`;
 }
@@ -19266,9 +19285,9 @@ function verbEmbRedraw(){
   const pp = $('panel-pp'); if(pp && SH.ppv === 'verb' && pp.classList.contains('active')) pp.innerHTML = verbEmbHTML(E.ctx);
 }
 // apre la pagina Verbali (su un verbale o su un nuovo verbale) ricordando da dove si arriva
-window.verbDa = function(id, tipo){
+window.verbDa = function(id){
   SH._verbRit = SH.view === 'piano' && PN.p ? {k:'piano', id:PN.p.id} : {k:'scheda'};
-  SH._verbRitOk = true; SH._verbApri = id || ''; SH._verbNuovoTipo = id ? '' : (tipo || ''); show('verbali');
+  SH._verbRitOk = true; SH._verbApri = id || ''; show('verbali');
 };
 window.verbRitorna = function(){
   const r = SH._verbRit; SH._verbRit = null; SH._verbDir = false;
@@ -19291,27 +19310,39 @@ async function verbPage(){
   if(!SH._verbRitOk) SH._verbRit = null; SH._verbRitOk = false;
   if(!verbOk(SH.prof)){ shGoHome(); return; }
   await verbCarica(); if(SH.view !== 'verbali') return; verbDraw();
-  const ap = SH._verbApri, nt = SH._verbNuovoTipo; SH._verbApri = ''; SH._verbNuovoTipo = ''; SH._verbDir = !!SH._verbRit;
-  if(nt && verbTipiPer(SH.prof).includes(nt)){ window.verbNuovo(); if(SH._verb.ed && SH._verb.ed.tipo !== nt) window.verbSet('tipo', nt, true); }
+  const ap = SH._verbApri; SH._verbApri = ''; SH._verbDir = !!SH._verbRit;
   if(ap){ const v = SH._verb.rows.find(x => x.id === ap); if(v){ if(v.mio && v.stato !== 'approvato') window.verbModifica(ap); else window.verbApri(ap); } }
 }
 const verbRiga = v => `<div class="pn-row" style="border-left:6px solid ${VERB_COL[v.tipo] || '#555'};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${esc(giData(v.data))}</div><div style="min-width:0"><b>${esc(v.titolo || verbTipoLab(v.tipo, v.autore_ruolo))}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${VERB_COL[v.tipo] || '#555'}">${esc(verbTipoLab(v.tipo, v.autore_ruolo))}</span> · ${esc(verbModoTxt(v.modalita))} · ${esc(VERB_STL[v.stato] || v.stato)}${v.tipo === 'cos' && v.sez ? ' · aperto a tutta la Sezione' : ''}${v.mio ? '' : ' · di ' + esc([v.autore_nome, VERB_RL[v.autore_ruolo], v.tipo !== 'cos' && v.gruppo ? grpLabel(v.gruppo) : ''].filter(Boolean).join(', '))}</div></div><button class="sh-btn sm gh" type="button" style="margin-left:auto" aria-label="Apri il verbale ${esc(v.titolo || '')} del ${esc(giData(v.data))}" onclick="verbApri('${esc(v.id)}')">Apri</button></div>`;
+// righe filtrate (tipo + testo) e raggruppate per mese; il testo cerca in titolo, presenti, ordine del giorno, sintesi, decisioni, azioni e autore
+const verbNorm = t => String(t == null ? '' : t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function verbFiltra(){
+  const V = SH._verb, q = verbNorm(V.q || '').trim().split(/\s+/).filter(Boolean);
+  return V.rows.filter(v => (V.f === 'all' || v.tipo === V.f) && (!q.length || (() => { const t = verbNorm([v.titolo, v.partecipanti, v.odg, v.sintesi, v.decisioni, v.luogo, v.autore_nome, VERB_TIPI[v.tipo], (v.azioni || []).map(a => (a.cosa || '') + ' ' + (a.chi || '')).join(' ')].join(' ')); return q.every(w => t.includes(w)); })()));
+}
+function verbRowsHTML(){
+  const V = SH._verb, E = esc, p = SH.prof || {}, L = verbFiltra();
+  if(!L.length) return `<p class="sh-sub" style="margin:0" role="status">${V.rows.length ? 'Nessun verbale con questi filtri.' : 'Ancora nessun verbale. I verbali si scrivono dagli eventi: apri una riunione nel calendario del progetto e scegli «Scrivi il verbale». Qui trovi poi tutti quelli che puoi leggere.'}</p>`;
+  let h = `<p class="sh-hint" style="margin:0" role="status">${L.length} ${L.length === 1 ? 'verbale' : 'verbali'}${V.q ? ' per «' + E(V.q) + '»' : ''}</p>`, cur = '';
+  L.forEach(v => { const m = String(v.data || '').slice(0, 7);
+    if(m !== cur){ cur = m; h += `<h3 style="margin:12px 0 2px;font-size:15px">${/^\d{4}-\d{2}$/.test(m) ? E(PN_MESI_N[Number(m.slice(5, 7)) - 1].replace(/^./, c => c.toUpperCase()) + ' ' + m.slice(0, 4)) : 'Senza data'}</h3>`; }
+    h += verbRiga(v); });
+  return h + `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="sh-btn sm gh" type="button" id="vb-libro" onclick="verbLibro()">Scarica il libro dei verbali (Word, ${L.length})</button></div>`;
+}
+window.verbQ = function(v){ const V = SH._verb; if(!V) return; V.q = String(v || '').slice(0, 80); const r = $('vb-rows'); if(r) r.innerHTML = verbRowsHTML(); };
 function verbListaHTML(){
-  const V = SH._verb, E = esc, p = SH.prof || {}, y = annoScoutStart();
-  let h = `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">Verbali</h1><div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${verbTipiPer(p).length ? `<button class="sh-btn sm" type="button" onclick="verbNuovo()">Nuovo verbale</button>` : ''}${SH._verbRit ? `<button class="sh-btn sm gh" type="button" id="vb-rit" onclick="verbRitorna()">Torna al progetto</button>` : ''}<button class="sh-btn sm gh" type="button" onclick="shGoHome()">Torna ai progetti</button></div></div>`;
+  const V = SH._verb, E = esc, y = annoScoutStart();
+  let h = `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">Verbali</h1><div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">${SH._verbRit ? `<button class="sh-btn sm gh" type="button" id="vb-rit" onclick="verbRitorna()">Torna al progetto</button>` : ''}<button class="sh-btn sm gh" type="button" onclick="shGoHome()">Torna ai progetti</button></div></div>`;
   if(VERB_DEMO) h += `<div class="sh-msg err" role="note" style="display:block;margin:10px 0 0"><b>Versione di prova.</b> Usa dati inventati: finché l’iscrizione all’app è libera, chiunque si dichiari della tua Sezione può leggere ciò che condividi con la Sezione.</div>`;
-  h += `<section class="pn-card" aria-labelledby="vb-t"><h2 class="pn-h" id="vb-t">I verbali che puoi leggere</h2>`;
+  h += `<section class="pn-card" aria-labelledby="vb-t"><h2 class="pn-h" id="vb-t">L’archivio dei verbali</h2>`;
   if(V.st === 'old') return h + `<p class="sh-hint" style="margin:0">I verbali saranno disponibili dopo l’aggiornamento del database (script SQL del 28 novembre «Verbali»).</p></section>`;
   if(V.st === 'err') return h + `<p class="sh-msg err" role="alert" style="display:block;margin:0">${E(V.msg || 'Non riesco a leggere i verbali.')}</p></section>`;
-  h += `<p class="sh-hint" style="margin:0">Le riunioni degli adulti, dallo staff di Unità al Comitato di Sezione. Ognuno è letto da chi ha partecipato e da chi sta sopra, e solo da loro. <b>Integrano il libro dei verbali, non lo sostituiscono.</b> Una bozza la vedi solo tu.</p>
+  h += `<p class="sh-hint" style="margin:0">Le riunioni degli adulti, dallo staff di Unità al Comitato di Sezione. Ognuno è letto da chi ha partecipato e da chi sta sopra, e solo da loro. <b>Integrano il libro dei verbali, non lo sostituiscono.</b> Una bozza la vedi solo tu. Un verbale nasce da un evento del calendario.</p>
     <div class="pn-seg" role="group" aria-label="Anno scout">${['all', y - 1, y, y + 1].map(k => `<button type="button" class="pn-segb${V.anno === k ? ' on' : ''}" aria-pressed="${V.anno === k}" onclick="verbAnno('${k}')">${k === 'all' ? 'Tutti gli anni' : E(annoScoutTxt(k))}</button>`).join('')}</div>`;
   const tipi = [...new Set(V.rows.map(v => v.tipo))];
   if(tipi.length > 1) h += `<div class="pn-seg" role="group" aria-label="Tipo di riunione"><button type="button" class="pn-segb${V.f === 'all' ? ' on' : ''}" aria-pressed="${V.f === 'all'}" onclick="verbF('all')">Tutti</button>${tipi.map(k => `<button type="button" class="pn-segb${V.f === k ? ' on' : ''}" aria-pressed="${V.f === k}" onclick="verbF('${k}')">${E(VERB_TIPI[k] || k)}</button>`).join('')}</div>`;
-  const L = V.rows.filter(v => V.f === 'all' || v.tipo === V.f);
-  if(!L.length) return h + `<p class="sh-sub" style="margin:0">Nessun verbale${V.f !== 'all' || V.anno !== 'all' ? ' con questi filtri' : ''}. ${verbTipiPer(p).length ? 'Scrivi il primo con «Nuovo verbale».' : 'Compaiono qui quando chi ha scritto un verbale lo condivide.'}</p></section>`;
-  h += L.map(verbRiga).join('');
-  h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="sh-btn sm gh" type="button" id="vb-libro" onclick="verbLibro()">Scarica il libro dei verbali (Word, ${L.length})</button></div></section>`;
-  return h;
+  h += `<div style="max-width:420px"><label class="sh-lb" for="vb-q">Cerca nei verbali</label><input class="sh-in" type="search" id="vb-q" maxlength="80" placeholder="una parola, un nome, una decisione…" value="${E(V.q || '')}" oninput="verbQ(this.value)" autocomplete="off"></div>`;
+  return h + `<div id="vb-rows">${verbRowsHTML()}</div></section>`;
 }
 function verbDettHTML(v){
   const E = esc, T = x => E(x).replace(/\n/g, '<br>'), blocco = (t, x) => String(x || '').trim() ? `<h3 style="margin:14px 0 4px;font-size:15px">${E(t)}</h3><p style="margin:0;line-height:1.5">${T(x)}</p>` : '';
@@ -19324,12 +19355,12 @@ function verbDettHTML(v){
   h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="sh-btn sm" type="button" id="vb-word" onclick="verbWord('${E(v.id)}')">Scarica in Word</button>${v.mio && v.stato !== 'approvato' ? `<button class="sh-btn sm gh" type="button" id="vb-mod" onclick="verbModifica('${E(v.id)}')">Modifica</button>` : ''}${v.mio && v.stato === 'approvato' ? `<button class="sh-btn sm gh" type="button" id="vb-riapri" onclick="verbRiapri('${E(v.id)}')">Riapri per modificare</button>` : ''}</div></section>`;
   return h;
 }
-function verbEdHTML(){
+function verbEdHTML(inl){
   const V = SH._verb, e = V.ed, E = esc, p = SH.prof || {}, tipi = verbTipiPer(p), nuovo = !e.id;
   const ta = (k, lab, rows, ph) => `<div><label class="sh-lb" for="vb-${k}">${E(lab)}</label><textarea class="sh-in pn-ta" id="vb-${k}" rows="${rows}" maxlength="${{partecipanti:4000, odg:8000, sintesi:30000, decisioni:12000}[k]}" placeholder="${E(ph || '')}" oninput="verbSet('${k}',this.value);pnGrow(this)">${E(e[k] || '')}</textarea></div>`;
-  let h = `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${nuovo ? 'Nuovo verbale' : 'Modifica il verbale'}</h1><div style="margin-left:auto"><button class="sh-btn sm gh" type="button" id="vb-annulla" onclick="verbAnnulla()">${SH._verbDir ? 'Annulla e torna al progetto' : 'Annulla'}</button></div></div>
+  let h = (inl ? '' : `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h1 style="margin:0">${nuovo ? 'Nuovo verbale' : 'Modifica il verbale'}</h1><div style="margin-left:auto"><button class="sh-btn sm gh" type="button" id="vb-annulla" onclick="verbAnnulla()">${SH._verbDir ? 'Annulla e torna al progetto' : 'Annulla'}</button></div></div>`) + `
     ${VERB_DEMO ? `<div class="sh-msg err" role="note" style="display:block;margin:10px 0 0"><b>Versione di prova.</b> Usa dati inventati.</div>` : ''}
-    <section class="pn-card" aria-label="Verbale"><div class="sh-g2"><div><label class="sh-lb" for="vb-tipo">Che riunione è</label><select class="sh-in" id="vb-tipo" onchange="verbSet('tipo',this.value,true)"${nuovo ? '' : ' disabled'}>${tipi.map(k => `<option value="${k}"${e.tipo === k ? ' selected' : ''}>${E(verbTipoLab(k, p.ruolo))}</option>`).join('')}</select></div>
+    <section class="pn-card" aria-label="Verbale"><div class="sh-g2"><div><label class="sh-lb" for="vb-tipo">Che riunione è</label><select class="sh-in" id="vb-tipo" onchange="verbSet('tipo',this.value,true)"${nuovo && !inl ? '' : ' disabled'}>${tipi.map(k => `<option value="${k}"${e.tipo === k ? ' selected' : ''}>${E(verbTipoLab(k, p.ruolo))}</option>`).join('')}</select></div>
     <div><label class="sh-lb" for="vb-data">Data</label><input class="sh-in" type="date" id="vb-data" value="${E(e.data || '')}" onchange="verbSet('data',this.value)"></div></div>
     <p class="sh-hint" style="margin:0" id="vb-chi">Lo leggono: ${E(verbChiVede(e.tipo, p.ruolo, e.sez))}. Finché è «bozza» lo vedi solo tu.</p>
     ${['staff', 'cdg'].includes(e.tipo) ? `<div class="sh-msg err" role="note" style="display:block;margin:0"><b>Niente nomi di ragazzi o ragazze</b> se non servono davvero: scrivi i fatti e le decisioni, non le persone.</div>` : ''}
@@ -19343,17 +19374,59 @@ function verbEdHTML(){
     <div><label class="sh-lb" for="vb-stato">Stato</label><select class="sh-in" id="vb-stato" onchange="verbSet('stato',this.value,true)">${VERB_STATI.map(([k, t]) => `<option value="${k}"${e.stato === k ? ' selected' : ''}>${E(t)}</option>`).join('')}</select></div>
     ${e.stato === 'approvato' ? `<div style="max-width:260px"><label class="sh-lb" for="vb-appr">Approvato il</label><input class="sh-in" type="date" id="vb-appr" value="${E(e.approvato_il || giOggi())}" onchange="verbSet('approvato_il',this.value)"></div>` : ''}
     <div class="sh-msg" id="vb-msg" role="alert"></div>
-    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">${nuovo ? '' : `<button class="sh-btn gh" type="button" id="vb-del" onclick="verbElimina()">Elimina</button>`}<button class="sh-btn" type="button" id="vb-salva" onclick="verbSalva()">Salva il verbale</button></div></section>`;
+    <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap">${inl ? `<button class="sh-btn gh" type="button" id="vb-chiudi" onclick="verbInlChiudi()">Chiudi</button>` : ''}${nuovo ? '' : `<button class="sh-btn gh" type="button" id="vb-del" onclick="verbElimina()">Elimina</button>`}<button class="sh-btn" type="button" id="vb-salva" onclick="verbSalva()">Salva il verbale</button></div></section>`;
   return h;
 }
 function verbDraw(){
+  if(SH._verb && SH._verb.inline){ verbInlRedraw(); return; }
   const r = $('sh-root'); if(!r || SH.view !== 'verbali') return; const V = SH._verb;
   r.innerHTML = top(true) + `<main class="sh-wrap">${V.ed ? verbEdHTML() : V.det ? verbDettHTML(V.det) : verbListaHTML()}</main>`;
 }
+// ── Il verbale dentro l'evento (29/11) ──
+// Lo stato è quello della pagina Verbali (SH._verb.ed); l'editor è disegnato dentro l'evento (#vbi-host) e si ricostruisce dallo stato a ogni ridisegno del piano o della scheda.
+// Un verbale nasce solo da un evento: «kind» è 'piano' (evento del calendario di un piano) o 'usc' (riunione di staff / pit stop nella scheda).
+function verbAdapter(kind, ref){
+  if(kind === 'usc') return typeof window.uscVerbAd === 'function' ? window.uscVerbAd(ref) : null;
+  const e = PN.d && (PN.d.cal || []).find(x => x.id === ref); if(!e) return null;
+  return {kind:'piano', ref, tipo:pnCalVerbTipo(e), titolo:e.titolo || pnCalTipoLab(e.tipo), data:e.d1 || '', modalita:e.modo === 'online' ? 'online' : 'presenza',
+    partecipanti:(Array.isArray(e.inv) ? e.inv : []).join(', ').slice(0, 4000), verb:e.verb || '', setVerb:v => { if(v) e.verb = v; else delete e.verb; pnTouch(); return pnFlush(); }};
+}
+const verbInlOn = (kind, ref) => { const V = SH._verb; return !!(V && V.inline && V.ed && V.inline.kind === kind && V.inline.ref === ref); };
+function verbInlRedraw(){
+  const V = SH._verb; if(!V || !V.inline) return;
+  const h = $('vbi-host'); if(h && V.ed){ h.innerHTML = verbEdHTML(true); return; }
+  if(V.inline.kind === 'piano'){ if(SH.view === 'piano') pnRender(); } else if(typeof window.uscRe === 'function') window.uscRe();
+}
+function verbEvHTML(kind, ref){
+  const ad = verbAdapter(kind, ref); if(!ad || !ad.tipo) return '';
+  const E = esc, ok = verbTipiPer(SH.prof).includes(ad.tipo);
+  if(!ok) return '';
+  if(verbInlOn(kind, ref)) return `<div id="vbi-host" class="vbi" style="margin-top:8px">${verbEdHTML(true)}</div>`;
+  if(!ad.data) return `<p class="sh-hint" style="margin:6px 0 0">Fissa la data per poter scrivere il verbale.</p>`;
+  return `<div style="margin-top:6px"><button class="sh-btn sm gh" type="button" id="vbi-${kind}-${E(ref)}" onclick="verbEvApri('${kind}','${E(ref)}')">${ad.verb ? 'Apri il verbale' : 'Scrivi il verbale'}</button><span class="sh-hint" style="margin-left:8px">${E(VERB_TIPI[ad.tipo] || 'Verbale')}${ad.verb ? '' : ': parte con data, titolo e invitati già scritti'}</span></div>`;
+}
+window.verbEvHTML = verbEvHTML;
+window.verbEvApri = async function(kind, ref){
+  const ad = verbAdapter(kind, ref); if(!ad || !ad.tipo || !ad.data) return;
+  const V0 = SH._verb;
+  if(V0 && V0.inline && V0.ed && V0.ed.sporco && !confirm('Hai un verbale aperto con modifiche non salvate. Lo chiudo senza salvare?')) return;
+  const V = SH._verb = {anno:'all', f:'all', rows:[], st:'ok', msg:'', det:null, ed:null, err:'', inline:{kind, ref}};
+  let v = null;
+  if(ad.verb){ try{ v = (await VERB.lista(null)).find(x => x.id === ad.verb) || null; }catch(er){ clToast(verbErr(er)); V.inline = null; return; } }
+  if(v && (!v.mio || v.stato === 'approvato')){ V.inline = null; window.verbDa(v.id); return; }   // di altri o approvato: si legge nella pagina Verbali (da lì si può riaprire)
+  V.ed = v ? JSON.parse(JSON.stringify(Object.assign({}, v, {prossima:v.prossima || '', approvato_il:v.approvato_il || '', azioni:Array.isArray(v.azioni) ? v.azioni : []})))
+           : {id:'', tipo:ad.tipo, titolo:ad.titolo, data:ad.data, modalita:ad.modalita, luogo:'', partecipanti:ad.partecipanti, odg:'', sintesi:'', decisioni:'', azioni:[], prossima:'', stato:'bozza', approvato_il:'', sez:false};
+  verbInlRedraw(); verbPersCarica();
+  setTimeout(() => { const f = $('vb-sintesi') || $('vb-titolo'); if(f){ try{ f.focus(); }catch(er){} } }, 60);
+};
+function verbInlFine(){ const V = SH._verb; if(!V) return; V.ed = null; const k = V.inline; verbInlRedrawFine(k); V.inline = null; }
+function verbInlRedrawFine(k){ if(k && k.kind === 'piano'){ if(SH.view === 'piano') pnRender(); } else if(typeof window.uscRe === 'function') window.uscRe(); }
+window.verbInlChiudi = function(){ const V = SH._verb; if(!V || !V.inline) return; if(V.ed && V.ed.sporco && !confirm('Chiudere senza salvare le modifiche?')) return; verbInlFine(); };
 window.verbAnno = async function(k){ const V = SH._verb; if(!V) return; V.anno = k === 'all' ? 'all' : Number(k); V.f = 'all'; await verbCarica(); verbDraw(); };
 window.verbF = function(k){ if(!SH._verb) return; SH._verb.f = k; verbDraw(); };
 window.verbBack = async function(){ const V = SH._verb; if(!V) return; V.det = null; V.ed = null; await verbCarica(); verbDraw(); };
 window.verbApri = function(id){ const V = SH._verb; const v = V && V.rows.find(x => x.id === id); if(!v) return; V.det = v; V.ed = null; verbDraw(); window.scrollTo(0, 0); };
+// Non c'è più un pulsante: un verbale nasce solo dall'evento (verbEvApri). La funzione resta per provare l'editor nei test.
 window.verbNuovo = function(){
   const V = SH._verb, p = SH.prof || {}, t = verbTipiPer(p); if(!V || !t.length) return;
   V.det = null; V.ed = {id:'', tipo:t[0], titolo:'', data:giOggi(), modalita:'presenza', luogo:'', partecipanti:'', odg:'', sintesi:'', decisioni:'', azioni:[], prossima:'', stato:'bozza', approvato_il:'', sez:false}; verbDraw(); window.scrollTo(0, 0);
@@ -19395,14 +19468,18 @@ window.verbSalva = async function(){
   const titolo = String(e.titolo || '').trim() || (verbTipoLab(e.tipo, (SH.prof || {}).ruolo) + ' del ' + giData(e.data));
   b.disabled = true;
   try{
-    const id = await VERB.salva(Object.assign({}, e, {titolo})); await verbCarica();
+    const id = await VERB.salva(Object.assign({}, e, {titolo}));
+    if(V.inline){ const ad = verbAdapter(V.inline.kind, V.inline.ref); if(ad && ad.verb !== id) await ad.setVerb(id); verbInlFine(); clToast('Verbale salvato.'); return; }
+    await verbCarica();
     V.ed = null; V.det = V.rows.find(x => x.id === id) || null; verbDraw(); window.scrollTo(0, 0); clToast('Verbale salvato.');
   }catch(x){ b.disabled = false; err(verbErr(x)); }
 };
 window.verbElimina = async function(){
   const V = SH._verb, e = V && V.ed; if(!e || !e.id) return;
   if(!confirm('Eliminare questo verbale? Non si può annullare.')) return;
-  try{ await VERB.elimina(e.id); V.ed = null; V.det = null; await verbCarica(); verbDraw(); clToast('Verbale eliminato.'); }
+  try{ await VERB.elimina(e.id);
+    if(V.inline){ const ad = verbAdapter(V.inline.kind, V.inline.ref); if(ad && ad.verb === e.id) await ad.setVerb(''); verbInlFine(); clToast('Verbale eliminato.'); return; }
+    V.ed = null; V.det = null; await verbCarica(); verbDraw(); clToast('Verbale eliminato.'); }
   catch(x){ const m = $('vb-msg'); if(m){ m.className = 'sh-msg err'; m.textContent = verbErr(x); } }
 };
 // Word: un verbale, oppure il libro dei verbali (tutti quelli dell’elenco con i filtri attuali, dal più vecchio)
@@ -21038,27 +21115,8 @@ function pnCalVerbTipo(e){
 }
 function pnCalVerbHTML(e){
   const tipo = pnCalVerbTipo(e); if(!tipo || !pnTutto()) return '';
-  const id = esc(e.id);
-  if(!e.d1) return `<p class="sh-hint" style="margin:6px 0 0">Fissa la data per poter scrivere il verbale.</p>`;
-  return `<div style="margin-top:6px"><button class="sh-btn sm gh" type="button" id="pn-cev-${id}" onclick="pnCalVerbale('${id}')">${e.verb ? 'Apri il verbale' : 'Scrivi il verbale'}</button><span class="sh-hint" style="margin-left:8px">${esc(VERB_TIPI[tipo] || 'Verbale')}${e.verb ? '' : ': parte da una bozza con data, titolo e invitati'}</span></div>`;
+  return verbEvHTML('piano', e.id);
 }
-let PN_VB_BUSY = false;
-window.pnCalVerbale = async function(id){
-  const e = (PN.d.cal || []).find(x => x.id === id); if(!e || !pnTutto() || PN_VB_BUSY) return;
-  const tipo = pnCalVerbTipo(e); if(!tipo) return;
-  if(!e.d1){ clToast('Fissa prima la data della riunione.'); return; }
-  PN_VB_BUSY = true;
-  try{
-    let vid = e.verb || '';
-    if(vid){ const L = await VERB.lista(null); if(!L.some(v => v.id === vid)) vid = ''; }   // cancellato o non più leggibile: se ne scrive uno nuovo
-    if(!vid){
-      vid = await VERB.salva({id:'', tipo, titolo:e.titolo || pnCalTipoLab(e.tipo), data:e.d1, modalita:e.modo === 'online' ? 'online' : 'presenza', luogo:'', partecipanti:(Array.isArray(e.inv) ? e.inv : []).join(', ').slice(0, 4000), odg:'', sintesi:'', decisioni:'', azioni:[], prossima:'', stato:'bozza', approvato_il:'', sez:false});
-      e.verb = vid; pnTouch(); await pnFlush();
-    }
-    SH._verbApri = vid; show('verbali');
-  }catch(er){ clToast(verbErr(er)); }
-  finally{ PN_VB_BUSY = false; }
-};
 // Invitati: persone degli organi del piano (le tabelle di «Chi fa parte»); restano nel piano, non salgono al calendario della Sezione
 const pnPerTutte = () => { const seen = new Set(), out = []; (PN_PER_ORGANI[PN.p.tipo] || []).forEach(([org]) => pnPerRighe(org).forEach(r => { const k = r.mail || ('n:' + r.nome.toLowerCase()); if(r.nome && !seen.has(k)){ seen.add(k); out.push(r); } })); return out; };
 function pnCalInvHTML(e, dis){
@@ -22301,7 +22359,7 @@ function subHTML(inSheet){
   const sc = subCur();
   return `<div class="sh-sub" role="group" aria-label="Sezione 1">` + SUB1.map(x => `<button type="button" class="sh-si sh-ss${sc === x[0] ? ' on' : ''}" data-sub="${x[0]}" ${sc === x[0] ? 'aria-current="page"' : ''} onclick="${inSheet ? 'shSheetClose();' : 'shDrawer(false);'}shSub('${x[0].split(':')[0]}','${x[0].split(':')[0] === '1b' ? (x[0].split(':')[1] || '') : ''}','${x[0].split(':')[0] === '1a' ? (x[0].split(':')[1] || '') : ''}')"><span>${esc(x[1])}</span></button>`).join('') + `</div>`;
 }
-function navCond(i){ if(i.cond === 'verb'){ try{ return typeof window.verbEmbHTML === 'function' && !window.BRO && !(CL && CL.ctx && CL.ctx.ruolo) && !!String((SH.prof || {}).sezione || '').trim(); }catch(e){ return false; } } if(i.cond === 'cals'){ try{ return typeof window.calSezOk === 'function' && window.calSezOk(SH.prof) && !window.BRO; }catch(e){ return false; } } if(i.cond === 'sez'){ try{ return cgCds() && !window.BRO && !(CL && CL.ctx && CL.ctx.ruolo); }catch(e){ return false; } } if(i.cond === 'owner'){ try{ return !(CL && CL.ctx && CL.ctx.ruolo); }catch(e){ return true; } } if(i.cond === 'cdu'){ try{ const rl = CL && CL.ctx && CL.ctx.ruolo; return (!rl || rl === 'cotitolare') && !window.BRO && MODE === 'giovani' && !isPP() && (rl === 'cotitolare' || /^(cu|vcu)$/.test((SH.prof || {}).ruolo || '') || !!unitaOf()); }catch(e){ return false; } } if(i.cond === 'back'){ try{ return !!(scheda && scheda.staffDi); }catch(e){ return false; } } if(i.cond === 'prev'){ try{ return !!SH._prev; }catch(e){ return false; } } if(i.cond === 'conf'){ try{ return gSteps().some(x => x[0] === '1s'); }catch(e){ return false; } } return true; }
+function navCond(i){ if(i.cond === 'verb'){ try{ return typeof window.verbEmbHTML === 'function' && !window.BRO && !(CL && CL.ctx && CL.ctx.ruolo) && !!String((SH.prof || {}).sezione || '').trim(); }catch(e){ return false; } } if(i.cond === 'cals'){ try{ return typeof window.calSezOk === 'function' && window.calSezOk(SH.prof); }catch(e){ return false; } } if(i.cond === 'sez'){ try{ return cgCds() && !window.BRO && !(CL && CL.ctx && CL.ctx.ruolo); }catch(e){ return false; } } if(i.cond === 'owner'){ try{ return !(CL && CL.ctx && CL.ctx.ruolo); }catch(e){ return true; } } if(i.cond === 'cdu'){ try{ const rl = CL && CL.ctx && CL.ctx.ruolo; return (!rl || rl === 'cotitolare') && !window.BRO && MODE === 'giovani' && !isPP() && (rl === 'cotitolare' || /^(cu|vcu)$/.test((SH.prof || {}).ruolo || '') || !!unitaOf()); }catch(e){ return false; } } if(i.cond === 'back'){ try{ return !!(scheda && scheda.staffDi); }catch(e){ return false; } } if(i.cond === 'prev'){ try{ return !!SH._prev; }catch(e){ return false; } } if(i.cond === 'conf'){ try{ return gSteps().some(x => x[0] === '1s'); }catch(e){ return false; } } return true; }
 function navGroups(){ const gs = []; navItems().forEach(i => { if(i.g) gs.push({g:i.g, items:[]}); else { if(!gs.length) gs.push({g:null, items:[]}); gs[gs.length - 1].items.push(i); } }); return gs; }
 function groupOf(id){ const G = navGroups().find(x => x.items.some(i => i.id === id)); return G ? G.g : null; }
 SH._gt = SH._gt || {};

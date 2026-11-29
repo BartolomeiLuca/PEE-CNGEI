@@ -62,7 +62,7 @@ S = await mk('snr'); await apri(S);
 ok(JSON.stringify(await righe(S)) === JSON.stringify(['Consiglio di Clan']) && await S.ev(() => /Come Senior vedi gli appuntamenti del Clan/.test(document.body.textContent)), 'Senior: solo gli appuntamenti del Clan');
 await S.pa.ctx.close();
 // ── Capo Unità, Tesoriere, Coordinatore: leggono ──
-for(const k of ['cu', 'tes', 'coords']){ S = await mk(k); await apri(S); ok((await righe(S)).length === 7, k + ': legge il calendario della Sezione'); await S.pa.ctx.close(); }
+for(const k of ['cu', 'tes', 'coords']){ S = await mk(k); await apri(S); const rr = await righe(S); ok(rr.length === (k === 'cu' ? 9 : 7) && (k !== 'cu' || (rr.includes('Uscita riservata') && rr.includes('Riunione'))) && (k === 'cu' || (!rr.includes('Uscita riservata') && !rr.includes('Riunione'))), k + ': legge il calendario della Sezione' + (k === 'cu' ? ' più i propri eventi riservati e di staff' : '') + ' ' + JSON.stringify(rr)); await S.pa.ctx.close(); }
 // ── Volontario: nessuna card ──
 S = await mk('vol'); ok(await S.ev(() => !/Calendari/.test((document.getElementById('sh-piani') || {}).textContent || '')), 'Adulto in formazione: nessun calendario della Sezione in home'); await S.pa.ctx.close();
 // ── database non aggiornato ──

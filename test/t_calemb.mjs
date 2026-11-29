@@ -59,13 +59,11 @@ ok(await S.ev(() => !!document.getElementById('pn-sb-vbl')), 'piano: voce «Verb
 await S.ev(() => pnSez('vbl')); await sleep(2000);
 let t = await S.ev(() => document.getElementById('sh-root').textContent);
 ok(/Consiglio di dicembre/.test(t) && !/Staff del Commissario/.test(t), 'nel Progetto di Sezione: solo i verbali di Sezione (non lo staff)');
-ok(await S.ev(() => !!document.getElementById('vbe-nuovo')), 'pulsante «Nuovo verbale»');
+ok(await S.ev(() => !document.getElementById('vbe-nuovo') && !/Nuovo verbale/.test(document.getElementById('sh-root').innerText)), 'niente «Nuovo verbale»: i verbali nascono dagli eventi');
 await S.ev(() => document.querySelector('.vbe-r button').click()); await sleep(2500);
 ok(await S.ev(() => SH.view === 'verbali' && SH._verb.ed && SH._verb.ed.id === 'v-1' && /torna al progetto/.test(document.getElementById('vb-annulla').textContent)), 'l’apertura porta al verbale (bozza propria: editor), con «Annulla e torna al progetto»');
 await S.ev(() => document.getElementById('vb-annulla').click()); await sleep(3500);
 ok(await S.ev(() => SH.view === 'piano' && PN.sez === 'vbl' && /Consiglio di dicembre/.test(document.getElementById('sh-root').textContent)), '«Torna al progetto» riporta all’elenco dei verbali del piano');
-await S.ev(() => document.getElementById('vbe-nuovo').click()); await sleep(2500);
-ok(await S.ev(() => SH.view === 'verbali' && SH._verb.ed && !SH._verb.ed.id && SH._verb.ed.tipo === 'cosez'), 'nuovo verbale: editor aperto sul tipo giusto');
 await S.pa.ctx.close();
 // Scheda dello staff/CU: solo staff
 S = await mk('cds'); S.P.on('pageerror', x => errs.push(x.message));

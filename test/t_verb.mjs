@@ -120,7 +120,7 @@ const S = await mk('snr'); S.P.on('pageerror', e => errs.push('snr: ' + e.messag
 await sleep(1000);
 ok(await S.ev(() => !!document.querySelector('[onclick="verbOpen()"]')), 'Senior (giovane del Clan) di una Sezione: scheda Verbali presente');
 await S.ev(() => verbOpen()); await sleep(1200);
-ok(await S.ev(() => /I verbali che puoi leggere/i.test(document.body.innerText)), 'Senior: apre la pagina dei verbali');
+ok(await S.ev(() => /L’archivio dei verbali/i.test(document.body.innerText)), 'Senior: apre la pagina dei verbali');
 ok(!/Consiglio di Gruppo di dicembre/.test(await body(S)) && !/Staff di giugno/.test(await body(S)), 'Senior: non legge CdG né staff di Unità');
 await S.pa.ctx.close();
 // ── 28/11 sera: COS dalla tabella «Chi fa parte» del Progetto di Sezione; Tesoriere e membri in sola lettura ──
