@@ -7,7 +7,8 @@ process.env.SITE = process.env.SITE || '/tmp/site_sh';
 const base = (await serve()) + 'anteprima/';
 const br = await launch(engine); const db = new FakeDB();
 const U = {}; const prof = (k, nome, ruolo) => { U[k] = db.addUser(k + '@x.it', 'password123', nome); db.t.pee_profili.push({user_id:U[k].id, nome, ruolo, branca:'', sezione:'Pesaro', gruppo:'Pesaro 1', area_rcdf:'altoadriatico', dashboard:{}}); };
-prof('luca', 'Luca Titolare', 'cg'); prof('vera', 'Vera Vice', 'vcg');
+// 29/11: il Progetto di Sezione lo scrive il Commissario (un Capo Gruppo lo aprirebbe in sola lettura)
+prof('luca', 'Luca Titolare', 'cds'); prof('vera', 'Vera Vice', 'vcg');
 const ob = (id, t, aree) => ({id, testo:t, aree, origine:'', rif:'', ricadute:false});
 const az = (id, o, t, x) => Object.assign({id, ob:o, testo:t, inizio:1, verifica:'ogni', indicatore:'', chi:['cdg'], ref:'', stato:'da_iniziare', genitori:false}, x || {});
 const dati = x => Object.assign({v:1, titolareNome:'Luca', analisi:[], swot:null, obiettivi:[ob('o1', 'Più famiglie nel Gruppo', ['educativa'])], azioni:[az('a1', 'o1', 'Serate con le famiglie', {mese:'2027-03', tipo:'cont', fine:'2027-06', stato:'in_corso', step:'cdg'})], uniti:[], spunti:[], spg:[], delibera:{data:'', luogo:''}}, x);

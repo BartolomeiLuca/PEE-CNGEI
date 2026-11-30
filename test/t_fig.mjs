@@ -55,7 +55,7 @@ async function scegli(P, ruolo){ await P.evaluate(r => { const i = document.quer
     ok(await until(async () => await P.$('.sh-prof-line')), nome + ': compare la home');
     const t = await P.evaluate(() => document.querySelector('.sh-prof-line').textContent);
     ok(t.includes(nome) && (!att.cosw || /Comitato di Sezione/.test(t)), nome + ': la riga del profilo dice «' + t.replace(/\s+/g, ' ').slice(0, 90) + '»');
-    const nuovaFig = ['vcg', 'vcds', 'pres', 'tes', 'coords', 'snr', 'senior'].includes(ruolo);
+    const nuovaFig = ['vcg', 'coords'].includes(ruolo); // gli altri hanno ormai i Calendari: niente «in preparazione»
     const home = await P.evaluate(() => document.body.innerText);
     ok(nuovaFig ? /in preparazione/.test(home) : !/in preparazione/.test(home), nome + ': avviso «in preparazione» ' + (nuovaFig ? 'presente' : 'assente'));
     // rientro: il profilo si riapre con le stesse scelte

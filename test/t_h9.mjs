@@ -31,7 +31,7 @@ const va = await ev(() => { const x = SITUAZIONI_STAFF.find(x => x.attivita.some
 await ev(([a, b]) => { window._pfL = [b, 'Check-in narrativo']; pfAddS(0); }, va); await sleep(300);
 await ev(() => { window._pfL = ['Check-in narrativo']; pfAddS(0); }); await sleep(300);
 await ev(() => pfOwn()); await sleep(400);
-await P.fill('.pf-c >> nth=2 >> .pf-t', 'La mia serata sul metodo'); await P.fill('.pf-c >> nth=2 >> .gr-f >> nth=0 >> textarea', 'Capire come usiamo gli strumenti'); await sleep(300);
+await P.fill('.pf-c >> nth=2 >> .pf-t', 'La mia serata sul metodo'); await P.fill(".pf-c >> nth=2 >> textarea[oninput*=\"'obiettivo'\"]", 'Capire come usiamo gli strumenti'); await sleep(300);
 s = await ev(() => ({n: scheda.pf.length, own: scheda.pf[2].nome, ob: scheda.pf[2].obiettivo}));
 ok(s.n === 3 && s.own === 'La mia serata sul metodo' && /strumenti/.test(s.ob), 'attività dal paniere (anche verifica/autovalutazione) e una mia nuova');
 await ev(() => pfMove(scheda.pf[2].id, -1)); await sleep(300);

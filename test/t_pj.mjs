@@ -48,6 +48,7 @@ ok(!sR && uR && (uR.data.STAFF_MEMBERS||[]).length === 1 && Object.values(uR.dat
 // 5. collaboratore: avvia lo staff nel proprio archivio
 const pb = await person(br, db); await loginAs(pb.page, base, B); await sleep(800);
 db.t.pee_membri.push({id:'mm1', archivio_id:ex.id, email:'bruno@x.it', owner_email:'Anna Rossi (anna@x.it)', ruolo:'collaboratore', created_at:new Date().toISOString(), visto_il:new Date().toISOString()});
+await sleep(400); // la lettura dei membri è condivisa per 0,3 s (dal 28/11): una riga inserita direttamente nel database, senza passare dall’app, aspetta che scada
 await ev(pb.page, id => clOpenShared(id), ex.id); await sleep(3500);
 ok(await ev(pb.page, () => CL.ctx && CL.ctx.ruolo === 'collaboratore'), 'Bruno nel progetto di Anna come collaboratore');
 await toMode(pb.page, 'staff');
