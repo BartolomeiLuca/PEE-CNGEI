@@ -18969,13 +18969,13 @@ function pnTipoCrea(p){
   if(r === 'coords') return 'clan';
   return '';
 }
-// 29/11: un piano che il ruolo attuale non scrive più (es. il Capo Gruppo che è diventato Commissario) resta leggibile ma non si modifica: nessun dato perso, si riapre con il ruolo giusto.
+// 29/11: un piano che il ruolo attuale non scrive più (es. il Capo Gruppo che è diventato Commissario) resta leggibile ma non si modifica: nessun dato perso, si riapre con il ruolo giusto. 30/11: vale solo per chi ne è titolare; chi è stato invitato come co-titolare lavora sul piano a pieno titolo, qualunque sia il suo ruolo (es. un Capo Unità che affianca il Capo Gruppo).
 function pnRuoloEff(p){
   const r = p && p.ruolo || 'lettore', pr = String((SH.prof || {}).ruolo || '');
-  if((r === 'titolare' || r === 'cotitolare') && pr && !['cos', 'volontario'].includes(pr) && pnTipoCrea(SH.prof) !== p.tipo) return 'lettore';
+  if(r === 'titolare' && pr && !['cos', 'volontario'].includes(pr) && pnTipoCrea(SH.prof) !== p.tipo) return 'lettore';
   return r;
 }
-const pnRoTipo = p => !!p && (p.ruolo === 'titolare' || p.ruolo === 'cotitolare') && pnRuoloEff(p) === 'lettore';
+const pnRoTipo = p => !!p && p.ruolo === 'titolare' && pnRuoloEff(p) === 'lettore';
 const PN_PER = {gruppo:'Per il Gruppo', sezione:'Per la Sezione', clan:'Per il Clan'};
 const PN_INTRO = {gruppo:'Il Piano di Gruppo riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Qui lo scrivi con il Consiglio di Gruppo. Quando lo deliberi lo leggono, in sola lettura, gli adulti del Gruppo (Capo Gruppo, Vice, Capi Unità, Vice e Senior in Servizio).',
   sezione:'Il Progetto di Sezione riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Quando lo deliberi lo legge tutta la Sezione, e i Gruppi ne leggono gli obiettivi e possono portarli nel loro Piano.',
@@ -26556,11 +26556,10 @@ function pfHTML(){
       <div class="pf-acts"><button type="button" class="btn-ghost" onclick="pfDocx('${x.id}')">Scarica il Word di questa attività</button></div></section>`; };
   const pan = pfExplorer(L, can, cg, rec, used);
   return `<div class="sh-dh"><div><h1>Percorso formativo</h1><p class="sh-sub" style="margin:4px 0 0;max-width:70ch">${cg ? 'Come formare gli adulti del Gruppo nel corso dell’anno: scegli le attività dal paniere o scrivine di tue, mettile in ordine di priorità e collocale negli eventi per gli adulti.' : 'Come far crescere lo staff nel corso dell’anno: scegli le attività dal paniere (quelle «consigliate» partono dai percorsi meno presenti nello staff) o scrivine di tue, mettile in ordine di priorità e collocale negli eventi dello staff.'} Le attività più in alto sono le più importanti.</p></div></div>
-    <div class="anv-act"><button type="button" class="btn-ghost" onclick="facGuideOpen()">Per chi conduce la verifica dello staff</button><button type="button" class="btn-ghost" onclick="pfDocx()">Scarica il Word del percorso formativo</button></div>
+    <div class="anv-act">${can ? `<button type="button" class="sh-btn" onclick="pfOwn()">+ Una mia attività nuova</button>` : ''}<button type="button" class="btn-ghost" onclick="facGuideOpen()">Per chi conduce la verifica dello staff</button><button type="button" class="btn-ghost" onclick="pfDocx()">Scarica il Word del percorso formativo</button></div>
     <a class="pf-jump" href="#pf-mine" onclick="document.getElementById('pf-mine').scrollIntoView({behavior:'smooth',block:'start'});return false">Il tuo percorso: <b>${L.length}</b> ${L.length === 1 ? 'attività' : 'attività'} ↓</a>
     <div class="pf-cols"><div class="pf-left">${pan}</div>
-    <aside class="pf-right" id="pf-mine" aria-label="Il tuo percorso"><h2 class="pf-rh2">Il tuo percorso <span>${L.length}</span></h2>${can ? `<div class="pf-ownb"><button type="button" class="sh-btn" onclick="pfOwn()">+ Una mia attività nuova</button></div>` : ''}
-    ${L.length ? L.map(card).join('') : `<section class="sh-card2 wide"><p class="sh-sub" style="margin:0">È ancora vuoto: scegli un’attività dalle proposte a sinistra, oppure scrivine una tua.</p></section>`}</aside></div>
+    <aside class="pf-right" id="pf-mine" aria-label="Il tuo percorso"><h2 class="pf-rh2">Il tuo percorso <span>${L.length}</span></h2>    ${L.length ? L.map(card).join('') : `<section class="sh-card2 wide"><p class="sh-sub" style="margin:0">È ancora vuoto: scegli un’attività dalle proposte a sinistra, oppure scrivine una tua.</p></section>`}</aside></div>
     `;
 }
 function pfRe(){ const p = $('panel-pp'); if(p && SH.ppv === 'pf' && p.classList.contains('active')) p.innerHTML = pfHTML(); }
