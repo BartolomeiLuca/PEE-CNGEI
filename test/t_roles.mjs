@@ -37,26 +37,28 @@ await sleep(800);
 ok(await pa.page.isVisible('#prog-mode'), '9. «Come programmi?» in testa alla 1.1');
 await pa.page.click('#prog-mode >> text=Programmazione condivisa');
 await sleep(800);
-const pm = await ev(pa.page, () => ({p: scheda.pp.prog, mv: !!(scheda.mv && scheda.mv.on), chk: document.querySelectorAll('#staff-tab .st-chk').length, me: document.querySelectorAll('#staff-tab .st-sh.me').length}));
+const pm = await ev(pa.page, () => ({p: scheda.pp.prog, mv: !!(scheda.mv && scheda.mv.on), chk: document.querySelectorAll('#staff-tab .st-acc').length, me: document.querySelectorAll('#staff-tab .st-sh.me').length}));
 ok(pm.p === 'cond' && pm.mv, '9. condivisa: si accende anche l’osservazione condivisa della 1.2');
 ok(pm.chk === 4 && pm.me === 1, '9. spunta a sinistra di ogni persona (4) e «tu» sulla propria riga');
 // email sbagliata → casella rossa
-await pa.page.locator('#staff-tab .st-chk').nth(3).click();
+await pa.page.locator('#staff-tab .st-acc').nth(3).click();
 await sleep(400);
 ok(await pa.page.isVisible('#staff-tab .st-bad'), '11. email sbagliata: casella rossa «Controlla l’email»');
-const chk3 = await pa.page.locator('#staff-tab .st-chk').nth(3).isChecked();
-ok(!chk3, '11. la spunta non resta');
+const chk3 = await pa.page.evaluate(() => !!document.querySelector('.sp-chk'));
+ok(!chk3, '11. con l’email sbagliata non si apre «Condividi con lo staff»');
 // invito di Bruno come collaboratore, Carla lettrice, Dario co-titolare
+const RK = {'Co-titolare':'cotitolare','Collaboratore':'collaboratore','Lettore':'lettore'};
 async function share(i, ruolo){
-  await pa.page.locator('#staff-tab .st-chk').nth(i).check();
-  await pa.page.waitForSelector('#g-modal.show');
-  await pa.page.click(`#g-modal >> text=${ruolo}`);
-  await sleep(700);
-  await ev(pa.page, () => modalClose());
+  await pa.page.locator('#staff-tab .st-acc').nth(i).click();
+  await pa.page.waitForSelector('.sp-chk:checked', {timeout:8000});
+  await pa.page.evaluate(r => { const c = document.querySelector('.sp-chk:checked'); const s = document.getElementById('sp-ru-' + c.dataset.i); if(s) s.value = r; }, RK[ruolo]);
+  await pa.page.evaluate(() => clStaffBulk());
+  await sleep(1500);
+  await pa.page.evaluate(() => { try{ clClose(); }catch(e){} try{ gGo('1a'); }catch(e){} }); await sleep(600);
 }
 await share(0, 'Collaboratore'); await share(1, 'Lettore'); await share(2, 'Co-titolare');
 const lbl = await ev(pa.page, () => [...document.querySelectorAll('#staff-tab .st-shl')].map(e => e.textContent));
-ok(JSON.stringify(lbl) === JSON.stringify(['titolare','condiviso · collaboratore','condiviso · lettore','condiviso · co-titolare']), '9. nella riga «condiviso · ruolo»: ' + JSON.stringify(lbl));
+ok(JSON.stringify(lbl) === JSON.stringify(['titolare','ha accesso · collaboratore','ha accesso · lettore','ha accesso · co-titolare']), '9. nella riga «ha accesso · ruolo»: ' + JSON.stringify(lbl));
 ok(db.t.pee_membri.length === 3, '9. tre inviti nel database');
 const pid = saved.id;
 

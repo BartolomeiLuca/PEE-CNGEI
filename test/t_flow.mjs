@@ -58,7 +58,7 @@ const ov = await ev(() => { const b = document.querySelector('#cl-ov .cl-box').g
 ok(ov, 'archivio dentro lo schermo');
 await ev(() => clClose());
 await ev(() => { gGo('1a'); progSet('cond'); }); await sleep(800);
-const st = await ev(() => document.querySelectorAll('#staff-tab .st-chk').length);
+const st = await ev(() => document.querySelectorAll('#staff-tab .st-acc').length);
 ok(st > 0, 'tabella dello staff con le spunte di condivisione');
 ok(!pa.errors.length, 'nessun errore JS' + (pa.errors.length ? ': ' + pa.errors.slice(0, 3).join(' | ') : ''));
 const f = summary(); await br.close(); process.exit(f ? 1 : 0);

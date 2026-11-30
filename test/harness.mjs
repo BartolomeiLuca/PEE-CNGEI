@@ -27,7 +27,7 @@ let clock = Date.parse('2026-10-12T10:00:00Z');
 const now = () => new Date(clock += 1000).toISOString();
 
 export class FakeDB {
-  constructor(){ this.users = []; this.t = {pee_archivi:[], pee_membri:[], pee_versioni:[], pee_suggerimenti:[], pee_gruppi:[], pee_cambi_email:[], pee_archivio_nazionale:[], pee_profili:[], pee_giri:[], pee_giri_dest:[], pee_giri_rev:[], pee_giri_msg:[], pee_revisioni:[], pee_revisioni_punto:[], pee_piani:[], pee_piani_membri:[], pee_piani_versioni:[], pee_piani_giri:[], pee_piani_contributi:[], pee_piani_giri_persona:[], pee_piani_voci_anonime:[], pee_piani_giri_registro:[], pee_verbali:[], pee_staff_consensi:[]}; this.sql14 = false; this.ammessi = ['luca.bartolomei@cngei.it']; this.revAperto = false; this.pages = new Set(); this.mails = []; this.presence = {}; this.log = []; }
+  constructor(){ this.sqlPE = process.env.SQLPE === '1'; this.users = []; this.t = {pee_archivi:[], pee_membri:[], pee_versioni:[], pee_suggerimenti:[], pee_gruppi:[], pee_cambi_email:[], pee_archivio_nazionale:[], pee_profili:[], pee_giri:[], pee_giri_dest:[], pee_giri_rev:[], pee_giri_msg:[], pee_revisioni:[], pee_revisioni_punto:[], pee_piani:[], pee_piani_membri:[], pee_piani_versioni:[], pee_piani_giri:[], pee_piani_contributi:[], pee_piani_giri_persona:[], pee_piani_voci_anonime:[], pee_piani_giri_registro:[], pee_verbali:[], pee_staff_consensi:[]}; this.sql14 = false; this.ammessi = ['luca.bartolomei@cngei.it']; this.revAperto = false; this.pages = new Set(); this.mails = []; this.presence = {}; this.log = []; }
   revRuolo(uid, rid){ const v = this.t.pee_revisioni.find(x => x.id === rid); if(!v) return null; if(v.owner_id === uid) return 'titolare'; return this.t.pee_giri.some(g => g.archivio_id === v.archivio_id && this.giroRuolo(uid, g.id) === 'revisore') ? 'revisore' : null; }
   revAfterGiro(g){ if(!this.sql14) return; const a = this.t.pee_revisioni.find(x => x.archivio_id === g.archivio_id && x.stato === 'aperta'); if(a){ a.ultimo_giro_id = g.id; } else this.t.pee_revisioni.push({id:'rev' + Math.random().toString(36).slice(2), archivio_id:g.archivio_id, owner_id:g.owner_id, revisore_email:null, stato:'aperta', fase:'revisore', esito:null, primo_giro_id:g.id, ultimo_giro_id:g.id, nota_chiusura:'', aperta_il:now(), chiusa_il:null}); }
   revAfterNota(r, old){ if(!this.sql14 || r.tipo !== 'nota' || r.autore_ruolo === 'titolare' || !r.testo) return; const g = this.t.pee_giri.find(x => x.id === r.giro_id); const v = g && this.t.pee_revisioni.find(x => x.archivio_id === g.archivio_id && x.stato === 'aperta'); if(!v) return;
@@ -135,6 +135,7 @@ export class FakeDB {
       if(req.name === 'pee_giro_unita_semaforo'){ if(this.sqlGiri === false || this.sqlCarta27 === false) return this.err('PGRST202', 'Could not find the function'); const gi = this.giroRec(req.args.g);
         if(!gi || this.pRuolo(uid, gi.piano_id) === null) return this.err('P0001', 'Non hai accesso a questo piano.'); if(!this.giroVedoAltri(uid, gi.id)) return this.err('P0001', 'Consegna prima le tue carte: poi potrai vedere i segnali delle Unità.');
         return {data:this.t.pee_piani_contributi.filter(c => c.giro_id === gi.id && c.tipo === 'unita' && c.consegnato).map(c => ({unita:(c.data && c.data.unita) || c.autore_nome, branca:c.autore_branca || null, s:(c.data && c.data.s && typeof c.data.s === 'object') ? c.data.s : {}, consegnato_il:c.consegnato_il})).sort((a, b) => String(a.unita).localeCompare(String(b.unita))), error:null}; }
+      if(req.name === 'pee_ruolo_rango'){ if(!this.sqlPE) return this.err('PGRST202', 'Could not find the function pee_ruolo_rango'); return {data:this.peRank(req.args && req.args.r), error:null}; }
       if(req.name === 'pee_persone_elenco') return this.personeElenco(req.args.p_tipo, uid);
       if(req.name === 'pee_pds_della_mia_sezione') return this.pdsSezione(uid);
       if(req.name === 'pee_pdg_della_mia_sezione') return this.pdgSezione(uid);
@@ -237,6 +238,7 @@ export class FakeDB {
         if(q.table === 'pee_verbali'){ Object.assign(r, {titolo:'', modalita:'presenza', luogo:'', partecipanti:'', odg:'', sintesi:'', decisioni:'', azioni:[], prossima:null, stato:'bozza', approvato_il:null, sez:false, updated_at:r.created_at}, v0, {id:r.id, created_at:r.created_at});
           const er = this.verbPrima(uid, r, null); if(er) return er; }
         T.push(r); out.push(r); if(q.table === 'pee_giri') this.revAfterGiro(r); if(q.table === 'pee_giri_rev') this.revAfterNota(r, null); this.emit(q.table, 'INSERT', r);
+        if(this.sqlPE){ if(q.table === 'pee_membri') this.peMemIns(r); if(q.table === 'pee_archivi') this.peArcIns(r); }
       }
       const rows = out.map(r => this.pick(r, q.ret || '*'));
       return {data: q.single ? rows[0] : rows, error:null};
@@ -250,7 +252,7 @@ export class FakeDB {
         if(q.table === 'pee_membri' && q.vals.ruolo && !this.ruoloAmmesso(q.vals.ruolo)) return this.err('23514', 'new row for relation "pee_membri" violates check constraint "pee_membri_ruolo_check"');
         if(q.table === 'pee_membri') ok = this.isOwner(uid, r.archivio_id) || (this.isCot(uid, r.archivio_id) && r.ruolo !== 'cotitolare' && (!q.vals.ruolo || ['lettore','collaboratore'].includes(q.vals.ruolo)));
         if(q.table === 'pee_giri_rev'){ const ow = this.t.pee_giri.some(g => g.id === r.giro_id && g.owner_id === uid); ok = (r.user_id === uid && !('recepita' in q.vals)) || (ow && Object.keys(q.vals).every(k => k === 'recepita' || k === 'recepita_il')); }
-        if(q.table === 'pee_suggerimenti'){ ok = this.isOwner(uid, r.archivio_id) || (this.sql13 && r.dest && r.dest === u.email && Object.keys(q.vals).every(k => k === 'stato'));
+        if(q.table === 'pee_suggerimenti'){ ok = this.isOwner(uid, r.archivio_id) || (this.isCot(uid, r.archivio_id) && Object.keys(q.vals).every(k => k === 'stato')) || (this.sql13 && r.dest && r.dest === u.email && Object.keys(q.vals).every(k => k === 'stato'));
           const kk = Object.keys(q.vals), rk = kk.some(k => /^risposta/.test(k));
           if(rk && this.sqlRisp === false) return this.err('42703', 'column "risposta" of relation "pee_suggerimenti" does not exist');
           if(!ok && rk && this.isCot(uid, r.archivio_id) && kk.every(k => ['stato','risposta','risposta_da'].includes(k))) ok = true;
@@ -286,6 +288,7 @@ export class FakeDB {
         if(q.table === 'pee_giri_rev') this.revAfterNota(r, old);
         if(changed) r.updated_at = now();
         out.push(r); this.emit(q.table, 'UPDATE', r, old);
+        if(this.sqlPE && q.table === 'pee_membri' && old.ruolo !== r.ruolo) this.peMemUpd(r);
       }
       const outRows = out.map(r => this.pick(r, q.ret || '*'));
       return {data: q.single ? (outRows[0] || null) : outRows, error:null};
@@ -309,9 +312,39 @@ export class FakeDB {
         if(!ok) continue;
         if(q.table === 'pee_piani'){ this.t.pee_piani_membri = this.t.pee_piani_membri.filter(x => x.piano_id !== r.id); this.t.pee_piani_versioni = this.t.pee_piani_versioni.filter(x => x.piano_id !== r.id); ['pee_piani_giri','pee_piani_contributi','pee_piani_giri_persona','pee_piani_voci_anonime','pee_piani_giri_registro'].forEach(k => { this.t[k] = this.t[k].filter(x => x.piano_id !== r.id); }); }
         T.splice(T.indexOf(r), 1); this.emit(q.table, 'DELETE', r, r);
+        if(this.sqlPE && q.table === 'pee_membri') this.peMemDel(r);
       }
       return {data:null, error:null};
     }
+  }
+  // ── SQL del 30 novembre «staff della PE» (db.sqlPE = true; SQLPE=1 nell'ambiente li accende per tutti i test) ──
+  peIs(r){ const m = r.meta || {}; return !/^Esempio/i.test(r.titolo || '') && !/\(copia( \d+)?\)\s*$/i.test(r.titolo || '') && ((m.mode === 'giovani' && (m.tipo || 'AN') === 'AN') || m.mode === 'anno'); }
+  peRank(x){ return {cotitolare:3, collaboratore:2, lettore:1}[x] || 0; }
+  peSib(aid){
+    const a = this.t.pee_archivi.find(r => r.id === aid); if(!a || !this.peIs(a)) return [];
+    return this.t.pee_archivi.filter(y => y.id !== a.id && y.user_id === a.user_id && y.anno === a.anno && this.peIs(y) && (!(a.meta || {}).fascia || !(y.meta || {}).fascia || a.meta.fascia === y.meta.fascia)).map(y => y.id);
+  }
+  peMemIns(r){
+    if(this.peRank(r.ruolo) === 0) return;
+    for(const s of this.peSib(r.archivio_id)){
+      const ex = this.t.pee_membri.find(m => m.archivio_id === s && m.email === r.email);
+      if(!ex){ const c = {id:uuid(), archivio_id:s, owner_id:r.owner_id, owner_email:r.owner_email, email:r.email, ruolo:r.ruolo, visto_il:now(), created_at:now(), email_prima:null}; this.t.pee_membri.push(c); this.emit('pee_membri', 'INSERT', c); }
+      else if(this.peRank(ex.ruolo) > 0 && ex.ruolo !== r.ruolo){ const old = Object.assign({}, ex); ex.ruolo = r.ruolo; this.emit('pee_membri', 'UPDATE', ex, old); }
+    }
+  }
+  peMemUpd(r){
+    if(this.peRank(r.ruolo) === 0) return;
+    for(const s of this.peSib(r.archivio_id)) for(const ex of this.t.pee_membri.filter(m => m.archivio_id === s && m.email === r.email && this.peRank(m.ruolo) > 0 && m.ruolo !== r.ruolo)){ const old = Object.assign({}, ex); ex.ruolo = r.ruolo; this.emit('pee_membri', 'UPDATE', ex, old); }
+  }
+  peMemDel(r){
+    if(this.peRank(r.ruolo) === 0 || !this.t.pee_archivi.some(a => a.id === r.archivio_id)) return;
+    for(const s of this.peSib(r.archivio_id)) for(const ex of this.t.pee_membri.filter(m => m.archivio_id === s && m.email === r.email && this.peRank(m.ruolo) > 0)){ this.t.pee_membri.splice(this.t.pee_membri.indexOf(ex), 1); this.emit('pee_membri', 'DELETE', ex, ex); }
+  }
+  peArcIns(r){
+    if(!this.peIs(r)) return; const best = {};
+    if((r.meta || {}).mode !== 'anno'){ const sc = (r.data || {}).scheda || {}; if(sc.copiaDa || !this.peSib(r.id).includes(sc.cicloDa)) return; }
+    for(const s of this.peSib(r.id)) for(const m of this.t.pee_membri.filter(m => m.archivio_id === s && this.peRank(m.ruolo) > 0)) if(!best[m.email] || this.peRank(m.ruolo) > this.peRank(best[m.email].ruolo)) best[m.email] = m;
+    for(const m of Object.values(best)){ const c = {id:uuid(), archivio_id:r.id, owner_id:m.owner_id, owner_email:m.owner_email, email:m.email, ruolo:m.ruolo, visto_il:now(), created_at:now(), email_prima:null}; this.t.pee_membri.push(c); this.emit('pee_membri', 'INSERT', c); }
   }
   // Piani di Gruppo letti da chi guida la Sezione (SQL del 28 novembre, «Porta dai Gruppi»); db.sqlPdg = false per provare il database non aggiornato
   pdgSezione(uid){

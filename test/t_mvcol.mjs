@@ -11,7 +11,15 @@ await ev(pa.page, () => exStart()); await sleep(2500);
 await ev(pa.page, () => { scheda.pp.staffTab = [{ruolo:'CU',nome:'Anna Rossi',mail:'anna@x.it'},{ruolo:'VCU',nome:'Bruno Verdi',mail:'bruno@x.it'},{ruolo:'VCU',nome:'Dario Blu',mail:'dario@x.it'}]; _clTouched = true; _clUserAt = Date.now(); saveData(true); gGo('1a'); });
 await sleep(800);
 await pa.page.click('#prog-mode >> text=Programmazione condivisa'); await sleep(800);
-async function share(i, ruolo){ await pa.page.locator('#staff-tab .st-chk').nth(i).check(); await pa.page.waitForSelector('#g-modal.show'); await pa.page.click(`#g-modal >> text=${ruolo}`); await sleep(700); await ev(pa.page, () => modalClose()); }
+const RK = {'Co-titolare':'cotitolare','Collaboratore':'collaboratore','Lettore':'lettore'};
+async function share(i, ruolo){
+  await pa.page.locator('#staff-tab .st-acc').nth(i).click();
+  await pa.page.waitForSelector('.sp-chk:checked', {timeout:8000});
+  await pa.page.evaluate(r => { const c = document.querySelector('.sp-chk:checked'); const s = document.getElementById('sp-ru-' + c.dataset.i); if(s) s.value = r; }, RK[ruolo]);
+  await pa.page.evaluate(() => clStaffBulk());
+  await sleep(1500);
+  await pa.page.evaluate(() => { try{ clClose(); }catch(e){} try{ gGo('1a'); }catch(e){} }); await sleep(600);
+}
 await share(0, 'Co-titolare'); await share(1, 'Co-titolare'); await sleep(2000);
 const pid = db.t.pee_archivi.find(r => /Esempio/.test(r.titolo)).id;
 const pb = await person(br, db); await loginAs(pb.page, base, B); await sleep(1500);

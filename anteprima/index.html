@@ -7126,7 +7126,7 @@ function mvCardHTML(p){
     h+=`<div class="mv-st mv-c"><span class="mv-tag">da confrontare</span> ${why} Proposta: <b>${pTxt}</b>${prop==='n'?'':' (la media)'}.${can?`<div class="mv-row"><button class="btn-primary mv-b" onclick="mvDecide('${pid}',${pq})">Tieni ${pTxt}</button>${mix?`<button class="btn-ghost mv-b" onclick="mvDecide('${pid}','n')">Non osservato</button>`:''}<button class="btn-ghost mv-b" onclick="mvEdit('${pid}')">Scegli un altro valore</button></div>`:'<div style="margin-top:4px">Decide chi ha il progetto o chi è co-titolare.</div>'}</div>`;
   } else if(all.length>1){
     h+=`<div class="mv-st">${prop==='n'?'Nessuno l’ha osservato: resta <b>Non osservato</b>.':`Valori vicini: vale <b>${prop}</b>, la media.`}${can?` <button class="btn-ghost mv-b" onclick="mvDecide('${pid}',${pq})">Conferma</button> <button class="btn-ghost mv-b" onclick="mvEdit('${pid}')">Scegli un altro valore</button>`:''}</div>`;
-  } else h+=`<div class="mv-st" style="color:var(--ink-mid)">Per ora c'è solo la tua risposta.</div>`;
+  } else h+=`<div class="mv-st" style="color:var(--ink-mid)">Per ora c'è solo la tua risposta.${can?` <button class="btn-ghost mv-b" id="mvsolo-${pid}" onclick="mvDecide('${pid}',${mine==='n'?"'n'":Number(mine)})" title="Chiude il valore del percorso con il tuo, senza aspettare gli altri. Se più avanti arriva un valore diverso, il percorso torna «da riguardare».">Chiudi con il mio valore</button>`:''}</div>`;
   const L=(M.log||[]).filter(x=>x.pid===pid);
   if(L.length) h+=`<details class="mv-storia"><summary>Storia del valore (${L.length})</summary>${L.map(x=>`<div>${mvFmtD(x.at)} · ${sEsc(x.chi)}: <b>${mvShow(x.da)} → ${mvShow(x.a)}</b> «${sEsc(String(x.why||'').replace(/[*_]{1,2}/g,''))}»</div>`).join('')}</details>`;
   return h;
@@ -9292,7 +9292,7 @@ const NOVITA = [
   {d:'8 ottobre 2026', t:'Osservazione condivisa più chiara e guida rinnovata', i:[
     'Il <b>foglio del giorno</b> riporta anche i pasti con il menù e chi cucina, gli Indicatori da osservare con lo spazio per annotare e le note di giornata; si scarica anche <b>in Word</b>.',
     'Nella <b>Scheda</b> la verifica delle attività riporta solo i tre campi delle Linee Guida; le note dei referenti restano nell’app e nella scheda dell’attività per lo staff, e con un clic si possono riportare nella verifica.',
-    'Nell’osservazione condivisa, in testa a ogni percorso spicca il <b>valore del percorso</b>, nel colore della sua fascia (dal rosso al verde), con scritto se è deciso, da confrontare o il valore di mezzo.',
+    'Nell’osservazione condivisa, in testa a ogni percorso spicca il <b>valore del percorso</b>, nel colore della sua fascia (dal rosso al verde), con scritto se è deciso, da confrontare o il valore di mezzo. Se per ora c’è solo la tua risposta, chi ha il progetto o è co-titolare può chiuderlo con «Chiudi con il mio valore», senza aspettare gli altri; se poi arriva un valore diverso, il percorso torna «da riguardare».',
     'Toccando un comportamento si apre la scala da 1 a 10 con i pallini di chi ha osservato, insieme alla griglia osservativa. La scala si apre da sola quando tocca a te: dare il tuo valore o decidere.',
     '<b>«Non osservato» è una risposta</b>: sblocca i valori degli altri e, se c’è chi l’ha osservato e chi no, il percorso va confrontato in staff.',
     'In 1.3 <b>aspetti positivi e necessità</b> seguono i valori dei percorsi anche quando ne cambi uno; se li hai riscritti a mano restano tuoi, con il link «Riprendi dai valori dei percorsi».',
@@ -12696,25 +12696,16 @@ function staffShareCell(i,r){ const mail=String(r.mail||'').trim().toLowerCase()
   // un co-titolare non può cambiare né togliere un altro co-titolare
   if(m&&m.ruolo==='cotitolare'&&CL.ctx&&CL.ctx.ruolo==='cotitolare') return `<span class="st-sh me">✓</span><div class="st-shl">condiviso · co-titolare</div>`;
   const can=progCan()&&!window.BRO&&typeof CL!=='undefined'&&!!CL.user&&!!CL.ctx;
-  return `<label class="st-sh" title="${m?'Ha accesso al progetto: togli la spunta per togliere l’accesso':'Condividi il progetto con questa persona'}"><input type="checkbox" class="st-chk" ${m?'checked':''} ${can?'':'disabled'} onchange="staffShare(${i},this)"></label>${m?`<div class="st-shl">condiviso · ${sEsc((CL_RUOLI[m.ruolo||'lettore']||'lettore').toLowerCase())}</div>`:''}`; }
-async function staffShare(i,cb){ const r=staffTab()[i]; if(!r) return; const mail=String(r.mail||'').trim().toLowerCase().split(/[\s,;]+/)[0]; const nome=String(r.nome||'').trim()||mail;
-  const m=staffMem(mail);
-  if(!cb.checked){ if(!m) return; if(!confirm('Togliere a '+nome+' l’accesso al progetto?')){ cb.checked=true; return; }
-    try{ await dbRevoke(m.id); showToast('Accesso tolto a '+nome); }catch(e){ cb.checked=true; showToast('Errore: '+clErr(e)); } clMemLoad(); return; }
-  if(!clEmailOk(mail)){ cb.checked=false; staffMailBad(i,true); showToast('Controlla l’email di '+(String(r.nome||'').trim()||'questa persona')); return; }
+  const ru=m?(CL_RUOLI[m.ruolo||'lettore']||'lettore').toLowerCase():'';
+  return `<div class="st-sh2">${m?`<div class="st-shl">ha accesso · ${sEsc(ru)}</div>`:''}<button type="button" class="btn-ghost st-acc" style="font-size:11.5px;padding:3px 8px;min-height:28px;white-space:nowrap" ${can?'':'disabled'} title="${m?'Cambia il ruolo o togli l’accesso in «Condividi con lo staff»':'Dai accesso in «Condividi con lo staff»'}" aria-label="${m?'Gestisci l’accesso':'Invita'}" onclick="staffAccesso(${i})">${m?'Gestisci':'Invita'}</button></div>`; }
+// l'accesso al progetto si gestisce in un solo luogo, «Condividi con lo staff»: da qui ci si arriva con la persona già indicata
+function clGoShare(){ try{ if(typeof window.shShare === 'function') window.shShare(); else clShow('share'); }catch(e){} }
+window.clGoShare=clGoShare;
+function staffAccesso(i){ const r=staffTab()[i]; if(!r) return; const mail=String(r.mail||'').trim().toLowerCase().split(/[\s,;]+/)[0];
+  if(!clEmailOk(mail)){ staffMailBad(i,true); showToast('Controlla l’email di '+(String(r.nome||'').trim()||'questa persona')); return; }
   if((window._stBad||{})[i]) staffMailBad(i,false);
-  const cot=CL.ctx&&CL.ctx.ruolo==='cotitolare';
-  window._stShare={i,mail,nome,cb};
-  modalShow(`<div style="font-size:15px;font-weight:800;margin-bottom:6px">Con quale ruolo condividi con ${sEsc(nome)}?</div>
-    <p style="font-size:12px;color:var(--ink-mid);margin:0 0 10px">Accederà con l’email <b>${sEsc(mail)}</b>. Il ruolo si può cambiare quando vuoi.</p>
-    <div style="display:flex;flex-direction:column;gap:8px">${['collaboratore','cotitolare','lettore'].map(k=>`<button class="mv-opt" ${k==='cotitolare'&&cot?'disabled':''} onclick="staffShareGo('${k}')"><b>${CL_RUOLI[k]}</b><span>${CL_RUOLI_TXT[k]}${k==='cotitolare'&&cot?' (lo sceglie solo chi ha creato il progetto)':''}</span></button>`).join('')}
-    <button class="btn-ghost" onclick="staffShareCancel()">Annulla</button></div>`); }
-function staffShareCancel(){ const S=window._stShare; window._stShare=null; modalClose(); if(S&&S.cb) S.cb.checked=false; }
-async function staffShareGo(ruolo){ const S=window._stShare; window._stShare=null; modalClose(); if(!S) return;
-  try{ await dbInvite(CL.ctx.id, S.mail, ruolo); CL._nMem=undefined; await clMemLoad();
-    const wa=clWaBtn(S.mail, ruolo).replace('class="cl-btn ghost sm wa"','class="btn-ghost st-wa"')+clMailBtn(S.mail, ruolo).replace('class="cl-btn ghost sm wa"','class="btn-ghost st-wa"');
-    modalShow(`<div style="font-size:15px;font-weight:800;margin-bottom:6px">Fatto: ${sEsc(S.nome)} è nel progetto come ${sEsc(CL_RUOLI[ruolo].toLowerCase())}</div><p style="font-size:12.5px;line-height:1.55;margin:0 0 10px">Lo trova in <b>Archivio › Condivisi con me</b> quando accede con <b>${sEsc(S.mail)}</b>. Vuoi avvisarlo subito?</p><div style="display:flex;gap:8px;flex-wrap:wrap">${wa}<button class="btn-ghost" onclick="modalClose()">Più tardi</button></div>`);
-  }catch(e){ if(S.cb) S.cb.checked=false; if(e.message==='duplicate'){ clMemLoad(); showToast(S.nome+' era già nel progetto'); } else showToast('Non riesco a invitare: '+clErr(e)); } }
+  CL._shFocus=[mail]; CL._shFocusAt=Date.now(); CL._shFocusDone=false; clGoShare(); }
+window.staffAccesso=staffAccesso;
 function staffMailBad(i,on){ const B=window._stBad=window._stBad||{}; if(on) B[i]=1; else delete B[i]; staffTabRefresh(); }
 
 // Numeri dell'Unità (da compilare come gli altri campi della 1.1): totale, maschi/femmine, annate (4 per Branco e Reparto, 3 per Compagnia)
@@ -15863,14 +15854,13 @@ function clShow(view){
     b.innerHTML = clShareBody(false);
     clLoadMem();
   } else if(view === 'refinv'){
-    const R = CL._refInv || {}; const prima = R.mid ? `<b>${clEsc(R.nome)}</b> vede già il progetto in sola lettura. Passare a <b>collaboratore</b>, per lavorare su: ${clEsc(R.cosa)}?` : `<b>${clEsc(R.nome)}</b> non ha ancora accesso al progetto. Invitare come <b>collaboratore</b>, per lavorare su: ${clEsc(R.cosa)}?`;
-    t.textContent = R.mid ? 'Diventa collaboratore?' : 'Invitare nel progetto?';
+    const R = CL._refInv || {}; const prima = R.mid ? `<b>${clEsc(R.nome)}</b> vede già il progetto in sola lettura. Per lavorare su: ${clEsc(R.cosa)} serve il ruolo <b>collaboratore</b>.` : `<b>${clEsc(R.nome)}</b> non ha ancora accesso al progetto. Per lavorare su: ${clEsc(R.cosa)} serve che entri come <b>collaboratore</b>.`;
+    t.textContent = R.mid ? 'Diventa collaboratore?' : 'Dare accesso al progetto?';
     b.innerHTML = `<p style="font-size:13px;line-height:1.6;margin:0 0 10px">${prima}</p>
-      <p class="cl-note" style="margin:0 0 14px">Vedrà tutto il progetto, comprese le osservazioni, ma potrà modificare solo le parti affidate. Accede con l'email <b>${clEsc(R.mail)}</b>.</p>
+      <p class="cl-note" style="margin:0 0 14px">L’accesso si gestisce in un solo posto: «Condividi con lo staff». Ti ci porto con ${clEsc(R.nome)} già indicata (email <b>${clEsc(R.mail)}</b>). Come collaboratore vede tutto il progetto, comprese le osservazioni, ma modifica solo le parti affidate.</p>
       <div style="display:flex;flex-direction:column;gap:8px">
-      <button class="cl-btn" onclick="clRefInvDo(true)">${R.mid?'Sì, e avviso su WhatsApp':'Invita e avvisa su WhatsApp'}</button>
-      <button class="cl-btn ghost" onclick="clRefInvDo(false)">${R.mid?'Sì, senza avvisare':'Invita senza avvisare'}</button>
-      <button class="cl-btn ghost" onclick="refInvDone()">No, grazie</button></div><div class="cl-msg" id="cl-msg"></div>`;
+      <button class="cl-btn" onclick="clRefInvOpen()">Apri «Condividi con lo staff»</button>
+      <button class="cl-btn ghost" onclick="refInvDone()">Non ora</button></div><div class="cl-msg" id="cl-msg"></div>`;
   } else if(view === 'invito'){
     const rows = CL._inv || []; const r = rows[0];
     if(!r){ clClose(); return; }
@@ -16421,12 +16411,12 @@ const PIANI = {
   async registro(g){ const {data, error} = await CL.sb.from('pee_piani_giri_registro').select('data').eq('giro_id', g).maybeSingle(); if(error) throw error; return data ? data.data : null; }
 };
 let _shRaw = null;
-async function dbShared(){
+async function dbShared(conAnno){
   const uid = CL.user.id;
   if(!(_shRaw && _shRaw.uid === uid && Date.now() - _shRaw.t < 300)){
     const p = dbSharedRaw(), rec = {uid, t:Date.now(), p}; _shRaw = rec; p.catch(() => { if(_shRaw === rec) _shRaw = null; });
   }
-  return (await _shRaw.p).map(x => Object.assign({}, x));
+  return (await _shRaw.p).filter(x => conAnno || !(x.meta && x.meta.mode === 'anno')).map(x => Object.assign({}, x));
 }
 async function dbSharedRaw(){
   const roles = await clRolesOk();
@@ -16514,7 +16504,7 @@ function roInit(){
   }
   if(!app._rol){
     app._rol = true; let t;
-    const lock = () => app.querySelectorAll('select,input,textarea').forEach(e => { if(!e.closest('.sg-wrap') && !e.closest('.sg13') && !e.closest('.sgp')) e.disabled = true; });
+    const lock = () => app.querySelectorAll('select,input,textarea').forEach(e => { if(!e.closest('.sg-wrap') && !e.closest('.sg13') && !e.closest('.sgp') && !e.closest('.avsg')) e.disabled = true; });
     new MutationObserver(() => { clearTimeout(t); t = setTimeout(lock, 100); }).observe(app, {childList:true, subtree:true});
     lock();
   }
@@ -17147,7 +17137,7 @@ function edLock(){
     edBanner(self, show);
   });
   const allowCollab = chain => chain.some(x => x.who && affIsMe(x.who));
-  const special = e => e.closest('.sg-wrap,.sg13,.sgp,#cl-ov,#ed-bar,.ed-aff,#g-modal,#oss-panel,.mv-mine-w,.tip-grid,.tip-leg,.cap-dets,.cap-passi,.cap-amb') || /^(tipSet|tipPop|capSet|shGrpPage|shTip)\b/.test(e.getAttribute('onclick') || '') || e.classList.contains('mv-mine') || !!e.closest('.gr-box') || (e.tagName === 'TEXTAREA' && e.closest('.gr-f') && /grSet\('[^']*','[^']*','(pos|mig|note)'/.test(e.getAttribute('oninput') || ''));
+  const special = e => e.closest('.sg-wrap,.sg13,.sgp,.avsg,#cl-ov,#ed-bar,.ed-aff,#g-modal,#oss-panel,.mv-mine-w,.tip-grid,.tip-leg,.cap-dets,.cap-passi,.cap-amb') || /^(tipSet|tipPop|capSet|shGrpPage|shTip)\b/.test(e.getAttribute('onclick') || '') || e.classList.contains('mv-mine') || !!e.closest('.gr-box') || (e.tagName === 'TEXTAREA' && e.closest('.gr-f') && /grSet\('[^']*','[^']*','(pos|mig|note)'/.test(e.getAttribute('oninput') || ''));
   app.querySelectorAll('select,input,textarea,button').forEach(e => {
     if(special(e)) return;
     const isBtn = e.tagName === 'BUTTON';
@@ -17517,19 +17507,26 @@ async function sgDel(id){ if(!confirm('Eliminare questo suggerimento?')) return;
 window.sgWatch = sgWatch; window.roInit = roInit;
 
 // ── schermate: condividi ──
+// lo script SQL del 30 novembre (lo staff è della PE) è nel database? Lo si capisce da una funzione che porta con sé
+let _peOk = null;
+async function clPeOk(){ if(_peOk !== null) return _peOk; try{ const r = await CL.sb.rpc('pee_ruolo_rango', {r:'lettore'}); _peOk = !r.error && Number(r.data) === 1; }catch(e){ _peOk = false; } return _peOk; }
+function avIsPE(){ try{ return !MODE_NOT_GIOVANI() && ((scheda && scheda.tipoProgetto) || 'AN') === 'AN' && !(scheda && scheda.esempio) && !/^Esempio/i.test((CL.ctx && CL.ctx.titolo) || ''); }catch(e){ return false; } }
 async function clLoadMem(){
   const box = $cl('cl-mem'); if(!box || !CL.ctx) return;
   try{
     const rows = await dbMembri(CL.ctx.id);
     clFixOwners(rows);
     const roles = !!CL.roles;
-    const sp = $cl('cl-staffpick'); if(sp) sp.innerHTML = clStaffPickHTML(rows.map(r => clLc(r.email)));
+    const pe = roles && avIsPE() && await clPeOk();
+    const sp = $cl('cl-staffpick'); if(sp) sp.innerHTML = clStaffPickHTML(rows);
     if(roles){
       const rb = $cl('cl-rolebox'); if(rb) rb.style.display = '';
       const it = $cl('cl-shintro'); if(it) it.innerHTML = `<p class="cl-note" style="margin:0 0 10px">Invita una persona su <strong>${clEsc(CL.ctx.anno)} · ${clEsc(CL.ctx.titolo)}</strong> e scegli come lavorerà:</p>
+        ${pe ? '<p class="cl-note" style="margin:0 0 10px"><strong>Lo staff è della Programmazione Educativa dell’anno, non del singolo ciclo.</strong> Invito, ruolo e accesso tolto valgono per tutti i cicli dell’anno e per la Verifica dell’anno, anche per i cicli che crei dopo. Se una persona risulta con ruoli diversi nei cicli, vale il più alto.</p>' : ''}
+        <p class="cl-note" style="margin:0 0 10px">Lo staff non passa da un anno all’altro da solo: ogni anno scegli tu chi ha accesso. La tabella «Il mio staff» si può portare avanti con «Riprendi da un progetto»; qui sotto la ritrovi già pronta.</p>
         <ul class="cl-note" style="margin:0 0 10px;padding-left:18px">${Object.keys(CL_RUOLI).filter(k => k !== 'commissario' || clCommOffer()).map(k=>`<li><strong>${CL_RUOLI[k]}</strong>${k === 'commissario' ? ' · ' : ': '}${CL_RUOLI_TXT[k]}.</li>`).join('')}</ul>`;
     }
-    if(!rows.length){ box.innerHTML = '<p class="cl-note" style="margin:8px 0 0">Non hai ancora invitato nessuno.</p>'; return; }
+    if(!rows.length){ box.innerHTML = '<p class="cl-note" style="margin:8px 0 0">Non hai ancora invitato nessuno.</p>'; clShFocusGo(); return; }
     const me0 = clLc(CL.user && CL.user.email), om0 = CL.ctx.ruolo ? clOwnerMail() : '';
     const ownRow = om0 ? `<div class="cl-row"><div style="min-width:0"><div class="t">${clEsc(clOwnerLabel())}${clOwnerLabel() !== om0 ? ' <span style="font-weight:500;color:#666">· ' + clEsc(om0) + '</span>' : ''}</div><div class="s">Ha creato il progetto</div></div><div style="display:flex;gap:6px;align-items:center"><span class="cl-badge">Titolare</span></div></div>` : '';
     box.innerHTML = '<div class="cl-year">Hanno accesso</div>' + ownRow + rows.map(r => {
@@ -17539,9 +17536,10 @@ async function clLoadMem(){
       const stato = roles ? (r.visto_il ? 'ha già visto l\'invito' : 'non ha ancora aperto l\'invito') : 'sola lettura + suggerimenti';
       const nm = clStaffName(r.email), isMe = clLc(r.email) === me0;
       const refL = roles && ru === 'lettore' && !lock && clIsReferente(nm, r.email);
-      return `<div class="cl-row"><div style="min-width:0"><div class="t">${nm ? clEsc(nm) + ' <span style="font-weight:500;color:#666">· ' + clEsc(r.email) + '</span>' : clEsc(r.email)}${isMe ? ' <span style="font-weight:500;color:#666">(tu)</span>' : ''}</div><div class="s">Invito del ${sgFmt(r.created_at)} · ${stato}</div>${refL ? `<div class="s" style="color:#B06A00;font-weight:600">Ha attività o moduli affidati ma è lettore: non può modificarli. <button class="cl-btn sm" style="margin-left:4px" onclick="clSetRole('${r.id}','collaboratore')">Fai collaboratore</button></div>` : ''}</div>
+      return `<div class="cl-row${clFoc().includes(clLc(r.email)) ? ' foc' : ''}"${clFoc().includes(clLc(r.email)) ? ' style="outline:2px solid var(--green);border-radius:8px"' : ''}><div style="min-width:0"><div class="t">${nm ? clEsc(nm) + ' <span style="font-weight:500;color:#666">· ' + clEsc(r.email) + '</span>' : clEsc(r.email)}${isMe ? ' <span style="font-weight:500;color:#666">(tu)</span>' : ''}</div><div class="s">Invito del ${sgFmt(r.created_at)} · ${stato}</div>${refL ? `<div class="s" style="color:#B06A00;font-weight:600">Ha attività o moduli affidati ma è lettore: non può modificarli. <button class="cl-btn sm" style="margin-left:4px" onclick="clSetRole('${r.id}','collaboratore')">Fai collaboratore</button></div>` : ''}</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center">${sel}${clWaBtn(r.email, ru)}${clMailBtn(r.email, ru)}${lock?'':`<button class="cl-btn warn sm" onclick="clRevoke('${r.id}')">Togli accesso</button>`}</div></div>`;
     }).join('') + `<p class="cl-note" style="margin:8px 0 0"><strong>Avvisa su WhatsApp</strong> e <strong>Avvisa via email</strong> aprono un messaggio già scritto: se nella tabella dello staff (${typeof nmStaff==='function'?nmStaff():'«Il mio staff»'}) c'è il suo numero, va dritto alla sua chat; altrimenti scegli tu il contatto. Il numero resta sul tuo dispositivo.</p>`;
+  clShFocusGo();
   }catch(e){ box.innerHTML = `<p class="cl-note">${clNoTable(e) ? 'La condivisione richiede l\'aggiornamento del database (script SQL più recente).' : 'Elenco non disponibile: '+clEsc(clErr(e))}</p>`; }
 }
 // ── cambio dell'email dell'account: gli inviti passano alla nuova email, chi ha il progetto lo vede in «Per te» ──
@@ -17655,13 +17653,37 @@ function clStaffPick(i){
   if(!r.mail){ clMsg(`Nella tabella dello staff (${typeof nmStaff==='function'?nmStaff():'«Il mio staff»'}) manca l'email di ${r.nome}: scrivila qui sopra e premi Invita.`, 'err'); inp.value = ''; inp.focus(); return; }
   inp.value = r.mail; clMsg(`Pronto: premi Invita per condividere con ${r.nome || r.mail}.`, 'ok'); inp.focus();
 }
-function clStaffPickHTML(invited){
+// la persona indicata arrivando da un'altra pagina vale per pochi secondi (anche se la pagina si ridisegna due volte)
+function clFoc(){ return (Array.isArray(CL._shFocus) && Date.now() - (CL._shFocusAt || 0) < 20000) ? CL._shFocus : []; }
+function clStaffPickHTML(mem){
+  const inv = new Map((mem || []).map(r => [clLc(r.email), r.ruolo || 'lettore']));
   const om = CL.ctx && CL.ctx.ruolo ? clOwnerMail() : ''; const rows = clStaffRows().map((r, i) => Object.assign({i}, r)).filter(r => !om || r.mail !== om); if(!rows.length) return '';
-  return `<div style="margin:0 0 10px"><div class="cl-lb" style="margin-top:0">Dallo staff (${typeof nmStaff==='function'?nmStaff():'«Il mio staff»'})</div><div style="display:flex;flex-wrap:wrap;gap:6px">` +
-    rows.map(r => { const i = r.i; const done = r.mail && invited.includes(r.mail);
-      return `<button class="cl-btn ghost sm" ${done?'disabled style="opacity:.55"':''} onclick="clStaffPick(${i})" title="${r.mail?clEsc(r.mail):'Email mancante nella tabella dello staff'}">${clEsc(r.nome || r.mail)}${r.ruolo?` <span style="font-weight:500">· ${clEsc(r.ruolo)}</span>`:''}${done?' ✓':(r.mail?'':' <span style="font-weight:500">· senza email</span>')}</button>`; }).join('') +
-    `</div><div class="cl-note" style="margin:6px 0 0">Oppure scrivi l'email di un'altra persona qui sopra.</div></div>`;
+  const foc = clFoc();
+  const cot = CL.ctx && CL.ctx.ruolo === 'cotitolare';
+  const ks = CL.roles ? ['collaboratore', 'lettore'].concat(cot ? [] : ['cotitolare']) : ['lettore'];
+  return `<div style="margin:0 0 10px"><div class="cl-lb" style="margin-top:0">Dallo staff (${typeof nmStaff==='function'?nmStaff():'«Il mio staff»'})</div>
+    <div id="cl-sp-list">` + rows.map(r => { const i = r.i, has = r.mail && inv.has(r.mail), ok = r.mail && !has;
+      const nm = clEsc(r.nome || r.mail) + (r.ruolo ? ` <span style="font-weight:500;color:#666">· ${clEsc(r.ruolo)}</span>` : '');
+      const dx = has ? `<span class="cl-badge">ha già accesso · ${clEsc((CL_RUOLI[inv.get(r.mail)] || 'Lettore').toLowerCase())}</span>`
+        : !r.mail ? `<span class="cl-note" style="margin:0">email mancante nella tabella dello staff</span>`
+        : CL.roles ? `<select class="cl-role sp-ru" id="sp-ru-${i}" aria-label="Ruolo di ${clEsc(r.nome || r.mail)}">${ks.map(k => `<option value="${k}">${clEsc(CL_RUOLI[k])}</option>`).join('')}</select>` : '';
+      return `<div class="cl-row sp-r" style="align-items:center"><label style="display:flex;gap:8px;align-items:center;min-width:0;flex:1;cursor:${ok ? 'pointer' : 'default'}"><input type="checkbox" class="sp-chk" data-i="${i}" ${ok ? '' : 'disabled'} ${ok && foc.includes(r.mail) ? 'checked' : ''} onchange="clSpUpd()" aria-label="Dai accesso a ${clEsc(r.nome || r.mail)}"><span style="min-width:0;overflow-wrap:anywhere">${nm}</span></label>${dx}</div>`; }).join('') +
+    `</div><div style="margin-top:8px"><button type="button" class="cl-btn" id="sp-go" disabled onclick="clStaffBulk()">Dai accesso a chi hai spuntato</button></div>
+    <div class="cl-note" style="margin:6px 0 0">Spunta chi vuoi e scegli il ruolo di ognuno. Oppure scrivi l'email di un'altra persona qui sopra.</div></div>`;
 }
+window.clSpUpd = function(){ const n = document.querySelectorAll('.sp-chk:checked').length; const b = $cl('sp-go'); if(b){ b.disabled = !n; b.textContent = n ? 'Dai accesso a ' + n + (n === 1 ? ' persona' : ' persone') : 'Dai accesso a chi hai spuntato'; } };
+async function clStaffBulk(){
+  const rows = clStaffRows(); const sel = [...document.querySelectorAll('.sp-chk:checked')].map(c => Number(c.dataset.i)); if(!sel.length) return;
+  const b = $cl('sp-go'); if(b) b.disabled = true; let n = 0; const err = [];
+  for(const i of sel){ const r = rows[i]; if(!r || !r.mail) continue; const ru = CL.roles ? ((($cl('sp-ru-' + i)) || {}).value || 'collaboratore') : 'lettore';
+    try{ await dbInvite(CL.ctx.id, r.mail, ru); n++; }catch(e){ err.push((r.nome || r.mail) + (e && e.message === 'duplicate' ? ' era già nel progetto' : ': ' + clErr(e))); } }
+  CL._nMem = undefined; CL._shFocus = [];
+  clMsg(n ? 'Fatto: ' + n + (n === 1 ? ' persona ha' : ' persone hanno') + ' accesso. Per avvisarle usa i pulsanti qui sotto.' + (_peOk === true && avIsPE() ? ' Il ruolo vale per tutti i cicli dell’anno e per la Verifica dell’anno.' : '') + (err.length ? ' Non riuscito: ' + err.join('; ') + '.' : '') : 'Nessun invito è partito: ' + err.join('; ') + '.', n && !err.length ? 'ok' : 'err');
+  try{ await clMemLoad(); }catch(e){} await clLoadMem();
+}
+window.clStaffBulk = clStaffBulk;
+// dopo il disegno: se si arriva da un'altra pagina con una persona indicata, la si porta sullo schermo
+function clShFocusGo(){ try{ if(!clFoc().length) return; clSpUpd(); if(CL._shFocusDone) return; const e = document.querySelector('.sp-chk:checked') || document.querySelector('#cl-mem .cl-row.foc'); if(e){ CL._shFocusDone = true; if(e.scrollIntoView) e.scrollIntoView({block:'center'}); } }catch(e){} }
 
 // ── referente scelto → proposta di invito come collaboratore (sempre con conferma) ──
 // 10/11: chi viene affidato e non è collaboratore riceve sempre la domanda «diventa collaboratore?», una persona alla volta (prima, con più persone, una finestra copriva l'altra e a volte non compariva)
@@ -17688,18 +17710,12 @@ async function refInviteCheck(person, cosa){
 }
 function refInvNext(){ try{ if(CL._refOpen && $cl('cl-ov').classList.contains('show')) return; CL._refOpen = false; const Q = CL._refQ || []; const r = Q.shift(); if(!r) return; CL._refInv = r; CL._refOpen = true; clShow('refinv'); }catch(e){} }
 function refInvDone(){ CL._refOpen = false; clClose(); setTimeout(refInvNext, 350); }
-async function clRefInvDo(wa){
+function clRefInvOpen(){
   const R = CL._refInv; if(!R) return clClose();
-  // WhatsApp si apre subito (dentro il clic, altrimenti il browser lo blocca); l'invito parte intanto
-  if(wa){ try{ window.open('https://wa.me/' + clStaffTel(R.mail) + '?text=' + encodeURIComponent(clWaText(R.mail, 'collaboratore', R.cosa)), '_blank', 'noopener'); }catch(e){} }
-  try{
-    if(R.mid) await dbSetRole(R.mid, 'collaboratore'); else await dbInvite(CL.ctx.id, R.mail, 'collaboratore'); CL._nMem = undefined;
-    refInvDone(); clToast(R.mid ? 'Fatto: ' + R.nome + ' ora può collaborare alle parti affidate' : 'Invito a collaborare inviato a ' + R.nome);
-  }catch(e){
-    const deny = /row-level security|permission|42501/i.test(String(e && (e.message||e.code)));
-    clMsg(deny ? 'Il tuo account non può ancora invitare: chiedi a chi ha creato il progetto di lanciare l’aggiornamento del database per i co-titolari.' : (e.message === 'duplicate' ? 'Questa persona è già stata invitata' : clErr(e)), 'err');
-  }
+  const q = (CL._refQ || []).map(x => x.mail).filter(Boolean); CL._refQ = [];   // gli altri in attesa si trovano indicati nella stessa pagina
+  CL._shFocus = [R.mail].concat(q).filter(Boolean); CL._shFocusAt = Date.now(); CL._shFocusDone = false; CL._refOpen = false; clClose(); setTimeout(clGoShare, 150);
 }
+window.clRefInvOpen = clRefInvOpen;
 
 // WhatsApp: il numero si prende dalla tabella dello staff (1.1) cercando l'email o il nome; serve solo a comporre il link
 function clStaffTel(email){
@@ -17743,7 +17759,7 @@ function clMailBtn(email, ruolo){
   return `<a class="cl-btn ghost sm wa" style="text-decoration:none" href="${clEsc(href)}" title="Apre la tua posta con il messaggio già scritto">Avvisa via email</a>`;
 }
 async function clSetRole(mid, ruolo){
-  try{ await dbSetRole(mid, ruolo); clToast('Ruolo aggiornato: ' + CL_RUOLI[ruolo]); clLoadMem(); }
+  try{ await dbSetRole(mid, ruolo); clToast('Ruolo aggiornato: ' + CL_RUOLI[ruolo] + (_peOk === true && avIsPE() ? ' (in tutti i cicli dell’anno)' : '')); clLoadMem(); }
   catch(e){ clToast(ruolo === 'commissario' && /23514|ruolo_check|check constraint/i.test(String(e.code||'') + ' ' + String(e.message||'')) ? 'Per questo ruolo il database va aggiornato (script SQL del 20 novembre)' : 'Errore: '+clErr(e)); clLoadMem(); }
 }
 async function clInvite(){
@@ -17755,7 +17771,7 @@ async function clInvite(){
   if(ruolo === 'commissario' && !clCommOffer()){ clMsg('Il Commissario di Sezione si invita solo dalla Programmazione formativa annuale del Capo Gruppo.', 'err'); return; }
   try{
     await dbInvite(CL.ctx.id, email, ruolo); CL._nMem = undefined;
-    CL._nMem = undefined; inp.value = ''; clMsg('Invitato. Il progetto gli comparirà in «Condivisi con me» quando accede con questa email.', 'ok');
+    CL._nMem = undefined; inp.value = ''; clMsg('Invitato. Il progetto gli comparirà in «Condivisi con me» quando accede con questa email.' + (_peOk === true && avIsPE() ? ' Il ruolo vale per tutti i cicli dell’anno e per la Verifica dell’anno.' : ''), 'ok');
     const w = $cl('cl-wanow'); if(w) w.innerHTML = `<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="cl-note" style="margin:0">Vuoi avvisarlo subito?</span>${clWaBtn(email, CL.roles ? ruolo : 'lettore')}${clMailBtn(email, CL.roles ? ruolo : 'lettore')}</div>`;
     clLoadMem();
   }catch(e){
@@ -17764,7 +17780,7 @@ async function clInvite(){
     else clMsg(clNoTable(e) ? 'La condivisione richiede l\'aggiornamento del database (script SQL più recente).' : clErr(e), 'err');
   }
 }
-async function clRevoke(mid){ if(!confirm('Togliere l\'accesso a questa persona?')) return; try{ await dbRevoke(mid); clLoadMem(); }catch(e){ clToast('Errore: '+clErr(e)); } }
+async function clRevoke(mid){ if(!confirm('Togliere l\'accesso a questa persona?' + (_peOk === true && avIsPE() ? '\n\nVale per tutti i cicli dell’anno e per la Verifica dell’anno.' : ''))) return; try{ await dbRevoke(mid); clLoadMem(); }catch(e){ clToast('Errore: '+clErr(e)); } }
 async function clLoadShared(){
   try{ if(window.rvListPaint) window.rvListPaint(); }catch(e){}
   const box = $cl('cl-shared'); if(!box) return;
@@ -17851,6 +17867,7 @@ async function clDup(id, anno){
     while(rows.some(x=>Number(x.anno)===Number(anno)&&x.titolo===tit)) tit=String(r.titolo||'Progetto').replace(/\s*\(copia( \d+)?\)$/,'')+' (copia '+(n++)+')';
     let src=r.data||{}; if(CL.ctx&&CL.ctx.id===id){ try{ saveData(true); src=clSnapshot(); }catch(e){} }   // il progetto aperto: si copia anche l'ultimo lavoro non ancora salvato nel cloud
     const data=JSON.parse(JSON.stringify(src)); data.ts=Date.now();
+    if(data.scheda){ data.scheda.copiaDa=id; }   // segna che è una copia: non fa parte della PE dell'originale e non eredita il suo staff
     if(data.scheda && Array.isArray(data.scheda.avvisi)) data.scheda.avvisi=[];   // gli avvisi sono messaggi a persone precise del progetto d'origine: la copia parte senza (altrimenti, condividendola, riapparirebbero in «Per te» come non letti)
     const nr=await dbInsert(anno, tit, data, meta);
     CL._arc=null; await clRenderArchive(); clToast('Copia creata: '+nr.anno+' · '+nr.titolo);
@@ -24251,7 +24268,9 @@ async function annoLoad(){
   try{ if(!window.BRO) saveData(true); }catch(e){}
   const rows = await dbList(); const y = Number(CL.ctx.anno); const cur0 = rows.find(x => x.id === CL.ctx.id); const vk0 = cur0 ? vesteKey(cur0.meta) : null;
   // un progetto condiviso da altri non si mescola con i cicli personali (e viceversa): l'anno è fatto solo dei cicli dello stesso proprietario
-  const mine = (!cur0 || window.BRO || (CL.ctx && CL.ctx.ruolo)) ? [] : rows.filter(x => Number(x.anno) === y && isCiclo(x.meta) && vesteKey(x.meta) === vk0 && !/^Esempio/i.test(x.titolo || ''));
+  let mine = (!cur0 || window.BRO || (CL.ctx && CL.ctx.ruolo)) ? [] : rows.filter(x => Number(x.anno) === y && isCiclo(x.meta) && vesteKey(x.meta) === vk0 && !/^Esempio/i.test(x.titolo || ''));
+  // staff (lettore, collaboratore, co-titolare): l'anno è quello di chi guida il progetto, con tutti i suoi cicli condivisi con me (lo staff è della PE)
+  const sh = avCtx(); if(sh){ try{ mine = await avSibs(sh, y); }catch(e){ mine = []; } }
   const items = [];
   for(const r of mine){
     if(CL.ctx.id === r.id){ items.push(annoCur()); continue; }
@@ -24347,7 +24366,7 @@ window.tlkGo = function(el){
   if(t === 'cy'){ if(cy) shGoCycle(cy); else { try{ shDash(); window.scrollTo(0, 0); }catch(e){} } return; }
   const J = (t === 'att' && aid) ? {t:'att', pid, aid, pi:-1, j:-1} : {t:'per', pid};
   if(!cy){ anJump(J); return; }
-  try{ sessionStorage.setItem('pee_jump', JSON.stringify(J)); sessionStorage.setItem('pee_noland', '1'); }catch(e){} shOpen(cy, 0);
+  try{ sessionStorage.setItem('pee_jump', JSON.stringify(J)); sessionStorage.setItem('pee_noland', '1'); }catch(e){} shOpenCy(cy);
 };
 document.addEventListener('click', e => { const el = e.target.closest && e.target.closest('.vis-wrap [data-go]'); if(el && !el.classList.contains('mvm')) tlkGo(el); });
 document.addEventListener('keydown', e => { if(e.key !== 'Enter' && e.key !== ' ') return; const el = e.target.closest && e.target.closest('.vis-wrap [data-go]'); if(el && e.target === el){ e.preventDefault(); tlkGo(el); } });
@@ -24455,7 +24474,7 @@ window.cicloDataFuori = function(iso){ const c = scheda.ciclo || {}; const m = S
 // cambia il ciclo a cui appartiene l'intero evento: prima si scrive nell'altro ciclo (esistente o nuovo), poi si toglie da qui; le attività dei percorsi restano nel ciclo di partenza e tornano in «Da collocare»
 window.uscCicloAsk = async function(id){
   const u = uscGet(id); if(!u || window.BRO) return;
-  let alt = []; try{ const L = SH._ay || await annoLoad(); alt = L.filter(it => !it.cur && it.id); }catch(e){}
+  let alt = []; try{ const L = SH._ay || await annoLoad(); alt = L.filter(it => !it.cur && it.id && (!avCtx() || avCan())); }catch(e){}
   const c = scheda.ciclo || {}; const mese = String((u.ax || {}).data || '').slice(0, 7);
   const nPl = Object.values(u.prog || {}).filter(m => m && !m.del && m.k === 'att' && m.pid && m.aid).length;
   const rows = alt.map(it => { const ci = it.ci; const dentro = !!(mese && ci.dal && ci.al && mese >= ci.dal && mese <= ci.al); return `<button type="button" class="sh-btn" onclick="uscCicloGo('${esc(id)}','${esc(it.id)}')">Lo sposto nel ciclo «${esc(ci.nome)}»${ci.txt ? ' (' + esc(ci.txt) + ')' : ''}${dentro ? ' · contiene la data' : ''}</button>`; }).join('');
@@ -24485,7 +24504,7 @@ window.uscCicloGo = async function(id, tid){
 window.uscToCiclo = function(k){ const u = uscCur(), m = uscBlk(k); if(!u || !m || window.BRO) return; const O = m.obj || {}; let idx = -1; if(O.pid) idx = getAllPercorsi().findIndex(p => p && p.percorsoId === O.pid); cicloAsk(k, idx, uscDayIso(u, Number(m.g) || 1), m, true); };
 window.cicloAsk = async function(k, idx, iso, m, force){
   const c = scheda.ciclo || {}; const quando = fmtDL(iso); const mese = String(iso).slice(0, 7);
-  let alt = []; try{ const L = SH._ay || await annoLoad(); alt = L.filter(it => !it.cur && it.id); }catch(e){}
+  let alt = []; try{ const L = SH._ay || await annoLoad(); alt = L.filter(it => !it.cur && it.id && (!avCtx() || avCan())); }catch(e){}
   const rows = alt.map(it => { const ci = it.ci; const dentro = !!(ci.dal && ci.al && mese >= ci.dal && mese <= ci.al);
     return `<button type="button" class="sh-btn" onclick="cicloAskGo('${k}',${idx},'ciclo','${esc(it.id)}')">La metto nel ciclo «${esc(ci.nome)}»${ci.txt ? ' (' + esc(ci.txt) + ')' : ''}${dentro ? ' · consigliato' : ''}</button>`; }).join('');
   modalShow(`<div class="sch dup ciclo-ask"><div class="sch-t">In quale ciclo va questa attività?</div><div class="sch-m">${force ? `In quale ciclo vuoi portare «${esc(uscBlkTitle(m) || 'Attività')}» (del ${esc(quando)})? Il ciclo aperto ora è «${esc(c.nome || 'questo ciclo')}»${(c.dal && c.al) ? ' (' + esc(tmRange(c.dal, c.al)) + ')' : ''}.` : `«${esc(uscBlkTitle(m) || 'Attività')}» è del ${esc(quando)}, ma il ciclo aperto ora va ${esc(tmRange(c.dal, c.al))}.`}</div>
@@ -24527,7 +24546,7 @@ window.attCalPlaced = function(idx, j){ try{ const per = getAllPercorsi()[idx]; 
 window.calPlacedFor = window.attCalPlaced;
 window.attMoveAsk = async function(p, j){
   const L = getAllPercorsi(); const per = L[p]; const a = per && per.attivita && per.attivita[j]; if(!a || window.BRO) return;
-  let cyc = []; try{ const A = SH._ay || await annoLoad(); cyc = A.filter(it => !it.cur && it.id); }catch(e){}
+  let cyc = []; try{ const A = SH._ay || await annoLoad(); cyc = A.filter(it => !it.cur && it.id && (!avCtx() || avCan())); }catch(e){}
   const here = L.map((q, i) => ({q, i})).filter(z => z.q && z.q.percorsoId).map(z => ({pid:z.q.percorsoId, lab:uscPercLabel(z.q, z.i), cur:z.i === p}));
   const others = cyc.map(it => ({id:it.id, nome:it.ci.nome, txt:it.ci.txt, pids:annoPer(it.data).map(x => x.pid)}));
   window._amv = {p, j, here, others, spid:per.percorsoId}; const nm = String(a.testo || '').trim() || 'questa attività';
@@ -24605,6 +24624,32 @@ window.cicloAskGo = async function(k, idx, how, tid){
     showToast('Creato il ciclo «da progettare» (' + tmRange(dal, al) + '): lo trovi in «Il mio anno»');
   }catch(e){ console.error(e); showToast('Non sono riuscito a creare la bozza del ciclo: ' + ((e && e.message) || 'riprova')); }
 };
+// ── Staff della PE: nei progetti condivisi l'anno si legge dal proprietario, non da una riga propria ──
+function avCtx(){
+  const b = window.BRO;
+  if(b){ if(b.giro || b.ruolo === 'commissario') return null; return {id:b.id, ruolo:'lettore', owner:b.owner || ''}; }
+  const c = CL.ctx; if(c && c.ruolo && c.ruolo !== 'commissario') return {id:c.id, ruolo:c.ruolo, owner:c.owner || ''};
+  return null;
+}
+function avOwnKey(o){ const t = String(o || '').toLowerCase(); const m = t.match(/[^\s<>()]+@[^\s<>()]+/); return m ? m[0] : t.trim(); }
+// chi può scrivere la verifica e i conti dell'anno: titolare e co-titolare (lettori e collaboratori leggono e suggeriscono)
+function avCan(){ if(window.BRO) return false; const c = CL.ctx; return !(c && c.ruolo && c.ruolo !== 'cotitolare'); }
+async function avSibs(sh, y){
+  const all = await dbShared(true); const cur = all.find(x => x.id === sh.id); if(!cur) return [];
+  return all.filter(x => x.id !== cur.id && isCiclo(x.meta) && Number(x.anno) === Number(cur.anno) && avOwnKey(x.owner) === avOwnKey(cur.owner) && vesteKey(x.meta) === vesteKey(cur.meta) && !/^Esempio/i.test(x.titolo || ''));
+}
+async function avRowShared(y){
+  const sh = avCtx(); const vuota = () => ({id:null, anno:y, titolo:'', data:{v:1, MODE:'anno', ver:{}}, meta:{}, shared:true, absent:true, ruolo:sh ? sh.ruolo : ''});
+  if(!sh) return vuota();
+  const all = await dbShared(true); const cur = all.find(x => x.id === sh.id); if(!cur) return vuota();
+  const fa = (cur.meta || {}).fascia;
+  const row = all.find(x => x.id !== cur.id && (x.meta || {}).mode === 'anno' && Number(x.anno) === Number(cur.anno) && avOwnKey(x.owner) === avOwnKey(cur.owner) && !/^Esempio/i.test(x.titolo || '') && (!(x.meta || {}).fascia || !fa || x.meta.fascia === fa));
+  if(!row) return Object.assign(vuota(), {owner:cur.owner || ''});
+  const g = await dbGet(row.id); if(!g) return Object.assign(vuota(), {owner:cur.owner || ''});
+  const data = g.data || {}; if(!data.ver) data.ver = {};
+  const R = {id:row.id, anno:row.anno, titolo:row.titolo, data, meta:row.meta || {}, updated_at:g.raw, raw:g.raw, shared:true, ruolo:sh.ruolo, owner:cur.owner || ''};
+  try{ R.base = JSON.parse(JSON.stringify(data)); }catch(e){} return R;
+}
 // ── Misurare · «Verifica dell'anno»: la riflessione sull'anno intero, sopra la verifica di ogni ciclo. Sta in una riga propria (non è un ciclo) ──
 async function annoRow(y){
   const {data, error} = await CL.sb.from('pee_archivi').select('id,anno,titolo,data,meta,updated_at').eq('user_id', CL.user.id); if(error) throw error;
@@ -24612,6 +24657,8 @@ async function annoRow(y){
   return (data || []).find(r => Number(r.anno) === Number(y) && (r.meta || {}).mode === 'anno' && !(r.meta || {}).cest && /^Esempio/i.test(r.titolo || '') === ex && (!(r.meta || {}).fascia || !FASCIA || (r.meta || {}).fascia === FASCIA)) || null;
 }
 async function annoRowEnsure(y){
+  // chi lavora in un progetto condiviso non si crea mai una Verifica dell'anno sua: legge (o scrive, se co-titolare) quella di chi guida il progetto
+  if(window.BRO || (CL.ctx && CL.ctx.ruolo)) return avRowShared(y);
   let r = await annoRow(y); if(r){ r.data = r.data || {}; if(!r.data.ver) r.data.ver = {}; r.raw = r.updated_at; try{ r.base = JSON.parse(JSON.stringify(r.data)); }catch(e){} return r; }
   const as = scheda.annoScout || (y + '-' + String((y + 1) % 100).padStart(2, '0'));
   const d = {v:1, MODE:'anno', annoScout:as, UNIT_NAME:UNIT_NAME || '', FASCIA, ver:{}, ts:Date.now()}; const meta = {mode:'anno', fascia:FASCIA, tipo:'ANNO', nome:UNIT_NAME || ''};
@@ -24649,23 +24696,59 @@ async function annoPush(R){
 }
 window.annoPush = annoPush;
 window.annoVerSave = function(k, v){
-  const R = SH._av; if(!R) return; R.data.ver[k] = v; R.data.ts = Date.now(); clearTimeout(SH._avT);
+  const R = SH._av; if(!R || !R.id || !avCan()) return; R.data.ver[k] = v; R.data.ts = Date.now(); clearTimeout(SH._avT);
   SH._avT = setTimeout(async () => { try{ await annoPush(R); SH._avSaved = new Date().toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'}); const e = $('anv-st'); if(e) e.textContent = '✓ Salvato ' + SH._avSaved; }catch(e){ const x = $('anv-st'); if(x) x.textContent = 'Non sono riuscito a salvare: riprova.'; } }, 700);
 };
+// suggerimenti sulla Verifica dell'anno: uno spazio sotto ogni domanda; chi non scrive (lettore, collaboratore) suggerisce, chi la scrive (titolare, co-titolare) li legge. Stanno sulla riga dell'anno con «ANNO:<domanda>»
+const AV_SG = {list:[], form:null, draft:{}};
+async function avSgLoad(){ AV_SG.list = []; const R = SH._av; if(!R || !R.id) return; try{ AV_SG.list = (await dbSgList(R.id)).filter(x => /^ANNO:/.test(x.percorso || '')); }catch(e){} }
+function avSgCan(){ const R = SH._av; return !!(R && R.id && !avCan() && !clIsComm() && (window.BRO || (CL.ctx && CL.ctx.ruolo === 'collaboratore'))); }
+function avSgInner(k){
+  const items = AV_SG.list.filter(x => x.percorso === 'ANNO:' + k), can = avSgCan(), own = avCan(); let h = '';
+  items.forEach(x => { h += `<div class="sg-b"><div class="sg-n">${esc(x.autore_nome || 'Collega')} · ${sgFmt(x.created_at)}${own && x.stato === 'nuovo' ? ' · <b style="color:#B26A00">da leggere</b>' : ''}</div><div>${esc(x.testo).replace(/\n/g, '<br>')}</div><div class="sg-a">${own ? (x.stato === 'nuovo' ? `<button type="button" class="ok" onclick="avSgMark('${x.id}')">Segna come letto</button>` : '') : (CL.user && x.user_id === CL.user.id ? `<button type="button" onclick="avSgDel('${x.id}')">Elimina</button>` : '')}</div></div>`; });
+  if(can){
+    if(AV_SG.form === k) h += `<div class="sg-box"><label class="sg-n" for="avsg-nm-${k}">Il tuo nome</label><input id="avsg-nm-${k}" maxlength="40" value="${esc(sgMyName())}" placeholder="Es. Marco">
+      <label class="sg-n" for="avsg-ta-${k}" style="display:block;margin-top:8px">Il tuo suggerimento</label><textarea id="avsg-ta-${k}" maxlength="2000" oninput="AV_SG.draft['${k}']=this.value" placeholder="Cosa aggiungeresti o cambieresti? Descrivi comportamenti concreti, senza giudicare le persone.">${esc(AV_SG.draft[k] || '')}</textarea>
+      <p class="sg-note">Lo legge chi scrive la Verifica dell’anno, con il tuo nome. Non cambia il testo.</p>
+      <div class="sg-a"><button type="button" class="ok" onclick="avSgSend('${k}')">Invia suggerimento</button><button type="button" onclick="AV_SG.form=null;avSgRe('${k}')">Annulla</button></div></div>`;
+    else h += `<button type="button" class="sg-add" onclick="AV_SG.form='${k}';avSgRe('${k}');setTimeout(()=>{const t=document.getElementById('avsg-ta-${k}');if(t)t.focus();},50)">+ Suggerisci</button>`;
+  }
+  return h;
+}
+function avSgRe(k){ const e = document.getElementById('avsg-' + k); if(e) e.innerHTML = avSgInner(k); }
+function avSgReAll(){ VER_Q.forEach(([k]) => avSgRe(k)); }
+window.AV_SG = AV_SG; window.avSgRe = avSgRe;
+window.avSgSend = async function(k){
+  const R = SH._av; if(!R || !R.id) return;
+  const nome = ((document.getElementById('avsg-nm-' + k) || {}).value || '').trim(), testo = ((document.getElementById('avsg-ta-' + k) || {}).value || '').trim();
+  if(!nome){ clToast('Scrivi il tuo nome'); return; } if(!testo){ clToast('Scrivi il suggerimento'); return; }
+  try{ await dbSgAdd(R.id, 'ANNO:' + k, sgFirma(nome), testo); try{ localStorage.setItem('bussola_nome:' + clLc(CL.user && CL.user.email), nome); }catch(e){}
+    AV_SG.form = null; AV_SG.draft[k] = ''; await avSgLoad(); avSgRe(k); clToast('Suggerimento inviato'); }
+  catch(e){ clToast('Non riesco a inviare: ' + clErr(e)); }
+};
+window.avSgMark = async function(id){ try{ await dbSgSet(id, 'letto'); await avSgLoad(); avSgReAll(); }catch(e){ clToast('Errore: ' + clErr(e)); } };
+window.avSgDel = async function(id){ if(!confirm('Eliminare questo suggerimento?')) return; try{ await dbSgDel(id); await avSgLoad(); avSgReAll(); }catch(e){ clToast('Errore: ' + clErr(e)); } };
+// una riga in cima che dice a chi sta leggendo di chi è la verifica e che cosa può fare
+function avBanner(R){
+  const sh = avCtx(); if(!sh) return ''; const ow = esc(String(R.owner || sh.owner || '').replace(/\s*\(.*$/, '').trim() || 'chi guida il progetto');
+  if(R.absent) return `<p class="sh-hint av-bn" role="status" style="margin:8px 0;max-width:70ch">La Verifica dell’anno di ${ow} non è ancora stata aperta, oppure non è ancora condivisa con te. Quando lo sarà la troverai qui.</p>`;
+  if(sh.ruolo === 'cotitolare') return `<p class="sh-hint av-bn" role="status" style="margin:8px 0;max-width:70ch">La Verifica dell’anno è dello staff: la scrivi insieme a ${ow}. Vale per tutti i cicli dell’anno.</p>`;
+  return `<p class="sh-hint av-bn" role="status" style="margin:8px 0;max-width:70ch">Stai leggendo la Verifica dell’anno di ${ow}: la scrivono chi guida il progetto e i co-titolari. Sotto ogni domanda puoi lasciare un suggerimento.</p>`;
+}
 function annoVerHTML(){
   const R = SH._av, items = SH._ay;
   if(!R || !items) return '<p class="sh-sub" role="status">Carico l’anno…</p>';
-  const can = !window.BRO; const ver = R.data.ver || {};
+  const can = avCan() && !R.absent && !!R.id; const ver = R.data.ver || {};
   const cyc = items.map(it => { const sm = annoSum(it); const rows = sm.pv.map(p => `<tr><td>${esc(p.nm)}</td><td>${p.a ? p.a : '—'} → ${p.b ? p.b : '—'}</td><td>${p.n} · ${p.ok} verificate${p.da ? ' · ' + p.da + ' da verificare' : ''}</td><td>${p.vc ? esc(p.vc.length > 220 ? p.vc.slice(0, 219) + '…' : p.vc) : '<span class="sh-hint">non ancora scritta</span>'}</td></tr>`).join('');
     const tot = sm.idr.spontaneo + sm.idr.stimolato + sm.idr.no;
     return `<section class="sh-card2 wide"><h3>${esc(it.ci.nome)}${it.ci.txt ? ' · ' + esc(it.ci.txt) : ''}</h3>${rows ? `<div class="vis-lst"><table><thead><tr><th>Percorso</th><th>Dal punto di partenza a oggi</th><th>Attività</th><th>Valutazione complessiva</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="sh-hint">Nessun percorso in questo ciclo.</p>'}<p class="sh-hint" style="margin:6px 0 0">${tot ? `Indicatori di Risultato: ${sm.idr.spontaneo} spontanei, ${sm.idr.stimolato} stimolati, ${sm.idr.no} non adottati.` : 'Indicatori di Risultato: non ancora valutati.'}${it.cur ? '' : ` <button type="button" class="sh-lk" onclick="shGoCycle('${it.id}')">Apri il ciclo</button>`}</p></section>`; }).join('');
-  const q = VER_Q.map(([k, t]) => `<label class="sh-lb" for="anv-${k}">${esc(t)}</label><textarea id="anv-${k}" class="sh-in" rows="3" ${can ? '' : 'readonly'} oninput="annoVerSave('${k}',this.value)">${esc(ver[k] || '')}</textarea>`).join('');
-  return `<div class="sh-dh"><div><h1>Verifica dell’anno</h1><p class="sh-sub" style="margin:4px 0 0;max-width:70ch">Anno scout ${esc(String(scheda.annoScout || ''))}. La verifica di ogni ciclo si fa nel ciclo; qui guardi l’anno intero. Quello che scrivi arriva all’inizio dell’anno dopo, negli «Appunti dalla programmazione precedente».</p></div></div>
+  const q = VER_Q.map(([k, t]) => `<label class="sh-lb" for="anv-${k}">${esc(t)}</label><textarea id="anv-${k}" class="sh-in" rows="3" ${can ? '' : 'readonly'} oninput="annoVerSave('${k}',this.value)">${esc(ver[k] || '')}</textarea><div class="avsg" id="avsg-${k}">${avSgInner(k)}</div>`).join('');
+  return `<div class="sh-dh"><div><h1>Verifica dell’anno</h1><p class="sh-sub" style="margin:4px 0 0;max-width:70ch">Anno scout ${esc(String(scheda.annoScout || ''))}. La verifica di ogni ciclo si fa nel ciclo; qui guardi l’anno intero. Quello che scrivi arriva all’inizio dell’anno dopo, negli «Appunti dalla programmazione precedente».</p>${avBanner(R)}</div></div>
     ${cyc}<section class="sh-card2 wide"><h3>La riflessione dell’anno</h3><div class="anv-q">${q}</div><div class="anv-act"><button type="button" class="sh-btn" onclick="exportAnnoDocx()">Scarica il Word dell’anno</button><span id="anv-st" class="sh-hint" role="status">${SH._avSaved ? '✓ Salvato ' + SH._avSaved : 'Si salva da solo.'}</span></div></section>`;
 }
 window.shAnnoV = async function(){
   ensurePanels(); SH.ppv = 'annov'; ownOff(); $('panel-pp').innerHTML = '<p class="sh-sub" role="status">Carico l’anno…</p>'; own('panel-pp');
-  try{ const L = await annoLoad(); SH._ay = L; SH._av = await annoRowEnsure(Number(CL.ctx.anno)); }catch(e){ console.error(e); $('panel-pp').innerHTML = '<p class="sh-sub">Non riesco a leggere l’anno: controlla la connessione.</p>'; return; }
+  try{ const L = await annoLoad(); SH._ay = L; SH._av = await annoRowEnsure(Number(CL.ctx.anno)); await avSgLoad(); }catch(e){ console.error(e); $('panel-pp').innerHTML = '<p class="sh-sub">Non riesco a leggere l’anno: controlla la connessione.</p>'; return; }
   if(SH.ppv === 'annov') $('panel-pp').innerHTML = annoVerHTML();
 };
 window.exportAnnoDocx = async function(){
@@ -25415,7 +25498,7 @@ window.cduDeliver = async function(){
 const SP_PAG = [['', '—'], ['contanti', 'Contanti'], ['carta', 'Carta'], ['bonifico', 'Bonifico'], ['altro', 'Altro']];
 function spList(R){ R = R || SH._av; if(!R) return []; R.data.sp = Array.isArray(R.data.sp) ? R.data.sp : []; return R.data.sp; }
 function bilRegSum(R){ const o = {}; spList(R).forEach(r => { if(r.conf === false) return; const m = /^\d{4}-\d{2}/.test(r.data || '') ? r.data.slice(0, 7) : ''; if(m) o[m] = (o[m] || 0) + (Number(r.importo) || 0); }); return o; }
-function spSave(){ const R = SH._av; if(!R || window.BRO) return; R.data.ts = Date.now(); clearTimeout(SH._spT);
+function spSave(){ const R = SH._av; if(!R || !R.id || !avCan()) return; R.data.ts = Date.now(); clearTimeout(SH._spT);
   SH._spT = setTimeout(async () => { try{ await annoPush(R); const e = $('sp-st'); if(e) e.textContent = '✓ Salvato ' + new Date().toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'}); }catch(err){ const e = $('sp-st'); if(e) e.textContent = 'Non sono riuscito a salvare: riprova.'; } }, 700); }
 function spConts(){ const o = []; (SH._ay || []).forEach(it => { const U = (it.data.scheda || {}).uscite || {}; Object.keys(U).forEach(k => { const u = U[k]; if(u && typeof u === 'object' && !u.del && u.id) o.push({key:it.id + '|' + u.id, cid:it.id, uid:u.id, nome:uscTit(u) + ((SH._ay || []).length > 1 ? ' · ' + it.ci.nome : '')}); }); }); return o; }
 function spFilt(){ const f = SH._sf = SH._sf || {}; return spList().filter(r => { const m = (r.data || '').slice(0, 7);
@@ -25425,7 +25508,7 @@ function spRecup(){ // voci del preventivo non ancora registrate
   bilRows(SH._ay).forEach((r, i) => { const key = r.cid + '|' + r.cont + '|' + r.voce + '|' + r.cat + '|' + r.mese; if(!done.has(key)) out.push(Object.assign({}, r, {key})); }); return out; }
 window.spPayWho = function(i, el){ let v = el.value; if(v === '__altro'){ v = (prompt('Chi ha pagato?') || '').trim(); if(!v){ spRe(); return; } } spSet(i, 'chi', v, true); };
 function spHTML(){
-  const R = SH._av, items = SH._ay; if(!R || !items) return ''; const can = !window.BRO; const L = spFilt(), all = spList(), f = SH._sf || {}, conts = spConts(); const cats = Object.keys(AX_CATI);
+  const R = SH._av, items = SH._ay; if(!R || !items) return ''; const can = avCan() && !!R.id; const L = spFilt(), all = spList(), f = SH._sf || {}, conts = spConts(); const cats = Object.keys(AX_CATI);
   const catO = v => cats.map(c => `<option value="${c}"${v === c ? ' selected' : ''}>${AX_CATI[c][0]}</option>`).join('');
   const attO = v => '<option value="">Nessuna (spesa generale)</option>' + conts.map(c => `<option value="${esc(c.key)}"${v === c.key ? ' selected' : ''}>${esc(c.nome)}</option>`).join('');
   const rows = L.map(r => { const i = all.indexOf(r); const d = (k, v) => `oninput="spSet(${i},'${k}',this.value)"`;
@@ -25458,8 +25541,8 @@ function spReportHTML(L){ const D = spReportData(L); const ks = Object.keys(AX_C
   return `<div class="vis-lst"><table class="bil-t"><thead><tr><th>Categoria</th><th>Preventivo</th><th>Speso</th><th>Differenza</th></tr></thead><tbody>${ks.map(c => `<tr><th>${AX_CATI[c][0]}</th><td class="n">${axEur(D.prev[c] || 0)}</td><td class="n">${axEur(D.cats[c] || 0)}</td><td class="n">${axEur((D.cats[c] || 0) - (D.prev[c] || 0))}</td></tr>`).join('')}<tr class="bil-tot"><th>Totale</th><td class="n">${axEur(tp)}</td><td class="n">${axEur(tc)}</td><td class="n">${axEur(tc - tp)}</td></tr></tbody></table></div>`; }
 window.spRe = function(){ const p = $('panel-pp'); if(p && SH.ppv === 'bil') p.innerHTML = bilHTML(); };
 window.spAdd = function(){ spList().push({id:'s' + Date.now().toString(36), data:isoOggi(), desc:'', cat:'altro', importo:'', att:'', chi:'', pag:'', giust:'', nota:'', conf:true}); spSave(); spRe(); };
-window.spDel = function(i){ if(window.BRO) return; spList().splice(i, 1); spSave(); spRe(); };
-window.spSet = function(i, k, v, re){ if(window.BRO) return; const r = spList()[i]; if(!r) return; r[k] = k === 'importo' ? (v === '' ? '' : Number(v)) : v; spSave(); if(re || k === 'conf' || k === 'importo' || k === 'att' || k === 'giust'){ if(k === 'importo' || k === 'giust'){ const t = document.querySelector('.sp-tot'); if(t && k === 'importo'){ spTotUp(); return; } if(k === 'giust') return; } spRe(); } };
+window.spDel = function(i){ if(!avCan()) return; spList().splice(i, 1); spSave(); spRe(); };
+window.spSet = function(i, k, v, re){ if(!avCan()) return; const r = spList()[i]; if(!r) return; r[k] = k === 'importo' ? (v === '' ? '' : Number(v)) : v; spSave(); if(re || k === 'conf' || k === 'importo' || k === 'att' || k === 'giust'){ if(k === 'importo' || k === 'giust'){ const t = document.querySelector('.sp-tot'); if(t && k === 'importo'){ spTotUp(); return; } if(k === 'giust') return; } spRe(); } };
 function spTotUp(){ const t = document.querySelector('.sp-tot'); if(!t) return; const ok = spFilt().filter(r => r.conf !== false); const noDoc = ok.filter(r => !(r.giust || '').trim()).length; t.innerHTML = `<b>Speso e confermato: ${axEur(ok.reduce((a, r) => a + (Number(r.importo) || 0), 0))}</b>${ok.length ? ` · ${noDoc ? noDoc + ' senza giustificativo' : 'tutte con giustificativo'}` : ''}`; }
 window.spFlt = function(k, v){ (SH._sf = SH._sf || {})[k] = v; spRe(); };
 window.spRecupOpen = function(){ const L = spRecup(); const b = $('sp-rec'); if(!b) return; if(!L.length){ b.innerHTML = '<p class="sh-hint">Tutte le voci del preventivo sono già nel registro (o non ce ne sono).</p>'; return; }
@@ -25505,7 +25588,7 @@ function bilTot(rows, keys){ const T = {}; keys.concat(['']).forEach(k => T[k] =
 function bilHTML(){ return bilHTML0() + spHTML(); }
 function bilHTML0(){
   const items = SH._ay, R = SH._av; if(!items || !R) return '<p class="sh-sub" role="status">Carico l’anno…</p>';
-  const y = Number(CL.ctx.anno), keys = bilKeys(y), all = bilRows(items), f = SH._bf = SH._bf || {}, rows = bilFilt(all), T = bilTot(rows, keys), can = !window.BRO;
+  const y = Number(CL.ctx.anno), keys = bilKeys(y), all = bilRows(items), f = SH._bf = SH._bf || {}, rows = bilFilt(all), T = bilTot(rows, keys), can = avCan() && !!R.id;
   R.data.bil = R.data.bil || {}; const reg = bilRegSum(R); const eff = Object.assign({}, R.data.bil, reg); const mx = Math.max(1, ...keys.map(k => Math.max(T[k].tot, Number(eff[k]) || 0)));
   const cats = Object.keys(AX_CATI);
   const bars = keys.map((k, i) => { const t = T[k], e = Number(eff[k]) || 0; const seg = cats.filter(c => t.cat[c] > 0).map(c => `<i style="height:${(t.cat[c] / mx * 100).toFixed(1)}%;background:${AX_CATI[c][1]}" title="${AX_CATI[c][0]}: ${axEur(t.cat[c])}"></i>`).join('');
@@ -25527,7 +25610,7 @@ function bilHTML0(){
 window.bilTot = bilTot; window.bilRows = bilRows; window.bilKeys = bilKeys;
 window.bilFlt = function(k, v){ (SH._bf = SH._bf || {})[k] = v; const p = $('panel-pp'); if(p && SH.ppv === 'bil') p.innerHTML = bilHTML(); };
 window.bilEff = function(k, v){
-  const R = SH._av; if(!R || window.BRO) return; R.data.bil = R.data.bil || {}; if(v === '') delete R.data.bil[k]; else R.data.bil[k] = Number(v) || 0; R.data.ts = Date.now(); clearTimeout(SH._bilT);
+  const R = SH._av; if(!R || !R.id || !avCan()) return; R.data.bil = R.data.bil || {}; if(v === '') delete R.data.bil[k]; else R.data.bil[k] = Number(v) || 0; R.data.ts = Date.now(); clearTimeout(SH._bilT);
   SH._bilT = setTimeout(async () => { try{ await annoPush(R); const e = $('bil-st'); if(e) e.textContent = '✓ Salvato ' + new Date().toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'}); }catch(err){ const e = $('bil-st'); if(e) e.textContent = 'Non sono riuscito a salvare: riprova.'; } }, 700);
   const p = $('panel-pp'); if(p && SH.ppv === 'bil'){ const tr = document.activeElement && document.activeElement.closest ? document.activeElement.closest('tr') : null; if(tr){ const T = bilTot(bilFilt(bilRows(SH._ay)), bilKeys(Number(CL.ctx.anno))), d = tr.children[3], t = T[k]; if(d) d.textContent = v === '' ? '' : axEur(Number(v) - t.tot); } }
 };
@@ -25909,8 +25992,10 @@ window.calDelX = async function(cy, id){
   if(!confirm('Eliminare «' + uscTit(u) + '» dal ciclo «' + f.nome + '»? Le attività dei percorsi che contiene tornano in «Da collocare».')) return;
   try{ await ccEdit(cy, (sc) => { const x = sc.uscite && sc.uscite[id]; if(x) x.del = true; }, 'Prima di eliminare un evento dal Calendario dell’anno'); showToast('Evento eliminato'); calRe(); }catch(e){ console.error(e); showToast('Non sono riuscito: ' + ((e && e.message) || 'riprova')); }
 };
-window.shGoCycle = function(id){ try{ sessionStorage.setItem('pee_land', '1'); }catch(e){} shOpen(id, 0); };
-window.calOpenCy = function(cy, uid){ if(!uid){ shGoCycle(cy); return; } try{ if(uid) sessionStorage.setItem('pee_goto_usc', uid); sessionStorage.setItem('pee_noland', '1'); }catch(e){} shOpen(cy, 0); };
+// aprire un altro ciclo della stessa PE: se sono nello staff il ciclo è condiviso con me (con il mio ruolo), non è un mio progetto
+window.shOpenCy = function(id){ shOpen(id, avCtx() ? 1 : 0); };
+window.shGoCycle = function(id){ try{ sessionStorage.setItem('pee_land', '1'); }catch(e){} shOpenCy(id); };
+window.calOpenCy = function(cy, uid){ if(!uid){ shGoCycle(cy); return; } try{ if(uid) sessionStorage.setItem('pee_goto_usc', uid); sessionStorage.setItem('pee_noland', '1'); }catch(e){} shOpenCy(cy); };
 // in quale ciclo cade una data (YYYY-MM-DD): '' = quello aperto, altrimenti l'id dell'altro ciclo; se nessuno la contiene, quello aperto
 function calTarget(iso, info){
   const m = String(iso || '').slice(0, 7); if(!/^\d{4}-\d{2}$/.test(m)){ if(info) info.none = true; return ''; }

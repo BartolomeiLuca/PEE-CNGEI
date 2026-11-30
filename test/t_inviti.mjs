@@ -21,15 +21,19 @@ ok(await PA.locator('#cl-ov.show').count() === 1, 'una sola finestra visibile');
 // chiedere di nuovo la stessa persona non la duplica
 await PA.evaluate(() => refInviteCheck('Carla Neri', 'Altro')); await sleep(300);
 ok(await PA.evaluate(() => (CL._refQ||[]).filter(x => x.mail === 'carla@x.it').length) === 1, 'la stessa persona non entra due volte in coda');
-// 2. accetto la prima: invito creato come collaboratore, poi compare la seconda
-await PA.evaluate(() => clRefInvDo(false)); await sleep(1800);
+// 2. «Apri Condividi con lo staff»: la coda passa tutta alla pagina unica, con le due persone già spuntate; l'invito parte da lì
+await PA.evaluate(() => clRefInvOpen()); await sleep(2200);
+q = await PA.evaluate(() => ({open: CL._refOpen, wait: (CL._refQ||[]).length, spunte: [...document.querySelectorAll('.sp-chk:checked')].map(c => clStaffRows()[+c.dataset.i].mail)}));
+ok(!q.open && q.wait === 0 && q.spunte.join() === 'bruno@x.it,carla@x.it', 'la coda passa alla pagina unica: Bruno e Carla già spuntati (' + q.spunte.join() + ')');
+await PA.evaluate(() => { const c = [...document.querySelectorAll('.sp-chk')].find(x => clStaffRows()[+x.dataset.i].mail === 'carla@x.it'); c.checked = false; clSpUpd(); document.querySelectorAll('.sp-ru').forEach(s => { s.value = 'collaboratore'; }); clStaffBulk(); }); await sleep(2000);
 let r = await rows();
-ok(r.some(x => x.e === 'bruno@x.it' && x.r === 'collaboratore'), 'accettata: Bruno invitato come collaboratore');
-q = await PA.evaluate(() => ({open: CL._refOpen, cur: CL._refInv && CL._refInv.mail}));
-ok(q.open && q.cur === 'carla@x.it', 'dopo la prima compare la seconda');
-// 3. «No, grazie»: nessun invito
+ok(r.some(x => x.e === 'bruno@x.it' && x.r === 'collaboratore'), 'dalla pagina unica: Bruno invitato come collaboratore');
+ok(!r.some(x => x.e === 'carla@x.it'), 'Carla, tolta la spunta, non è invitata');
+// 3. «Non ora»: nessun invito
+await PA.evaluate(() => refInviteCheck('Carla Neri', 'Altro')); await sleep(1200);
+ok(await PA.evaluate(() => CL._refOpen && CL._refInv.mail === 'carla@x.it'), 'si chiede di Carla');
 await PA.evaluate(() => refInvDone()); await sleep(900);
-r = await rows(); ok(!r.some(x => x.e === 'carla@x.it'), '«No, grazie»: nessun invito a Carla');
+r = await rows(); ok(!r.some(x => x.e === 'carla@x.it'), '«Non ora»: nessun invito a Carla');
 // 4. già collaboratore → non chiede; senza email → avviso
 await PA.evaluate(() => { CL._refQ = []; refInviteCheck('Bruno Verdi', 'x'); }); await sleep(600);
 ok(await PA.evaluate(() => !(CL._refQ||[]).length && !CL._refOpen), 'già collaboratore: nessuna domanda');
@@ -40,7 +44,9 @@ ok(!/ola@/.test(JSON.stringify(await rows())), 'senza email: nessun invito inven
 await PA.evaluate(async () => { await dbInvite(CL.ctx.id, 'dario@x.it', 'lettore'); CL._nMem = undefined; }); await sleep(500);
 await PA.evaluate(() => refInviteCheck('Dario Blu', 'Cucina')); await sleep(1200);
 ok(await PA.evaluate(() => CL._refInv && CL._refInv.mid && CL._refInv.mail === 'dario@x.it'), 'lettore: la domanda riguarda la riga esistente');
-await PA.evaluate(() => clRefInvDo(false)); await sleep(1500);
+await PA.evaluate(() => clRefInvOpen()); await sleep(1800);
+ok(await PA.evaluate(() => !!document.querySelector('#cl-mem .cl-row.foc')), 'lettore: nella pagina unica la sua riga è evidenziata');
+await PA.evaluate(async () => { const m = (await dbMembri(CL.ctx.id)).find(x => x.email === 'dario@x.it'); await dbSetRole(m.id, 'collaboratore'); }); await sleep(800);
 r = await rows(); const dd = r.filter(x => x.e === 'dario@x.it');
 ok(dd.length === 1 && dd[0].r === 'collaboratore', 'lettore promosso a collaboratore senza righe doppie');
 // 6. Bruno vede il progetto e può lasciarlo
