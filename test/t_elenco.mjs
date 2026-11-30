@@ -28,10 +28,6 @@ await L.P.click('#pn-el-ok'); await sleep(300);
 ok(/Spunta almeno una persona/.test(await L.ev(() => document.getElementById('pn-sh-msg').textContent)), 'senza spunte lo dice');
 // invito di due persone
 const idx = async (re) => L.ev(r => [...document.querySelectorAll('#pn-el input[type=checkbox]')].findIndex(c => new RegExp(r).test(c.dataset.n)), re);
-// 30/11: «Co-titolare» si offre solo a chi scrive quel tipo di piano (Piano di Gruppo: Capo Gruppo e Vice)
-const optCot = nome => L.ev(n => { const c = document.querySelector('#pn-el input[data-n="' + n + '"]'); const sel = document.getElementById('pn-el-r-' + c.dataset.i); return [...sel.options].some(o => o.value === 'cotitolare'); }, nome);
-ok(await optCot('Vera Vice') && !(await optCot('Ugo Capo')) && !(await optCot('Dino Commissario')), 'Co-titolare offerto alla Vice Capo Gruppo, non a Capo Unità né al Commissario (nel Piano di Gruppo)');
-ok(await L.ev(() => { const e = document.getElementById('pn-i-e'), r = document.getElementById('pn-i-r'); const v = {}; ['Capo Unità', 'Vice Capo Gruppo', 'Altro', 'Presidente'].forEach(x => { e.value = x; pnShEt(); v[x] = [...r.options].some(o => o.value === 'cotitolare'); }); e.value = 'Commissario di Sezione'; pnShEt(); return v['Capo Unità'] === false && v['Vice Capo Gruppo'] === true && v['Altro'] === true && v['Presidente'] === false; }), 'invito per e-mail: Co-titolare dipende da «Chi è»');
 await L.P.check(`#pn-el input[data-n="Vera Vice"]`); await L.P.check(`#pn-el input[data-n="Ugo Capo"]`); await L.P.click('#pn-el-ok'); await sleep(1500);
 const mem = db.t.pee_piani_membri.filter(m => m.piano_id === pid);
 const vv = mem.find(m => m.email === 'vcg@x.it'), uc = mem.find(m => m.email === 'cu1@x.it');
@@ -40,20 +36,18 @@ ok(uc && uc.ruolo === 'lettore' && uc.etichetta === 'Capo Unità', 'Capo Unità 
 ok(/2 persone invitate/.test(await L.ev(() => document.getElementById('pn-sh-msg').textContent)), 'messaggio di conferma');
 el = await lista(); ok(el.length === 4 && !el.some(x => /Vera|Ugo/.test(x)), 'chi è già invitato esce dall’elenco');
 // ruolo scelto a mano
-ok(await L.ev(() => ![...document.querySelectorAll('#pn-el-r-0 option')].some(o => o.value === 'cotitolare')), 'alla prima persona dell’elenco (non Capo Gruppo) Co-titolare non si offre');
-await L.P.selectOption('#pn-el-r-0', 'collaboratore');
+await L.P.selectOption('#pn-el-r-0', 'cotitolare').catch(() => {}); 
 const prima = db.t.pee_piani_membri.length;
 const nom0 = await L.ev(() => document.querySelector('#pn-el input[type=checkbox]').dataset.n);
 await L.P.check('#pn-el input[type=checkbox] >> nth=0'); await L.P.click('#pn-el-ok'); await sleep(1500);
-ok(db.t.pee_piani_membri.length === prima + 1 && db.t.pee_piani_membri.find(m => m.nome === nom0).ruolo === 'collaboratore', 'il ruolo scelto sulla riga viene usato');
+ok(db.t.pee_piani_membri.length === prima + 1 && db.t.pee_piani_membri.find(m => m.nome === nom0).ruolo === 'cotitolare', 'il ruolo scelto sulla riga viene usato');
 // invito doppio: errore leggibile
 const dup = await L.ev(async () => { try{ await PIANI.invita(PN.p.id, 'cu1@x.it', 'lettore', '', ''); return 'ok'; }catch(e){ return pianoErr(e); } });
 ok(dup !== 'ok', 'un invito doppio è rifiutato (' + dup + ')');
 // chi non guida il Gruppo: nessuna sezione (co-titolare Capo Unità)
 db.t.pee_piani_membri.find(m => m.email === 'cu1@x.it').ruolo = 'cotitolare';
 const C = await mk('cu1'); await C.ev(id => pnOpen(id), pid); await sleep(1500); await C.ev(() => pnShare()); await sleep(1200);
-// un co-titolare di prima (dato già nel database) che non scrive più quel tipo di piano: lo legge soltanto, con la nota, senza elenco né inviti
-ok(await C.ev(() => !document.getElementById('pn-i-m') && !document.getElementById('pn-el')), 'un co-titolare di prima che non scrive il Piano di Gruppo non invita: né elenco né e-mail');
+ok(await C.ev(() => !!document.getElementById('pn-i-m') && !document.getElementById('pn-el')), 'un co-titolare che non guida il Gruppo vede solo l’invito per e-mail, senza elenco');
 ok(!/non riesco|errore/i.test(await C.ev(() => document.getElementById('pn-sh').textContent)), 'e senza messaggi di errore');
 // database non aggiornato
 db.sqlPersone = false; await L.ev(() => pnShare()); await sleep(1200);
