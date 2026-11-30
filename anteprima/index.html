@@ -18976,6 +18976,9 @@ function pnRuoloEff(p){
   return r;
 }
 const pnRoTipo = p => !!p && (p.ruolo === 'titolare' || p.ruolo === 'cotitolare') && pnRuoloEff(p) === 'lettore';
+// 30/11: «Co-titolare» si offre solo a chi, col proprio ruolo, scrive quel tipo di piano (altrimenti lo aprirebbe in sola lettura). Ruolo sconosciuto («Altro», e-mail senza profilo) o COS/volontario: si offre.
+const PN_ET_RUOLO = {'Vice Capo Gruppo':'vcg', 'Commissario di Sezione':'cds', 'Presidente':'pres', 'Coordinatore Senior':'coords', 'Capo Unità':'cu', 'Senior in Servizio':'senior'};
+const pnCotOk = ruolo => !ruolo || ['cos', 'volontario'].includes(ruolo) || pnTipoCrea({ruolo}) === (PN.p && PN.p.tipo);
 const PN_PER = {gruppo:'Per il Gruppo', sezione:'Per la Sezione', clan:'Per il Clan'};
 const PN_INTRO = {gruppo:'Il Piano di Gruppo riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Qui lo scrivi con il Consiglio di Gruppo. Quando lo deliberi lo leggono, in sola lettura, gli adulti del Gruppo (Capo Gruppo, Vice, Capi Unità, Vice e Senior in Servizio).',
   sezione:'Il Progetto di Sezione riunisce pochi obiettivi, le azioni per raggiungerli e la verifica di ogni anno. Quando lo deliberi lo legge tutta la Sezione, e i Gruppi ne leggono gli obiettivi e possono portarli nel loro Piano.',
@@ -20370,7 +20373,7 @@ function pnRender(){
     <p class="sh-sub" style="margin:0">${E(pnPeriodo(p))} · <b>${E(pnAnnoTxt(p))}</b> · ${E(rolo)}</p>
     <div class="pn-bar"><span class="pn-st" id="pn-st" role="status" aria-live="polite"></span>
       <button class="sh-btn sm gh" type="button" onclick="pnShare()">Chi ha accesso</button><button class="sh-btn sm gh" type="button" onclick="pnStorico()">Storico</button><button class="sh-btn sm gh" type="button" onclick="pnScarica()">Scarica il piano</button></div>
-    ${ro ? (pnRoTipo(p) ? `<p class="sh-hint" role="note" style="margin:0">Questo piano è in sola lettura: con il tuo ruolo attuale (${E(VERB_RL[(SH.prof || {}).ruolo] || 'ruolo')}) non scrivi più ${E(PIANI_TIPI[p.tipo])}. Non hai perso nulla: si modifica di nuovo se torni al ruolo di prima, e chi ne ha il ruolo può scriverlo.</p>` : '<p class="sh-hint" style="margin:0">Puoi leggere il piano. I pareri si raccolgono in presenza: qui non si modifica.</p>') : ''}
+    ${ro ? (pnRoTipo(p) ? `<p class="sh-hint" role="note" style="margin:0">Questo piano lo puoi solo leggere: con il tuo ruolo attuale (${E(VERB_RL[(SH.prof || {}).ruolo] || 'ruolo')}) non si scrive ${E(PIANI_TIPI[p.tipo])}. Non hai perso nulla: il piano resta com’è, e si modifica di nuovo da chi ne ha il ruolo.</p>` : '<p class="sh-hint" style="margin:0">Puoi leggere il piano. I pareri si raccolgono in presenza: qui non si modifica.</p>') : ''}
   </section>`;
   h += `<div class="pn-lay">${pnSideHTML(sez)}<div class="pn-pane" id="pn-pane" tabindex="-1">${pnRiprendiHTML(sez)}${pnPaneHTML(sez)}</div></div></main>`;
   r.innerHTML = h;
@@ -21547,7 +21550,7 @@ async function pnShElenco(membri){
   h += `<div id="pn-el" role="group" aria-label="${E(PN_ELENCO_TIT[tipo])}">` + lista.map((x, i) => {
     const et = pnEtichettaDa(x), rd = (PN_ETICHETTE.find(q => q[0] === et) || [0, 'lettore'])[1];
     return `<div class="pn-sh-r"><label class="pn-chk" style="flex:1 1 220px;min-width:0"><input type="checkbox" data-i="${i}" data-m="${E(x.email)}" data-n="${E(x.nome || '')}" data-e="${E(et)}"> <span><b>${E(x.nome || x.email)}</b><span class="sh-hint" style="display:block;margin:0">${E(pnRuoloEt(x))}${x.gruppo ? ' · ' + E(x.gruppo) : ''}</span></span></label>
-      ${clan ? `<span class="sh-hint" style="margin:0">Legge soltanto</span><input type="hidden" id="pn-el-r-${i}" value="lettore">` : `<select class="sh-in" id="pn-el-r-${i}" aria-label="Cosa può fare ${E(x.nome || x.email)}" style="max-width:170px">${PIANI_RUOLI.filter(([k]) => me || k !== 'cotitolare').map(([k, t]) => `<option value="${k}"${rd === k ? ' selected' : ''}>${E(t)}</option>`).join('')}</select>`}</div>`; }).join('') + `</div>
+      ${clan ? `<span class="sh-hint" style="margin:0">Legge soltanto</span><input type="hidden" id="pn-el-r-${i}" value="lettore">` : `<select class="sh-in" id="pn-el-r-${i}" aria-label="Cosa può fare ${E(x.nome || x.email)}" style="max-width:170px">${PIANI_RUOLI.filter(([k]) => k !== 'cotitolare' || (me && pnCotOk(x.ruolo))).map(([k, t]) => `<option value="${k}"${rd === k ? ' selected' : ''}>${E(t)}</option>`).join('')}</select>`}</div>`; }).join('') + `</div>
     <div style="display:flex;justify-content:flex-end"><button class="sh-btn sm" type="button" id="pn-el-ok" onclick="pnShInvitaElenco()">Invita le persone spuntate</button></div>`;
   return h;
 }
@@ -21565,7 +21568,13 @@ window.pnShInvitaElenco = async function(){
   if(err.length){ mm.className = 'sh-msg err'; mm.textContent = (n ? n + ' invitate. ' : '') + 'Non invitate: ' + err.join(' · '); }
   else { mm.className = 'sh-msg ok'; mm.textContent = n === 1 ? 'Invitata. Alla prossima apertura dell’app trova il piano tra i suoi.' : n + ' persone invitate. Alla prossima apertura dell’app trovano il piano tra i loro.'; }
 };
-window.pnShEt = function(){ const e = $('pn-i-e'), r = $('pn-i-r'); if(!e || !r) return; const x = PN_ETICHETTE.find(q => q[0] === e.value); if(x && [...r.options].some(o => o.value === x[1])) r.value = x[1]; };
+window.pnShEt = function(){
+  const e = $('pn-i-e'), r = $('pn-i-r'); if(!e || !r) return; const x = PN_ETICHETTE.find(q => q[0] === e.value);
+  const me = PN.ruolo === 'titolare', cot = me && pnCotOk(PN_ET_RUOLO[e.value]), prima = r.value;
+  r.innerHTML = PIANI_RUOLI.filter(([k]) => k !== 'cotitolare' || cot).map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('');
+  const vuole = x && [...r.options].some(o => o.value === x[1]) ? x[1] : prima;
+  if([...r.options].some(o => o.value === vuole)) r.value = vuole;
+};
 window.pnShInvita = async function(){
   const m = $('pn-sh-msg'), mail = clLc(($('pn-i-m').value || '')); m.className = 'sh-msg'; m.textContent = '';
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){ m.className = 'sh-msg err'; m.textContent = 'L’indirizzo e-mail non è valido.'; return; }
