@@ -18,7 +18,9 @@ await sel.selectOption(String(src.anno + 1));
 await P.locator(`#cl-dup-${src.id} button`, {hasText:'Crea la copia'}).click(); await sleep(2000);
 const cp = db.t.pee_archivi.find(r => r.titolo === src.titolo + ' (copia)');
 ok(!!cp && cp.anno === src.anno + 1 && cp.user_id === A.id, 'copia creata nell’anno scelto: ' + (cp ? cp.anno + ' · ' + cp.titolo : 'nessuna'));
-const strip = d => JSON.stringify(Object.assign({}, d, {ts:0}));
+const strip = d => { const c = JSON.parse(JSON.stringify(Object.assign({}, d, {ts:0}))); if (c.scheda) delete c.scheda.copiaDa; return JSON.stringify(c); };   // la copia porta solo il segno «copiaDa» (non eredita lo staff)
+
+ok(!!(cp && cp.data.scheda && cp.data.scheda.copiaDa === src.id), 'la copia è segnata con «copiaDa» (parte senza staff)');
 ok(cp && strip(cp.data) === strip(db.t.pee_archivi.find(r => r.id === src.id).data), 'copia identica dei dati (compreso l’ultimo lavoro)');
 ok(cp && !db.t.pee_membri.some(m => m.archivio_id === cp.id), 'inviti e condivisioni non copiati');
 ok(await P.locator('#cl-arclist .cl-row', {hasText: src.titolo + ' (copia)'}).count() === 1, 'la copia compare subito in archivio');

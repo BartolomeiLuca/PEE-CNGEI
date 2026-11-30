@@ -57,7 +57,7 @@ await C.ev(() => pnSez('pan')); await sleep(400);
 const [dl] = await Promise.all([C.P.waitForEvent('download', {timeout:40000}), C.P.click('button[onclick="pnScarica()"]')]);
 const z = await JSZip.loadAsync(fs.readFileSync(await dl.path())); const t = txt(await z.file('word/document.xml').async('string'));
 ok(/Da dove viene: Piano di Gruppo \(Piano di Gruppo · Gruppo 1 · obiettivo 1\)/.test(t), 'Word: «Da dove viene: Piano di Gruppo (… Gruppo 1 · obiettivo 1)»');
-ok(/Approvato dall’Assemblea\s+20\/11\/2026/.test(t), 'Word: «Approvato dall’Assemblea 20/11/2026»');
+ok(/Approvato dall’Assemblea:\s+20\/11\/2026/.test(t), 'Word: «Approvato dall’Assemblea 20/11/2026»');
 // chi legge il Progetto
 const V = await mk('vcds');
 await V.ev(() => pnOpen('s1')); await sleep(1900); await V.ev(() => pnSez('obi')); await sleep(600);

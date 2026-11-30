@@ -14499,17 +14499,17 @@ function dCell(children, o={}){
   });
 }
 // tabella generica con intestazione verde
-function dGridTable(heads, rows, widths, sz){
+function dGridTable(heads, rows, widths, sz, keep){
   const D=dxLib(); sz=sz||17;
   const hr=heads.map((h,i)=>dCell(dPara(h,{size:sz,bold:true,color:ONG,after:0}),{w:widths[i],fill:GREEN,border:GREEN}));
-  return dTable([hr, ...rows.map(r=>r.map((v,i)=>dCell(dMulti(v,{size:sz}),{w:widths[i],vAlign:D.VerticalAlign.TOP})))], widths, true);
+  return dTable([hr, ...rows.map(r=>r.map((v,i)=>dCell(dMulti(v,{size:sz}),{w:widths[i],vAlign:D.VerticalAlign.TOP})))], widths, true, !!keep, !!keep);   // keep (30/11, piani): le righe non si spezzano e l'intestazione si ripete a ogni pagina
 }
-function dTable(rows, widths, split, repeatHead){
+function dTable(rows, widths, split, repeatHead, keepRows){
   const D = dxLib();
   return new D.Table({
     width:{size:widths.reduce((a,b)=>a+b,0), type:D.WidthType.DXA}, columnWidths:widths, layout:D.TableLayoutType.FIXED,
     // 10/11: le righe possono spezzarsi tra una pagina e l'altra (con 'non spezzare' Pages lasciava pagine vuote davanti alle righe alte); l'intestazione si ripete
-    rows: rows.map((r,i) => new D.TableRow({children:r, cantSplit:false, tableHeader:!!(repeatHead && i===0)}))
+    rows: rows.map((r,i) => new D.TableRow({children:r, cantSplit:!!keepRows, tableHeader:!!(repeatHead && i===0)}))
   });
 }
 const CW = 9638; // larghezza utile A4 con margini 20mm
@@ -20462,7 +20462,7 @@ function pnQWordSez(){
     az.forEach(a => { const st = a.stato || 'da_iniziare', X = (t, k, o2) => dCell(t, Object.assign({w:W1[k], size:16, vAlign:TOP}, o2 || {}));
       rows.push([X([dPara(a.testo || '(senza testo)', {size:16, after:0}), ...(a.urgente ? [dPara('★ Urgente', {size:14, bold:true, color:'B03A2E', after:0})] : [])], 0, {fill:pnMix(dk, .9)}), X((a.ref || '').trim() || '—', 1), X(pnQOrgano(a) || '—', 2), X(pnQuando(a, p), 3), X(pnVerTxt(a), 4), X(pnLab(PN_STATI_AZ, st), 5, {bold:true, color:dk})]); });
   });
-  kids.push(dTable(rows, W1, true, true));
+  kids.push(dTable(rows, W1, true, true, true));
   // timeline
   kids.push(dH3('Timeline'));
   const LW = 3600, mw = Math.floor((W - LW) / N), nb = {style:D.BorderStyle.NONE, size:0, color:'FFFFFF'}, gl = {style:D.BorderStyle.SINGLE, size:2, color:'E3E3DB'};
@@ -20495,7 +20495,7 @@ function pnQWordSez(){
       const rr = [['Azione', 'Obiettivo', 'Referente', 'Quando', 'Si verifica', 'Stato'].map((h, i) => dCell(dPara(h, {size:16, bold:true, color:'FFFFFF', after:0}), {w:Wo[i], fill:BLU, border:BLU}))];
       g.righe.forEach(({a, o, i}) => { const dk = pnHx(pnColOb(o)[0]), X = (t, k, o2) => dCell(t, Object.assign({w:Wo[k], size:16, vAlign:D.VerticalAlign.TOP}, o2 || {}));
         rr.push([X([dPara(a.testo || '(senza testo)', {size:16, after:0}), ...(a.urgente ? [dPara('★ Urgente', {size:14, bold:true, color:'B03A2E', after:0})] : [])], 0, {fill:pnMix(dk, .9)}), X((i + 1) + ' · ' + ((o.testo || '(senza testo)').length > 70 ? o.testo.slice(0, 68) + '…' : (o.testo || '(senza testo)')), 1), X((a.ref || '').trim() || '—', 2), X(pnQuando(a, p), 3), X(pnVerTxt(a), 4), X(pnLab(PN_STATI_AZ, a.stato || 'da_iniziare'), 5, {bold:true, color:dk})]); });
-      kids.push(dTable(rr, Wo, true, true));
+      kids.push(dTable(rr, Wo, true, true, true));
     }); } }
   if(sciolte.length) kids.push(dPara(sciolte.length + (sciolte.length === 1 ? ' azione senza mese: non compare nella timeline' : ' azioni senza mese: non compaiono nella timeline') + ' (nella tabella dice «mese da scegliere»).', {size:15, color:'B06A00', before:80, after:40}));
   kids.push(dPara('Ritmi fissi: ' + PN_RITMI_TXT.map(([a, b]) => a + ', ' + b).join(' · ') + '.', {size:15, color:'555555', before:80, after:0}));
@@ -20606,14 +20606,18 @@ window.pnScarica = async function(){
     const titolo = [dPara(PIANI_TIPI[p.tipo], {size:44, bold:true, color:GRTXT, after:100, borderBottom:{size:18, color:GRTXT}})];
     [grp, sez ? 'Sezione ' + axSezFile(sez) : '', 'Anni scout ' + pnPeriodo(p)].filter(Boolean).forEach((t, i) => titolo.push(dPara(t, {size:i === 0 && grp ? 24 : 21, bold:i === 0 && !!grp, color:'444444', after:40})));
     titolo.push(dPara('', {size:8, after:120}));
-    const kv = [['Stato', pnLab(PN_STATI, PN.meta.stato)]];
-    if(d.titolareNome) kv.push(['Titolare', d.titolareNome]);
-    if(p.tipo === 'sezione' && PN.meta.stato === 'approvato' && d.delibera.assemblea) kv.push(['Approvato dall’Assemblea', giData(pnDataIso(d.delibera.assemblea)) || T(d.delibera.assemblea)]);
-    if(PN.meta.stato !== 'bozza' && (d.delibera.data || d.delibera.luogo)) kv.push(['Delibera in presenza', [giData(pnDataIso(d.delibera.data)) || T(d.delibera.data), T(d.delibera.luogo)].filter(Boolean).join(' · ')]);
-    const kvw = (() => { const w = [1500, PN_C2 - 260 - 1500 - 60], out = []; kv.forEach(([l, v]) => dSplitRows(l, dMulti(X(v)), w).forEach(r => out.push(r))); return dTable(out, w, true); })();
-    ch.push(pnCartaTabella(lett, titolo, [kvw]), dPara('', {size:8, after:120}));
-    if(d.analisi.length){ ch.push(dH3('Dove siamo')); d.analisi.forEach(a => { ch.push(dPara(a.titolo || 'Senza titolo', {size:20, bold:true, after:20, keepNext:true})); ch.push(...dMulti(X(a.testo))); }); }
-    ch.push(dH3('Obiettivi e azioni'));
+    // 30/11: prima pagina ordinata — Stato, Titolare e delibera come righe semplici (niente tabella), poi la parte discorsiva («Dove siamo», dall’Ascolto); gli obiettivi cominciano in una pagina nuova
+    const ow0 = !!(PN.p && typeof CL !== 'undefined' && CL.user && PN.p.owner_id === CL.user.id);
+    const tNome = T(d.titolareNome).trim() || (ow0 ? T(clMyName()).trim() : '') || T(PN.p.owner_email).trim();
+    const riga = (l, v) => dPara([dTxt(l + ': ', {size:20, bold:true, color:'222222'}), dTxt(v, {size:20, color:'222222'})], {after:40});
+    const kv = [riga('Stato', pnLab(PN_STATI, PN.meta.stato))];
+    if(tNome) kv.push(riga('Titolare', tNome));
+    if(p.tipo === 'sezione' && PN.meta.stato === 'approvato' && d.delibera.assemblea) kv.push(riga('Approvato dall’Assemblea', giData(pnDataIso(d.delibera.assemblea)) || T(d.delibera.assemblea)));
+    if(PN.meta.stato !== 'bozza' && (d.delibera.data || d.delibera.luogo)) kv.push(riga('Delibera in presenza', [giData(pnDataIso(d.delibera.data)) || T(d.delibera.data), T(d.delibera.luogo)].filter(Boolean).join(' · ')));
+    kv.push(dPara('', {size:8, after:160}));
+    if(d.analisi.length){ kv.push(dH3('Dove siamo', {before:60})); d.analisi.forEach(a => { kv.push(dPara(a.titolo || 'Senza titolo', {size:20, bold:true, after:20, keepNext:true})); kv.push(...dMulti(X(a.testo))); }); }
+    ch.push(pnCartaTabella(lett, titolo, kv));
+    ch.push(dH3('Obiettivi e azioni', {pageBreakBefore:true, before:0}));
     if(!d.obiettivi.length) ch.push(dPara('Ancora nessun obiettivo.', {size:19, color:'999999'}));
     d.obiettivi.forEach((o, i) => {
       ch.push(dPara('Obiettivo ' + (i + 1), {size:19, bold:true, color:GRTXT, before:120, after:20, keepNext:true}));
@@ -20626,20 +20630,20 @@ window.pnScarica = async function(){
         const W = [2300, 1250, 1150, 1750, 900, 2288];
         ch.push(dGridTable(['Azione', 'Quando', 'Si verifica', 'Chi e referente', 'Stato', 'Indicatore'], az.map(a => [
           X(a.testo), pnQuando(a, PN.p) + (a.urgente ? '\nUrgente' : ''), (a.verifica === 'ogni' || !a.verifica ? 'Ogni anno' : 'Fine anno ' + a.verifica) + (a.step ? '\n' + (a.step === 'meta' ? 'Anche a metà anno' : 'A ogni Consiglio di Gruppo') : ''),
-          [(a.chi || []).map(k => pnLab(PN_CHI, k)).join(', '), a.genitori ? 'Con i genitori' : '', a.ref ? 'Referente: ' + X(a.ref) : ''].filter(Boolean).join('\n'), pnLab(PN_STATI_AZ, a.stato || 'da_iniziare'), X(a.indicatore)]), W, 16));
+          [(a.chi || []).map(k => pnLab(PN_CHI, k)).join(', '), a.genitori ? 'Con i genitori' : '', a.ref ? 'Referente: ' + X(a.ref) : ''].filter(Boolean).join('\n'), pnLab(PN_STATI_AZ, a.stato || 'da_iniziare'), X(a.indicatore)]), W, 16, true));
       }
     });
     if(d.obiettivi.length){
       ch.push(dH3('Quadro sinottico'));
-      ch.push(dGridTable(['Obiettivo', ...PN_AREE.map(x => x[1]), 'Ricadute educative'], d.obiettivi.map((o, i) => [(i + 1) + '. ' + X(o.testo.slice ? o.testo.slice(0, 90) : o.testo), ...PN_AREE.map(([k]) => (o.aree || []).includes(k) ? '●' : ''), o.ricadute ? '●' : '']), [3038, 1000, 1000, 1000, 1000, 1000, 1600], 16));
+      ch.push(dGridTable(['Obiettivo', ...PN_AREE.map(x => x[1]), 'Ricadute educative'], d.obiettivi.map((o, i) => [(i + 1) + '. ' + X(o.testo.slice ? o.testo.slice(0, 90) : o.testo), ...PN_AREE.map(([k]) => (o.aree || []).includes(k) ? '●' : ''), o.ricadute ? '●' : '']), [2238, 1200, 1200, 1200, 1200, 1200, 1400], 16, true));
     }
     { const col = PN_NAZ.indirizzi.map(i => ({i, ob:d.obiettivi.map((o, n) => (o.indirizzi || []).includes(pnNazId(i)) ? n + 1 : 0).filter(Boolean)})).filter(x => x.ob.length);
-      if(col.length){ ch.push(dH3('Piano strategico nazionale')); ch.push(dGridTable(['Indirizzo', 'Prioritario 2027-2030', 'Obiettivi del piano'], col.map(({i, ob}) => [X(i.id + ' · ' + i.t), i.prior ? 'Sì' : 'No', ob.join(', ')]), [5638, 2000, 2000], 16)); } }
+      if(col.length){ ch.push(dH3('Piano strategico nazionale')); ch.push(dGridTable(['Indirizzo', 'Prioritario 2027-2030', 'Obiettivi del piano'], col.map(({i, ob}) => [X(i.id + ' · ' + i.t), i.prior ? 'Sì' : 'No', ob.join(', ')]), [5638, 2000, 2000], 16, true)); } }
     if((d.tappe || []).length){
       ch.push(dH3('Verifiche'));
-      ch.push(dGridTable(['Anno', 'Tappa', 'Data', 'Fatta', 'Cosa è emerso e cosa cambiamo'], pnTappeOrd().map(t => ['Anno ' + t.anno, pnLab(PN_TAPPE, t.tipo), giData(t.data), t.fatta ? 'Sì' : 'No', [X(t.note)].concat(pnEsitiTxt(t).map(X)).filter(Boolean).join('\n')]), [900, 2300, 1300, 800, 4338], 16));
+      ch.push(dGridTable(['Anno', 'Tappa', 'Data', 'Fatta', 'Cosa è emerso e cosa cambiamo'], pnTappeOrd().map(t => ['Anno ' + t.anno, pnLab(PN_TAPPE, t.tipo), giData(t.data), t.fatta ? 'Sì' : 'No', [X(t.note)].concat(pnEsitiTxt(t).map(X)).filter(Boolean).join('\n')]), [900, 2300, 1300, 800, 4338], 16, true));
     }
-    if(p.tipo === 'clan' && d.disp.some(q => (q.cosa || '').trim())){ ch.push(dH3('Disponibilità e prospettive')); ch.push(dGridTable(['Che cosa', 'Quante', 'Quando', 'Note'], d.disp.filter(q => (q.cosa || '').trim()).map(q => [X(q.cosa), X(q.quanti), X(q.quando), X(q.note)]), [3600, 1400, 1800, 2838], 16)); }
+    if(p.tipo === 'clan' && d.disp.some(q => (q.cosa || '').trim())){ ch.push(dH3('Disponibilità e prospettive')); ch.push(dGridTable(['Che cosa', 'Quante', 'Quando', 'Note'], d.disp.filter(q => (q.cosa || '').trim()).map(q => [X(q.cosa), X(q.quanti), X(q.quando), X(q.note)]), [3600, 1400, 1800, 2838], 16, true)); }
     if(d.spunti.length){ ch.push(dH3('Spunti dalle Unità')); d.spunti.forEach(s => ch.push(dPara((s.da ? s.da + ': ' : '') + T(s.testo), {size:19, bullet:true, after:40}))); }
     if(d.uniti.length){ ch.push(dH3('Obiettivi uniti (note)')); d.uniti.forEach(u => ch.push(dPara(T(u.testo) || '—', {size:19, bullet:true, after:40}))); }
     const ext = d.obiettivi.length ? [pnQWordSez()] : [];

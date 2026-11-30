@@ -37,6 +37,14 @@ ok(/Piano di Gruppo/.test(t) && /Deliberato/.test(t) && /Luca Titolare/.test(t) 
   const hs = await Promise.all(Object.keys(z.files).filter(n => /^word\/header\d*\.xml$/.test(n)).map(n => z.file(n).async('string'))); const h1 = hs.find(h => /Corpo Nazionale/.test(h));
   ok(h1 && !/w:jc w:val="(right|both|center)"/.test(h1) && /Associazione SCOUT/.test(h1), 'intestazione della prima pagina a sinistra, come la circolare');
   ok(!/w:jc w:val="both"/.test(x.slice(0, x.indexOf('Dove siamo'))), 'niente giustificato nella prima pagina'); }
+
+// 30/11: prima pagina ordinata: Stato e Titolare come righe semplici (niente tabella), «Dove siamo» accanto ai loghi, obiettivi in pagina nuova, tabelle con righe intere e intestazione ripetuta
+{ const ci = x.indexOf('Stato: '), pre = x.slice(0, x.indexOf('Obiettivi e azioni'));
+  ok(/Stato: <\/w:t>/.test(x) || /Stato:/.test(t), 'Stato come riga semplice');
+  ok(!/<w:t[^>]*>(Stato|Titolare)<\/w:t>/.test(x.slice(0, x.indexOf('Obiettivi e azioni'))), 'nessuna tabella Stato/Titolare nella copertina');
+  ok(/Titolare: /.test(t) || /Titolare:/.test(t.replace(/\s+/g, ' ')), 'Titolare in riga');
+  ok(/<w:pageBreakBefore\/>(?:(?!<\/w:p>).)*Obiettivi e azioni/s.test(x), '«Obiettivi e azioni» comincia in una pagina nuova');
+  ok(/<w:tblHeader\/>/.test(x) && /<w:cantSplit\/>/.test(x), 'tabelle del piano: intestazione ripetuta e righe intere'); }
 ok(/Le famiglie/.test(t) && /Poche famiglie partecipano/.test(t) && /Vorremmo più serate insieme/.test(t), 'dove siamo');
 ok(/Obiettivo 1/.test(t) && /Più famiglie nel Gruppo & più serate <insieme>/.test(t) && /Aree: Educativa, Territorio/.test(t) && /Con ricadute educative/.test(t) && /Ascolto del Piano \(Ascolto 1 · Anna Verdi\)/.test(t), 'obiettivi con aree, ricadute e provenienza (caratteri speciali compresi)');
 ok(/Due serate con le famiglie/.test(t) && /Anche a metà anno/.test(t) && /Fine anno 2/.test(t) && /Referente: Vera Vice/.test(t) && /Con i genitori/.test(t) && /Consiglio di Gruppo, Unità/.test(t) && /In corso/.test(t), 'azioni con inizio, verifica, chi, referente, stato');
