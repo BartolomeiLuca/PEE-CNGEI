@@ -642,12 +642,12 @@ export async function person(browser, db, opts = {}){
 }
 // accesso diretto: imposta la sessione prima di aprire l'app
 export async function loginAs(page, base, u){
-  await page.goto(base + 'favicon-none.html').catch(() => {}); await page.waitForTimeout(400);
+  await page.goto(base + 'favicon-none.html', {waitUntil:'commit', timeout:8000}).catch(() => {}); await page.waitForTimeout(400);   // 30/11: su Firefox con l'orologio fermo il «load» di questa pagina vuota non arriva mai (30 s persi a ogni accesso): basta l'inizio della risposta
   await page.goto(base, {waitUntil:'domcontentloaded'});
   await page.evaluate(u => { localStorage.setItem('bussola_tour_v3', '1'); localStorage.setItem('fake_sb_session', JSON.stringify({user:{id:u.id, email:u.email, user_metadata:u.meta||{}}, access_token:'t'})); }, u);
   page.__uidv = u.id;
   // su Firefox, se l'app sta ricaricando la pagina per conto suo (dopo l'uscita dall'account) la ricarica del test viene annullata: si riprova
-  for(let i = 0; i < 4; i++){ try{ await page.reload({waitUntil:'domcontentloaded'}); break; }catch(e){ if(i === 3 || !/NS_BINDING_ABORTED|NS_ERROR_FAILURE|interrupted|detached/i.test(String(e))) throw e; await page.waitForTimeout(700); } }
+  for(let i = 0; i < 4; i++){ try{ await page.reload({waitUntil:'domcontentloaded'}); break; }catch(e){ if(i === 3 || !/NS_BINDING_ABORTED|NS_ERROR_FAILURE|interrupted|detached|unknown error/i.test(String(e))) throw e; await page.waitForTimeout(700); } }
   await page.waitForTimeout(800);
 }
 export const sleep = ms => new Promise(r => setTimeout(r, ms));

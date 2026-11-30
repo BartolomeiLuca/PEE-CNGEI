@@ -11,7 +11,7 @@ await ev(() => { scheda.pp.staffTab = [{ruolo:'CU', nome:'Anna Rossi', mail:'ann
   scheda.pp.sezione = 'Pesaro'; scheda.pp.gruppo = 'Gruppo Pesaro'; UNIT_NAME = 'Reparto Kontiki'; _clTouched = true; _clUserAt = Date.now(); saveData(true); }); await sleep(2500);
 // apro l'archivio una volta (elenco in memoria, come fa una persona)
 await ev(() => clOpen()); await sleep(1500); await ev(() => clClose && clClose()).catch(() => {}); await ev(() => document.getElementById('cl-ov').classList.remove('show'));
-await toStaff(); await P.waitForFunction(() => MODE === 'staff' && document.getElementById('main-app') && document.getElementById('main-app').style.display === 'block', null, {timeout: 15000}); await sleep(1200);
+await toStaff(); await P.waitForFunction(() => typeof MODE !== 'undefined' && MODE === 'staff' && document.getElementById('main-app') && document.getElementById('main-app').style.display === 'block', null, {timeout: 15000}); await sleep(1200);
 const scr = await ev(() => { const m = document.getElementById('st-main') || document.body; const ins = [...document.querySelectorAll('input')].filter(i => i.offsetParent).map(i => i.value); return {ins, sel: [...document.querySelectorAll('select option')].map(o => o.textContent).join('|')}; });
 ok(scr.ins.includes('Staff Reparto Kontiki') && scr.ins.includes('Pesaro'), 'appena creato: nome dello staff e Sezione già a schermo ' + JSON.stringify(scr.ins.slice(0, 6)));
 console.log('SEL', JSON.stringify(scr).slice(0,600));
@@ -29,7 +29,7 @@ await ev(id => clDelete(id), stRow.id); await sleep(2500);
 ok(!db.t.pee_archivi.some(r => r.id === stRow.id && !(r.meta||{}).cest), 'progetto staff eliminato (nel cestino)');
 // ricomincio uno staff nuovo
 await sleep(1000);
-await toStaff(); await P.waitForFunction(() => MODE === 'staff' && document.getElementById('main-app') && document.getElementById('main-app').style.display === 'block', null, {timeout: 15000}); await sleep(4500);
+await toStaff(); await P.waitForFunction(() => typeof MODE !== 'undefined' && MODE === 'staff' && document.getElementById('main-app') && document.getElementById('main-app').style.display === 'block', null, {timeout: 15000}); await sleep(4500);
 const ins2 = await ev(() => [...document.querySelectorAll('input')].filter(i => i.offsetParent).map(i => i.value));
 ok(ins2.includes('Staff Reparto Kontiki') && ins2.includes('Pesaro'), 'nuovo staff dopo l’eliminazione: nome e Sezione a schermo senza ricaricare ' + JSON.stringify(ins2.slice(0, 4)));
 const now = await ev(() => ({m: STAFF_MEMBERS.join(','), mode: MODE}));

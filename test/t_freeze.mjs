@@ -10,7 +10,7 @@ for (const acc of [false, true]) {
   await ev(() => { window._pjPick = true; selectMode('giovani'); selectFascia('E'); startTool(); }); await sleep(2000);
   await ev(() => { UNIT_NAME = 'Reparto Prova'; scheda.pp.staffTab = [{ruolo:'VCU', nome:'Lia Verdi', mail:'lia@x.it'}]; _clTouched = true; _clUserAt = Date.now(); saveData(true); }); await sleep(2000);
   await ev(() => { window._pjPick = true; confirmBackToLanding(); selectMode('staff'); try{ selectRuolo('CU'); }catch(e){} STAFF_RUOLO = 'CU'; startTool(); });
-  await P.waitForFunction(() => MODE === 'staff' && document.getElementById('main-app').style.display === 'block', null, {timeout: 20000}); await sleep(2500);
+  await P.waitForFunction(() => typeof MODE !== 'undefined' && MODE === 'staff' && document.getElementById('main-app').style.display === 'block', null, {timeout: 20000}); await sleep(2500);
   await ev(() => { setTimeout(() => stAddToggle(), 10); }); await sleep(1500);
   ok(await race(ev(() => 1), 5000) === 1, lab + ': dopo «+ Aggiungi persona» la pagina risponde');
   await ev(() => { setTimeout(() => stUnitRefresh(), 10); }); await sleep(1500);
