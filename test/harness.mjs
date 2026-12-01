@@ -235,6 +235,7 @@ export class FakeDB {
             if(!(pr && (pr.ruolo === 'cu' || ((['cg','cds'].concat(this.sqlPres === false ? [] : ['vcg','vcds','pres','tes','coords'])).includes(pr.ruolo) && ['L','E','R'].includes(((pr.dashboard || {}).unita || {}).branca))))) return this.err('P0001', 'La Carta di Unità la consegna il Capo Unità, dalla programmazione dell’Unità.');
             if((r.data || {}).fonte !== 'pee') return this.err('P0001', 'La Carta di Unità si consegna dalla programmazione dell’Unità: apri la voce «Carta di Unità» e consegnala da lì.'); }
           if(T.some(x => x.giro_id === r.giro_id && x.autore_id === uid && x.tipo === r.tipo)) return this.err('23505', 'duplicate key value violates unique constraint'); }
+        if(q.table === 'pee_verbali' && this.sqlPresenti === false && 'presenti_mail' in v0) return this.err('PGRST204', "Could not find the 'presenti_mail' column of 'pee_verbali' in the schema cache");
         if(q.table === 'pee_verbali'){ Object.assign(r, {titolo:'', modalita:'presenza', luogo:'', partecipanti:'', odg:'', sintesi:'', decisioni:'', azioni:[], prossima:null, stato:'bozza', approvato_il:null, sez:false, updated_at:r.created_at}, v0, {id:r.id, created_at:r.created_at});
           const er = this.verbPrima(uid, r, null); if(er) return er; }
         T.push(r); out.push(r); if(q.table === 'pee_giri') this.revAfterGiro(r); if(q.table === 'pee_giri_rev') this.revAfterNota(r, null); this.emit(q.table, 'INSERT', r);
@@ -280,6 +281,7 @@ export class FakeDB {
           if(ok){ if('data' in q.vals && JSON.stringify(q.vals.data).length > 100000) return this.err('23514', 'new row for relation "pee_piani_contributi" violates check constraint');
             const nv = Object.assign({}, q.vals); ['giro_id','autore_id','autore_nome','tipo','piano_id'].forEach(k => delete nv[k]);
             const cons = 'consegnato' in nv ? !!nv.consegnato : r.consegnato; nv.consegnato = cons; nv.consegnato_il = cons ? (r.consegnato ? r.consegnato_il : now()) : null; nv.updated_at = now(); { const au = this.user(uid); const nn = au && au.meta && au.meta.nome; if(this.sqlNomeAutore !== false && nn) nv.autore_nome = nn; if(this.sqlRuoloCarte !== false && uid === r.autore_id){ const ep = this.etichProf(uid); if(ep.autore_etichetta) Object.assign(nv, ep); } } q.vals = nv; } }
+        if(q.table === 'pee_verbali' && this.sqlPresenti === false && 'presenti_mail' in q.vals) return this.err('PGRST204', "Could not find the 'presenti_mail' column of 'pee_verbali' in the schema cache");
         if(q.table === 'pee_verbali'){ ok = r.owner_id === uid; if(ok){ const tmp = Object.assign({}, r, JSON.parse(JSON.stringify(q.vals))); const er = this.verbPrima(uid, tmp, r); if(er) return er; q.vals = tmp; } }
         if(!ok) continue;
         const old = Object.assign({}, r);
@@ -406,6 +408,7 @@ export class FakeDB {
     r.riaperture = Array.isArray(old && old.riaperture) ? old.riaperture.slice() : [];
     if(old && old.stato === 'approvato' && r.stato !== 'approvato') r.riaperture.push({il:new Date().toISOString().slice(0, 10), appr:old.approvato_il || ''});
     r.riservato = !!r.riservato && r.tipo === 'clan';
+    r.presenti_mail = Array.from(new Set((Array.isArray(r.presenti_mail) ? r.presenti_mail : []).map(x => String(x || '').trim().toLowerCase()).filter(x => x.indexOf('@') > 0))).sort();
     r.sez = !!r.sez && r.tipo === 'cos'; r.approvato_il = r.stato === 'approvato' ? (r.approvato_il || new Date().toISOString().slice(0, 10)) : null; r.updated_at = new Date().toISOString(); return null; }
   // «Chi vede lo staff della mia Unità» (SQL del 28 novembre sera); db.sqlStaff = false per il database non aggiornato
   staffConsLista(uid){
@@ -450,13 +453,14 @@ export class FakeDB {
     const inTab = piani.some(pi => pi.data.persone.cos.some(e => e && typeof e === 'object' && String(e.mail || '').trim().toLowerCase() === mail && mail));
     const tabEsiste = piani.some(pi => pi.data.persone.cos.some(e => e && typeof e === 'object' && String(e.mail || '').trim()));
     const cos = ['cds', 'pres', 'tes', 'cos'].includes(m) || inTab || (!!(me.dashboard && me.dashboard.cos && me.dashboard.cos.membro === true) && !tabEsiste);
-    const vede = v => { if(v.owner_id === uid) return true; if(v.stato === 'bozza' || norm(v.sezione) !== sez) return false; const a = v.autore_ruolo;
+    const vede0 = v => { if(v.owner_id === uid) return true; if(v.stato === 'bozza' || norm(v.sezione) !== sez) return false; const a = v.autore_ruolo;
       if(v.tipo === 'staff') return (['cu', 'vcu', 'senior'].includes(a) && ((['cg', 'vcg'].includes(m) && gr && gr === norm(v.gruppo)) || ['cds', 'vcds'].includes(m))) || (['cg', 'vcg', 'coords'].includes(a) && ['cds', 'vcds'].includes(m)) || (['cds', 'vcds'].includes(a) && m === 'pres');
       if(v.tipo === 'cdg') return (['cu', 'vcu', 'senior', 'cg', 'vcg'].includes(m) && gr && gr === norm(v.gruppo)) || ['cds', 'vcds'].includes(m);
       if(v.tipo === 'rica') return ['cu', 'vcu', 'senior', 'cg', 'vcg', 'coords', 'cds', 'vcds'].includes(m);
       if(v.tipo === 'cosez') return ['cg', 'vcg', 'coords', 'cds', 'vcds'].includes(m);
       if(v.tipo === 'cos') return cos || v.sez;
       if(v.tipo === 'clan') return !v.riservato || ['coords', 'cds', 'vcds', 'pres'].includes(m); return false; };
+    const vede = v => vede0(v) || (v.stato !== 'bozza' && norm(v.sezione) === sez && !v.riservato && !!mail && (v.presenti_mail || []).includes(mail));
     const inAnno = v => anno == null || (v.data >= anno + '-09-01' && v.data <= (anno + 1) + '-08-31');
     const out = this.t.pee_verbali.filter(v => inAnno(v) && vede(v)).sort((x, y) => x.data < y.data ? 1 : x.data > y.data ? -1 : (x.created_at < y.created_at ? 1 : -1))
       .map(v => ({id:v.id, tipo:v.tipo, titolo:v.titolo, data:v.data, modalita:v.modalita, luogo:v.luogo, partecipanti:v.partecipanti, odg:v.odg, sintesi:v.sintesi, decisioni:v.decisioni, azioni:v.azioni, prossima:v.prossima, stato:v.stato, approvato_il:v.approvato_il, sez:v.sez, autore_nome:v.autore_nome, autore_ruolo:v.autore_ruolo, gruppo:v.gruppo, riservato:!!v.riservato, riaperture:v.riaperture || [], mio:v.owner_id === uid, updated_at:v.updated_at}));

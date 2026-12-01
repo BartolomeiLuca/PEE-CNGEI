@@ -47,6 +47,7 @@ const v = db.t.pee_verbali[0];
 ok(db.t.pee_verbali.length === 1 && v.tipo === 'cdg' && v.data === '2026-12-15' && v.titolo === 'Consiglio di dicembre' && v.modalita === 'online' && v.partecipanti === 'Gino Neri' && v.sintesi.includes('campo a luglio') && v.stato === 'bozza', 'bozza salvata: tipo Consiglio di Gruppo, data, titolo, modalità, invitati, testo');
 await sleep(400);
 ok(db.t.pee_piani[0].data.cal[0].verb === v.id, 'il legame è salvato nel piano');
+ok(JSON.stringify(v.presenti_mail) === JSON.stringify(['gino@x.it']), 'chi c’era: l’email di Gino (dalla tabella «Chi fa parte») viaggia con il verbale: ' + JSON.stringify(v.presenti_mail));
 ok(await G.ev(() => !document.getElementById('vbi-host') && /Apri il verbale/.test(document.querySelector('[id^="vbi-piano-"]').textContent)), 'dopo il salvataggio: «Apri il verbale»');
 // riapro: stesso verbale, nessun doppione
 await G.ev(b => document.querySelector(b).click(), BT); await sleep(1500);
@@ -58,6 +59,17 @@ ok(await G.ev(() => !document.getElementById('vbi-host')) && db.t.pee_verbali[0]
 await G.ev(b => document.querySelector(b).click(), BT); await sleep(1500);
 await G.ev(() => document.getElementById('vb-del').click()); await sleep(1500);
 ok(db.t.pee_verbali.length === 0 && !db.t.pee_piani[0].data.cal[0].verb && await G.ev(b => /Scrivi il verbale/.test(document.querySelector(b).textContent), BT), 'elimina: il verbale sparisce e il legame si scioglie');
+// database non ancora aggiornato (colonna dei presenti assente): il salvataggio funziona lo stesso
+db.sqlPresenti = false;
+await G.ev(b => document.querySelector(b).click(), BT); await sleep(1500);
+await G.P.fill('#vb-sintesi', 'Senza colonna dei presenti.'); await G.ev(() => document.getElementById('vb-salva').click()); await sleep(1800);
+ok(db.t.pee_verbali.length === 1 && db.t.pee_verbali[0].sintesi === 'Senza colonna dei presenti.' && db.t.pee_verbali[0].presenti_mail.length === 0, 'senza la colonna (SQL non ancora eseguito) il verbale si salva comunque');
+ok(await G.ev(() => !/errore|non riuscito/i.test(((document.getElementById('toast') || {}).textContent || ''))), 'nessun errore mostrato');
+await G.ev(b => document.querySelector(b).click(), BT); await sleep(1500);
+await G.P.fill('#vb-sintesi', 'Di nuovo.'); await G.ev(() => document.getElementById('vb-salva').click()); await sleep(1500);
+ok(db.t.pee_verbali[0].sintesi === 'Di nuovo.', 'e un secondo salvataggio (senza più ritentare la colonna) funziona');
+await G.ev(b => document.querySelector(b).click(), BT); await sleep(1500);
+await G.ev(() => document.getElementById('vb-del').click()); await sleep(1500); db.sqlPresenti = true;
 // Sezione: la riunione va al COS, il Consiglio al Consiglio di Sezione
 const C = await mk('cds'); C.P.on('pageerror', e => errs.push('cds: ' + e.message));
 await C.ev(() => pnNuovo('sezione')); await sleep(400); await C.P.click('#pn-n-ok'); await sleep(2200);

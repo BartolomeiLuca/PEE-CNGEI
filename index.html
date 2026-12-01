@@ -9185,7 +9185,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612011640'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612011720'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -19258,7 +19258,7 @@ function verbTipiPer(p){
   return L;
 }
 const verbTipoLab = (tipo, ruolo) => tipo !== 'staff' ? (VERB_TIPI[tipo] || 'Verbale') : (['cu', 'vcu', 'senior'].includes(ruolo) ? 'Staff di Unità' : ['cg', 'vcg'].includes(ruolo) ? 'Staff di Gruppo' : ruolo === 'coords' ? 'Staff del Clan' : ['cds', 'vcds'].includes(ruolo) ? 'Staff del Commissario' : 'Riunione di staff');
-function verbChiVede(tipo, ruolo, sez, riserv){
+function verbChiVede0(tipo, ruolo, sez, riserv){
   if(tipo === 'staff') return ['cu', 'vcu', 'senior'].includes(ruolo) ? 'il Capo Gruppo e il Vice del tuo Gruppo, il Commissario e il Vice Commissario' : ['cds', 'vcds'].includes(ruolo) ? 'il Presidente' : 'il Commissario e il Vice Commissario';
   if(tipo === 'cdg') return 'tutti gli adulti del Gruppo, il Commissario e il Vice Commissario';
   if(tipo === 'clan') return riserv ? 'il Coordinatore Senior, il Commissario, il Vice Commissario e il Presidente (nessun altro: l’hai segnato «Riservato»)' : 'tutta la Sezione: il Clan è fatto da tutti i soci maggiorenni';
@@ -19266,6 +19266,8 @@ function verbChiVede(tipo, ruolo, sez, riserv){
   if(tipo === 'cosez') return 'i Capi Gruppo e i Vice, il Coordinatore Senior, il Commissario e il Vice Commissario';
   return sez ? 'tutti gli adulti della Sezione' : 'il Commissario, il Presidente, il Tesoriere e le persone scritte nel COS (Progetto di Sezione → Chi fa parte), che lo leggono soltanto';
 }
+// 1/12: oltre a chi sta sopra, lo leggono le persone segnate in «Chi c’era» che hanno l’email nella tabella (non il Clan «riservato»)
+const verbChiVede = (tipo, ruolo, sez, riserv) => verbChiVede0(tipo, ruolo, sez, riserv) + (tipo === 'clan' && riserv ? '' : (tipo === 'clan' && !riserv) || (tipo === 'cos' && sez) ? '' : '; più chi c’era, se ha l’email nella tabella («Chi fa parte», «Il mio staff»)');
 const verbModoTxt = m => m === 'online' ? 'Online' : 'In presenza';
 const VERB = {
   async lista(anno){ const {data, error} = await CL.sb.rpc('pee_verbali_lista', {p_anno:anno == null ? null : anno}); if(error) throw error; return Array.isArray(data) ? data : []; },
@@ -19275,8 +19277,16 @@ const VERB = {
       azioni:(v.azioni || []).filter(a => (a.chi || a.cosa || a.entro)).slice(0, 100).map(a => ({chi:String(a.chi || '').slice(0, 120), cosa:String(a.cosa || '').slice(0, 400), entro:/^\d{4}-\d{2}-\d{2}$/.test(a.entro || '') ? a.entro : ''})),
       prossima:/^\d{4}-\d{2}-\d{2}$/.test(v.prossima || '') ? v.prossima : null, stato:v.stato, approvato_il:v.stato === 'approvato' && /^\d{4}-\d{2}-\d{2}$/.test(v.approvato_il || '') ? v.approvato_il : null, sez:v.tipo === 'cos' && !!v.sez};
     if(v.tipo === 'clan') row.riservato = !!v.riservato;   // la colonna esiste solo dopo lo script SQL del 29 novembre: gli altri tipi non la toccano
-    if(v.id){ const {data, error} = await CL.sb.from('pee_verbali').update(row).eq('id', v.id).select('id').maybeSingle(); if(error) throw error; if(!data) throw Object.assign(new Error('row-level security'), {code:'42501'}); return data.id; }
-    const {data, error} = await CL.sb.from('pee_verbali').insert(row).select('id').single(); if(error) throw error; return data.id;
+    // 1/12: chi c'era legge il verbale: le email dei presenti (con l'email nella tabella) viaggiano con il verbale; la colonna esiste solo dopo lo script SQL del 1 dicembre
+    // (prima, o se l'elenco delle persone non è stato caricato, non si manda nulla e il salvataggio funziona come sempre, senza toccare i presenti già scritti)
+    const PL = (typeof SH !== 'undefined' && SH._verb && SH._verb.pers && SH._verb.pers[v.tipo]) || null;
+    if(Array.isArray(PL) && PL.length && VERB._pres !== false) row.presenti_mail = Array.from(new Set(PL.filter(r => r.mail && verbNomeIn(v.partecipanti, r.nome)).map(r => String(r.mail).toLowerCase()))).slice(0, 60);
+    const prova = async r => {
+      if(v.id){ const {data, error} = await CL.sb.from('pee_verbali').update(r).eq('id', v.id).select('id').maybeSingle(); if(error) throw error; if(!data) throw Object.assign(new Error('row-level security'), {code:'42501'}); return data.id; }
+      const {data, error} = await CL.sb.from('pee_verbali').insert(r).select('id').single(); if(error) throw error; return data.id;
+    };
+    try{ return await prova(row); }
+    catch(e){ if('presenti_mail' in row && (/presenti_mail/i.test(String((e && e.message) || '')) || ['PGRST204', '42703'].includes(String(e && e.code)))){ VERB._pres = false; delete row.presenti_mail; return await prova(row); } throw e; }
   },
   async elimina(id){ const {error} = await CL.sb.from('pee_verbali').delete().eq('id', id); if(error) throw error; const c = await CL.sb.from('pee_verbali').select('id').eq('id', id).maybeSingle(); if(c.data) throw Object.assign(new Error('row-level security'), {code:'42501'}); }
 };
@@ -19287,7 +19297,10 @@ async function verbPersone(tipo){
     if(out.some(x => x.nome.toLowerCase() === nome.toLowerCase() || (mail && x.mail === mail))) return; out.push({nome, ruolo:String(r.ruolo || '').trim(), mail}); };
   if(tipo === 'staff'){ try{ ((typeof staffTab === 'function' && typeof scheda !== 'undefined' && scheda && scheda.pp) ? staffTab() : []).forEach(add); }catch(e){} return out; }
   const o = VERB_PERS_ORG[tipo]; if(!o) return out;
+  // dal calendario del piano si scrive il verbale con le persone del piano aperto (anche se non ancora salvate online)
+  try{ const iv = SH._verb && SH._verb.inline; if(iv && iv.kind === 'piano' && typeof PN !== 'undefined' && PN && PN.d && PN.d.persone && Array.isArray(PN.d.persone[o[1]])){ PN.d.persone[o[1]].forEach(add); if(tipo !== 'cdg') return out; } }catch(e){}
   try{
+    if(out.length) throw 0;
     const el = (await PIANI.elenco(o[0])).filter(x => x.owner_id === (CL.user || {}).id).concat((await PIANI.elenco(o[0])).filter(x => x.owner_id !== (CL.user || {}).id));
     if(el.length){ const pi = await PIANI.apri(el[0].id); (((pi && pi.data) || {}).persone || {})[o[1]] && (pi.data.persone[o[1]] || []).forEach(add); }
   }catch(e){}
