@@ -3353,7 +3353,7 @@ function sezDone(v){ grpFetch(v); }
 function grpLabel(v){ v=String(v||'').trim(); if(!v) return ''; if(v==='unico') return 'Monogruppo'; return /^\d+$/.test(v)?'Gruppo '+v:v; }
 function grpOptsHTML(cur){
   const pp=scheda.pp||{}; const known=new Set(grpKnown(pp.sezione)); cur=String(cur||'');
-  const o=(v,t)=>`<option value="${v}"${cur===v?' selected':''}>${t}${known.has(v)&&cur!==v?' · già presente':''}</option>`;
+  const o=(v,t)=>`<option value="${v}"${cur===v?' selected':''}>${t}</option>`;
   let h='<option value=""'+(cur?'':' selected')+'>— scegli —</option>'+o('unico','Monogruppo');
   for(let n=1;n<=20;n++) h+=o(String(n),'Gruppo '+n);
   if(cur && cur!=='unico' && !/^([1-9]|1\d|20)$/.test(cur)) h+=`<option value="${sEsc(cur)}" selected>${sEsc(cur)}</option>`;
@@ -18614,7 +18614,7 @@ function sezOpts(){ return (typeof SEZIONI !== 'undefined' ? SEZIONI : []).map(s
 function grpOpts(sez, cur){
   let known = []; try{ known = new Set(grpKnown(sez)); }catch(e){ known = new Set(); }
   cur = String(cur || '');
-  const o = (v,t) => `<option value="${v}"${cur === v ? ' selected' : ''}>${t}${known.has && known.has(v) && cur !== v ? ' · già presente' : ''}</option>`;
+  const o = (v,t) => `<option value="${v}"${cur === v ? ' selected' : ''}>${t}</option>`;
   let h = `<option value=""${cur ? '' : ' selected'}>— scegli —</option>` + o('unico','Monogruppo');
   for(let n = 1; n <= 20; n++) h += o(String(n), 'Gruppo ' + n);
   if(cur && cur !== 'unico' && !/^([1-9]|1\d|20)$/.test(cur)) h += `<option value="${esc(cur)}" selected>${esc(cur)}</option>`;
