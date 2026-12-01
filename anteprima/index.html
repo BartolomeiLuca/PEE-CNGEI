@@ -9185,7 +9185,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612011520'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612011640'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -17154,6 +17154,8 @@ function edLock(){
     let off = false;
     if(collab) off = !allowCollab(chain) || !!e.closest('.att-share,.ax-refrow') || e.classList.contains('aff-sel') || e.classList.contains('ref-sel') || e.classList.contains('share-chk') || e.classList.contains('st-chk');
     else if(boss) off = !!edOwnerLock(chain);
+    // «Cose da fare prima»: chi è incaricato di una riga può spuntarla come fatta (e solo quella casella)
+    if(off && collab && e.type === 'checkbox'){ const row = e.closest('.ax-todo'), sl = row && row.querySelector('select'); if(sl && sl.value && affIsMe(sl.value)) off = false; }
     const d = e.closest('details[id^="att-"]'); if(d && others[d.id.slice(4)]) off = true;
     if(off && !e.disabled){ e.disabled = true; e.dataset.edl = '1'; }
     else if(!off && e.dataset.edl){ e.disabled = false; delete e.dataset.edl; }
