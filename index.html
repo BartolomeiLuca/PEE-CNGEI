@@ -9185,7 +9185,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612010647'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612011355'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -11101,7 +11101,7 @@ function uscOneHTML(u){ const j=uscJ(u.id), x=u.ax, N=axN(x), can=uscCan(); cons
   if(USC_TAB==='verb'&&!uscVerbOk(u)) USC_TAB='campo';
   const md=uscModello(u); const d=axDateTxt(x); const L=x.luogo||{}; const dove=L.tipo==='sede'?'in sede':axPlaceTxt(L,'nome');
   let h=`<div class="usc-crumb"><a href="javascript:void(0)" onclick="uscHome()">Uscite</a> › <b id="usc-crumb-t">${uscE(uscTit(u))}</b></div>`;
-  h+=`<div class="usc-hero"><div class="usc-hrow"><div style="min-width:0;flex:1"><div class="usc-eye">${uscE(md[1])} · ${uscE(md[2])}</div>
+  h+=`<div class="usc-hero"><div class="usc-hrow"><div style="min-width:min(260px,100%);flex:1"><div class="usc-eye">${uscE(md[1])} · ${uscE(md[2])}</div>
     <input class="usc-title" value="${uscE(u.testo)}" placeholder="Titolo dell’uscita" maxlength="90" ${can?'':'readonly'} oninput="uscSetTitle(this.value)" aria-label="Titolo dell’uscita">
     <div class="usc-sub" id="usc-sub">${uscE([d||'Date da scegliere in «Persone e date»',dove,n>1?n+' giornate, '+(n-1)+(n-1===1?' notte':' notti'):''].filter(Boolean).join(' · '))}</div></div>
     <div class="usc-chips">${N.tot?`<span class="usc-chip g">${uscSt()?N.tot+(N.tot===1?' persona':' persone'):N.rag+' ragazzi + '+N.ad+' capi'}</span>`:''}${can?`<select class="ax-in usc-msel" aria-label="Formato" onchange="uscSetModello(this.value)">${USC_MODELLI.map(([k,l])=>`<option value="${k}" ${uscModK(u)===k?'selected':''}>${l}</option>`).join('')}</select>`:''}${can||uscTipoLab(u)?uscTipoSel(u,can):''}${(can&&!uscSt()&&u.dest!=='staff')?`<button type="button" class="btn-ghost usc-btn" onclick="uscCicloAsk('${u.id}')" title="Sposta questo evento in un altro ciclo">Ciclo: ${uscE(((scheda.ciclo||{}).nome||'questo ciclo'))} ▾</button>`:''}</div></div>
