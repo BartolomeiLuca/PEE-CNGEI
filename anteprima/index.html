@@ -9185,7 +9185,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612011720'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612011800'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -16512,7 +16512,10 @@ function roInit(){
   }
   if(!app._rol){
     app._rol = true; let t;
-    const lock = () => app.querySelectorAll('select,input,textarea').forEach(e => { if(!e.closest('.sg-wrap') && !e.closest('.sg13') && !e.closest('.sgp') && !e.closest('.avsg')) e.disabled = true; });
+    // 1/12: anche i pulsanti che aggiungono/tolgono righe, persone o scelte (prima restavano attivi e a schermo la modifica compariva, anche se non si salvava)
+    const MUT = /(^|[\s;(])(axRowAdd|axRowDel|axPersDel|axSet|axTog|setObs)\(|axNewPerson\(/;
+    const lock = () => { app.querySelectorAll('select,input,textarea').forEach(e => { if(!e.closest('.sg-wrap') && !e.closest('.sg13') && !e.closest('.sgp') && !e.closest('.avsg')) e.disabled = true; });
+      app.querySelectorAll('button[onclick]').forEach(b => { if(!b.disabled && MUT.test(b.getAttribute('onclick') || '') && !b.closest('.sg-wrap') && !b.closest('.sg13') && !b.closest('.sgp') && !b.closest('.avsg')) b.disabled = true; }); };
     new MutationObserver(() => { clearTimeout(t); t = setTimeout(lock, 100); }).observe(app, {childList:true, subtree:true});
     lock();
   }

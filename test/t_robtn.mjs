@@ -1,0 +1,32 @@
+// Sola lettura (lettore): anche i pulsanti che aggiungono/tolgono righe, persone e scelte sono bloccati; navigazione e suggerimenti restano
+import { FakeDB, serve, launch, person, loginAs, sleep, ok, summary } from './harness.mjs';
+const engine = process.argv[2] || 'chromium';
+const base = await serve(); const db = new FakeDB(); db.sql13 = true;
+const A = db.addUser('anna@x.it', 'password123', 'Anna Rossi'), D = db.addUser('dario@x.it', 'password123', 'Dario Blu');
+const br = await launch(engine); const pa = await person(br, db), P = pa.page, ev = (f, a) => P.evaluate(f, a);
+const errs = []; P.on('pageerror', e => errs.push(String(e))); P.on('dialog', d => d.accept().catch(() => {}));
+await P.setViewportSize({ width: 1280, height: 1000 });
+await loginAs(P, base, A); await ev(() => exStart()); await sleep(3000);
+await ev(() => { scheda.pp.staffTab = [{ruolo:'CU', nome:'Anna Rossi', mail:'anna@x.it', eta:'34'}, {ruolo:'AC', nome:'Bruno Test', mail:'bruno@x.it', eta:'30'}]; _clTouched = true; _clUserAt = Date.now(); saveData(true); });
+await ev(() => gGo('usc')).catch(() => {}); await sleep(600); await ev(() => uscNewStart()); await sleep(300);
+await P.fill('#usc-new-t', 'Prova sola lettura'); await P.fill('#usc-new-d1', '2026-12-27'); await P.locator('#usc-new-d1').dispatchEvent('change');
+await P.locator('button', { hasText: 'Crea l’uscita' }).click(); await sleep(900);
+await ev(() => uscTab('m:chi')).catch(() => {}); await sleep(800);
+await P.locator('button', { hasText: '+ Aggiungi' }).last().click(); await sleep(300);
+const pid = await ev(() => CL.ctx.id); const uid = await ev(() => uscCur().id);
+await ev(async () => { await dbInvite(CL.ctx.id, 'dario@x.it', 'lettore'); await clMemLoad(); _clTouched = true; _clUserAt = Date.now(); saveData(true); }); await sleep(6000);
+const pd = await person(br, db), L = pd.page, lv = (f, a) => L.evaluate(f, a); L.on('pageerror', e => errs.push('lettore: ' + e.message)); await L.setViewportSize({ width: 1280, height: 1000 });
+await loginAs(L, base, D);
+for (let i = 0; i < 8; i++) { if (await lv(() => (CL._inv || []).length)) break; await sleep(500); }
+await lv(id => { const x = (CL._inv || [])[0]; if (x) clInvOpen(x.id); else clOpenProject(id); }, pid); await sleep(3800);
+ok(await lv(() => !!window.BRO), 'il lettore apre il progetto in sola lettura');
+await lv(id => uscOpen(id), uid); await sleep(1500); await lv(() => uscTab('m:chi')).catch(() => {}); await sleep(1000);
+const r = await lv(() => { const MUT = /(^|[\s;(])(axRowAdd|axRowDel|axPersDel|axSet|axTog|setObs)\(|axNewPerson\(/; const bs = [...document.querySelectorAll('#main-app button[onclick]')].filter(b => MUT.test(b.getAttribute('onclick') || ''));
+  return { tot: bs.length, aperti: bs.filter(b => !b.disabled).map(b => b.getAttribute('onclick').slice(0, 50)), todo: document.querySelectorAll('.ax-todo').length }; });
+ok(r.tot >= 3 && r.aperti.length === 0, 'pulsanti che modificano: ' + r.tot + ' trovati, tutti bloccati ' + JSON.stringify(r.aperti));
+const n0 = r.todo; await lv(() => { const b = document.querySelector('#main-app .ax-add'); if (b) b.click(); }); await sleep(500);
+ok(await lv(() => document.querySelectorAll('.ax-todo').length) === n0, 'clic su «+ Aggiungi»: nessuna riga compare a schermo');
+const nav = await lv(() => [...document.querySelectorAll('#main-app [onclick^="uscTab"]')].filter(b => !b.disabled).length);
+ok(nav > 3, 'le schede (moduli) dell’evento restano cliccabili: ' + nav);
+ok(!errs.length, 'nessun errore JS: ' + errs.slice(0, 2).join(' | '));
+const f = summary(); await br.close(); process.exit(f ? 1 : 0);
