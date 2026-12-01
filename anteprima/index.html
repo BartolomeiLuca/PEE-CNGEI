@@ -9185,7 +9185,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612011355'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612011520'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -14718,7 +14718,7 @@ function rtSerNode(n){ if(n.nodeType===3) return n.nodeValue.replace(/ /g,' ').
   return pre+s+post; }
 function rtSerV(ed){ let s=rtSerNode(ed).replace(/[]/g,''); if(s.endsWith('\n')) s=s.slice(0,-1); return s; }
 function rtRender(ed,v){ let h=rtHTML(v); if(String(v||'').endsWith('\n')) h+='<br>'; ed.innerHTML=v?h:''; ed._v=v||''; }
-function rtSync(ed){ const t=ed._ta; if(!t) return; const v=rtSerV(ed); if(!v&&ed.firstChild&&!ed.textContent) ed.innerHTML=''; if(t.value!==v){ ed._int=1; t.value=v; t.dispatchEvent(new Event('input',{bubbles:true})); ed._int=0; } ed._v=v; }
+function rtSync(ed){ const t=ed._ta; if(!t) return; if(ed._st){ clearTimeout(ed._st); ed._st=0; } ed._dirty=0; const v=rtSerV(ed); if(!v&&ed.firstChild&&!ed.textContent) ed.innerHTML=''; if(t.value!==v){ ed._int=1; t.value=v; t.dispatchEvent(new Event('input',{bubbles:true})); ed._int=0; } ed._v=v; }
 function rtMake(t){ if(t._rtEd&&t._rtEd.isConnected) return t._rtEd; const ed=document.createElement('div'); const cs=getComputedStyle(t);
   ed.className='rt-ed '+(t.className||''); ed.contentEditable='true'; ed.setAttribute('role','textbox'); ed.setAttribute('aria-multiline','true'); ed.setAttribute('data-rt-ed','1');
   const lab=t.getAttribute('aria-label')||t.placeholder||''; if(lab) ed.setAttribute('aria-label',lab); ed.dataset.ph=t.placeholder||''; if(t.lang) ed.lang=t.lang; ed.spellcheck=t.spellcheck!==false;
@@ -14727,7 +14727,8 @@ function rtMake(t){ if(t._rtEd&&t._rtEd.isConnected) return t._rtEd; const ed=do
   t._rtEd=ed; ed._ta=t; ed._conv=t.dataset.conv==='1'; rtRender(ed,t.value); t.classList.add('rt-hid'); t.tabIndex=-1; t.insertAdjacentElement('afterend',ed);
   let v0=t.value; ed.addEventListener('focus',()=>{ v0=t.value; try{ document.execCommand('styleWithCSS',false,false); }catch(e){} try{ t.dispatchEvent(new FocusEvent('focus')); }catch(e){} });
   ed.addEventListener('blur',()=>{ rtSync(ed); if(t.value!==v0){ ed._int=1; t.dispatchEvent(new Event('change',{bubbles:true})); ed._int=0; v0=t.value; } try{ t.dispatchEvent(new FocusEvent('blur')); }catch(e){} });
-  ed.addEventListener('input',()=>rtSync(ed));
+  // mentre si scrive la casella nascosta si aggiorna a pausa (600 ms), non a ogni battuta: scrivere nella casella a ogni lettera spezzava «Annulla» (Ctrl+Z toglieva un carattere alla volta)
+  ed.addEventListener('input',()=>{ ed._dirty=1; if(ed._st) clearTimeout(ed._st); ed._st=setTimeout(()=>{ ed._st=0; if(ed._dirty){ try{ rtSync(ed); }catch(e){} } },600); });
   ed.addEventListener('paste',e=>{ e.preventDefault(); let tx=((e.clipboardData||window.clipboardData).getData('text/plain')||'').replace(/\r\n?/g,'\n'); if(ed._conv) tx=tx.replace(/\s*\n+\s*/g,' '); if(tx) document.execCommand('insertText',false,tx); });
   ed.addEventListener('drop',e=>{ e.preventDefault(); });
   ed.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&/^[biu]$/i.test(e.key)){ e.preventDefault(); rtApplyEd(ed,e.key.toLowerCase()); return; } if(e.key!=='Enter'||e.isComposing||e.ctrlKey||e.metaKey||e.altKey) return; e.preventDefault(); if(ed._conv){ rtSync(ed); t.dispatchEvent(new Event('change',{bubbles:true})); return; } rtEnter(ed); });
@@ -14744,7 +14745,10 @@ function rtShim(ed){ const sel=getSelection(); const inEd=sel.rangeCount&&ed.con
       ns.forEach(n=>{ let t=n.nodeValue; let i=t.indexOf(RT_M1); if(i>=0){ t=t.slice(0,i)+t.slice(i+1); s1=n; o1=i; n.nodeValue=t; } i=t.indexOf(RT_M2); if(i>=0){ t=t.slice(0,i)+t.slice(i+1); s2=n; o2=i; n.nodeValue=t; } });
       try{ const r=document.createRange(); if(s1) r.setStart(s1,o1); else r.setStart(ed,0); if(s2) r.setEnd(s2,o2); else r.collapse(true); const sl=getSelection(); sl.removeAllRanges(); sl.addRange(r); }catch(e){}
       rtSync(ed); } }; }
-function rtEnter(ed){ const sh=rtShim(ed); let v=sh.value, a=sh.selectionStart, z=sh.selectionEnd; if(a!==z){ v=v.slice(0,a)+v.slice(z); z=a; }
+function rtEnter(ed){
+  // riga normale (non un elenco): a capo diretto, SENZA toccare il testo. Con il giro di prova (rtShim) WebKit/Safari perdeva il cursore e il secondo Invio di fila non faceva nulla
+  try{ const sl=getSelection(); if(sl&&sl.rangeCount&&ed.contains(sl.anchorNode)&&!/^([•·]|\d+\.) /.test(rtLineAt(ed))){ if(!sl.isCollapsed) document.execCommand('delete'); if(!document.execCommand('insertLineBreak')) document.execCommand('insertHTML',false,'<br>'); rtSync(ed); return; } }catch(e){}
+  const sh=rtShim(ed); let v=sh.value, a=sh.selectionStart, z=sh.selectionEnd; if(a!==z){ v=v.slice(0,a)+v.slice(z); z=a; }
   const s0=v.lastIndexOf('\n',a-1)+1, before=v.slice(s0,a); const m=/^([•·]|(\d+)\.) /.exec(before);
   if(!m){ if(!document.execCommand('insertLineBreak')) document.execCommand('insertHTML',false,'<br>'); rtSync(ed); return; }
   const eol=v.indexOf('\n',a), rest=v.slice(a,eol<0?v.length:eol);
@@ -14773,10 +14777,14 @@ document.addEventListener('focusin',e=>{ const t=e.target; if(!t||!t.tagName) re
   if(t.classList&&t.classList.contains('rt-ed')){ if(t!==RT_CLOSED) RT_CLOSED=null; RT_T=t; rtPlace(); } else if(!(t.closest&&t.closest('#rt-bar'))){ RT_T=null; if(RT_BAR) RT_BAR.style.display='none'; } });
 document.addEventListener('focusout',e=>{ if(e.target===RT_CLOSED) setTimeout(()=>{ if(document.activeElement!==RT_CLOSED) RT_CLOSED=null; },0); if(e.target===RT_T) setTimeout(()=>{ if(document.activeElement!==RT_T&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#rt-bar'))){ RT_T=null; if(RT_BAR) RT_BAR.style.display='none'; } },120); });
 // se il testo cambia da fuori (campo riempito dall'app, sincronizzazione) l'editor si aggiorna
-document.addEventListener('input',e=>{ const t=e.target; if(t&&t.tagName==='TEXTAREA'&&t._rtEd&&!t._rtEd._int&&t.value!==t._rtEd._v){ rtRender(t._rtEd,t.value); if(document.activeElement===t._rtEd) rtEnd(t._rtEd); } },true);
+function rtFlush(){ try{ document.querySelectorAll('.rt-ed').forEach(ed=>{ if(ed._dirty) rtSync(ed); }); }catch(e){} }
+window.rtFlush=rtFlush; window.addEventListener('pagehide',rtFlush); document.addEventListener('visibilitychange',()=>{ if(document.hidden) rtFlush(); });
+document.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[sp]$/i.test(e.key)) rtFlush(); },true);
+document.addEventListener('pointerdown',rtFlush,true);
+document.addEventListener('input',e=>{ const t=e.target; if(t&&t.tagName==='TEXTAREA'&&t._rtEd&&t._rtEd._dirty&&!t._rtEd._int){ rtSync(t._rtEd); return; } if(t&&t.tagName==='TEXTAREA'&&t._rtEd&&!t._rtEd._int&&t.value!==t._rtEd._v){ rtRender(t._rtEd,t.value); if(document.activeElement===t._rtEd) rtEnd(t._rtEd); } },true);
 window.addEventListener('scroll',()=>{ if(RT_T) rtPlace(); },true); window.addEventListener('resize',()=>{ if(RT_T) rtPlace(); });
 // trasforma i campi lunghi quando compaiono o si aprono; tiene allineati gli editor
-function rtScan(){ if(window.__RT_OFF||document.hidden) return; try{ document.querySelectorAll('.rt-ed').forEach(ed=>{ const t=ed._ta; if(!t||!t.isConnected){ ed.remove(); return; } ed.contentEditable=(t.readOnly||t.disabled)?'false':'true'; if(document.activeElement!==ed&&t.value!==ed._v) rtRender(ed,t.value); });
+function rtScan(){ if(window.__RT_OFF||document.hidden) return; try{ document.querySelectorAll('.rt-ed').forEach(ed=>{ const t=ed._ta; if(!t||!t.isConnected){ ed.remove(); return; } { const ce=(t.readOnly||t.disabled)?'false':'true'; if(ed.contentEditable!==ce) ed.contentEditable=ce; } if(document.activeElement!==ed&&t.value!==ed._v) rtRender(ed,t.value); });
   document.querySelectorAll('textarea').forEach(t=>{ if(!t._rtEd&&rtOk(t)) rtMake(t); }); }catch(e){} }
 (function(){ let q=false; const go=()=>{ if(q) return; q=true; setTimeout(()=>{ q=false; rtScan(); },200); };
   new MutationObserver(go).observe(document.body||document.documentElement,{childList:true,subtree:true}); document.addEventListener('toggle',go,true); document.addEventListener('click',go,true); setInterval(rtScan,1500); go(); })();

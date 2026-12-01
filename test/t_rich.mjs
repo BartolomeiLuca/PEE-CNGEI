@@ -41,7 +41,7 @@ await ed.click(); await sleep(150);
 ok(await ev(() => getComputedStyle(document.getElementById('rt-bar')).display) === 'none', 'resta chiusa nello stesso campo');
 await P.mouse.click(5, 300); await sleep(300); await ed.click(); await sleep(200);
 ok(await ev(() => getComputedStyle(document.getElementById('rt-bar')).display) === 'flex', 'si riapre dopo essere usciti dal campo');
-const val = () => ta.evaluate(t => t.value), html = () => ed.evaluate(e => e.innerHTML);
+const val = () => ta.evaluate(t => { try{ rtFlush(); }catch(e){} return t.value; }), html = () => ed.evaluate(e => e.innerHTML);
 await P.keyboard.type('uno due tre'); await sleep(100);
 ok(await val() === 'uno due tre', 'scrivendo, il testo arriva nei dati: ' + await val());
 // seleziona «due»
