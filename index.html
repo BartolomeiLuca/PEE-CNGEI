@@ -9189,7 +9189,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612021120'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612021850'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -12795,7 +12795,6 @@ function renderSchedaCtx(root){
     <div style="font-size:12px;font-weight:700;color:var(--ink-mid);margin:12px 0 4px">Adulti in staff <span style="font-weight:400;color:var(--ink-faint)">— esperienza, formazione e disponibilità; aggiungi o togli righe secondo il tuo staff</span></div>
     <div style="font-size:12px;line-height:1.45;color:var(--ink-mid);background:#FFF8E6;border:1px solid #F0DFAF;border-radius:6px;padding:7px 10px;margin-bottom:6px"><b>Attenzione ai dati personali.</b> Questa tabella finisce nella Scheda che condividi (${(window.SH&&SH.on&&scheda.tipoProgetto!=='PP')?'Capo Gruppo, Commissario di Sezione':'ICdF, Capo Gruppo, Commissario di Sezione'}). Inserisci solo informazioni che le persone indicate sono d’accordo a condividere, descritte in modo rispettoso e non giudicante, e nessun dato sensibile (salute, situazioni familiari o personali delicate).</div>
     <div id="staff-tab">${staffTabHTML()}</div>
-    ${typeof window.consBoxHTML==='function'?window.consBoxHTML():''}
     <label style="${SC_LBL};margin-top:16px">Appunti dal Piano di Gruppo e dal Progetto di Sezione <span style="font-weight:400;color:var(--ink-faint)">— che cosa dicono questi documenti e riguarda la tua Unità: priorità, scelte condivise, impegni da tenere presenti</span></label>
     <textarea style="${SC_TA}" placeholder="Che cosa c’è nel Piano di Gruppo e nel Progetto di Sezione che riguarda la tua Unità? Appunti liberi, anche in poche righe." oninput="ppSet('appPdg',this.value)">${sEsc(pp.appPdg)}</textarea>
     <div style="font-size:12px;font-weight:800;margin:18px 0 2px;color:var(--ink)">Osservazione con il Kit di Osservazione e Scoperta (KOS 2.0)</div>
@@ -15836,6 +15835,7 @@ function clShareBody(inPage){
       <div class="cl-msg" id="cl-msg"></div><div id="cl-wanow"></div>
       <p class="cl-note">La persona invitata deve creare l'account (o accedere) con <strong>questa stessa email</strong>: poi il progetto compare in «Condivisi con me». Invita solo persone di cui ti fidi: vedranno le osservazioni.</p>
       <div id="cl-mem" class="cl-hist"><p class="cl-note">Carico…</p></div>
+      ${typeof window.cgBoxHTML==='function'?window.cgBoxHTML():''}
       ${inPage?'':`<div style="margin-top:12px"><button class="cl-btn ghost sm" onclick="clShow('archive')">← Archivio dei PEE</button></div>`}`;
 }
 function clShow(view){
@@ -17564,6 +17564,7 @@ async function clLoadMem(){
   try{
     const rows = await dbMembri(CL.ctx.id);
     clFixOwners(rows);
+    CL._cgMem = rows; CL._cgMemId = CL.ctx.id; try{ if(typeof window.cgRefresh === 'function') window.cgRefresh(); }catch(e){}
     const roles = !!CL.roles;
     const pe = roles && avIsPE() && await clPeOk();
     const sp = $cl('cl-staffpick'); if(sp) sp.innerHTML = clStaffPickHTML(rows);
@@ -17710,7 +17711,7 @@ function clStaffPick(i){
 function clFoc(){ return (Array.isArray(CL._shFocus) && Date.now() - (CL._shFocusAt || 0) < 20000) ? CL._shFocus : []; }
 function clStaffPickHTML(mem){
   const inv = new Map((mem || []).map(r => [clLc(r.email), r.ruolo || 'lettore']));
-  const om = CL.ctx && CL.ctx.ruolo ? clOwnerMail() : ''; const rows = clStaffRows().map((r, i) => Object.assign({i}, r)).filter(r => !om || r.mail !== om); if(!rows.length) return '';
+  const om = CL.ctx && CL.ctx.ruolo ? clOwnerMail() : ''; const cgB = typeof window.cgOn === 'function' && window.cgOn(); const rows = clStaffRows().map((r, i) => Object.assign({i}, r)).filter(r => !om || r.mail !== om).filter(r => !(cgB && window.cgIsRole(r.ruolo))); if(!rows.length) return '';
   const foc = clFoc();
   const cot = CL.ctx && CL.ctx.ruolo === 'cotitolare';
   const ks = CL.roles ? ['collaboratore', 'lettore'].concat(cot ? [] : ['cotitolare']) : ['lettore'];
@@ -21308,37 +21309,91 @@ const PERS = {
   async imposta(mail, on){ const {error} = await CL.sb.rpc('pee_staff_consenso_imposta', {p_email:mail, p_on:!!on}); if(error) throw error; }
 };
 const CONS = {st:'', L:[], msg:''};   // consenso del Capo Unità: elenco delle email autorizzate
-function consBoxHTML(){
-  if(!(typeof CL !== 'undefined' && CL.user) || MODE !== 'giovani') return '';
-  const E = sEsc;
-  let h = `<div id="cons-box" style="margin-top:14px;border:1px solid var(--border-light);border-radius:8px;padding:10px 12px;background:var(--bg)"><div style="font-size:13px;font-weight:800;margin-bottom:2px">Chi vede la tabella del mio staff</div>
-    <div style="font-size:12px;line-height:1.45;color:var(--ink-mid);margin-bottom:8px">Il Capo Gruppo (o chi lavora al Piano di Gruppo) può usare nome, ruolo ed email del tuo staff per i verbali e gli inviti. Autorizza una persona per email: vale anche per gli anni dopo, finché non la togli.</div>`;
-  if(CONS.st === 'old') return h + `<div style="font-size:12px;color:var(--ink-mid)">Disponibile dopo l’aggiornamento del database.</div></div>`;
+// ── Capo Gruppo in «Condividi» (2/12): invitarlo vuol dire farlo vedere tutto il progetto E dargli i nomi dello staff per il Piano di Gruppo, in un gesto solo ──
+function cgOn(){ try{ return !!(typeof CL !== 'undefined' && CL.user && CL.ctx && !CL.ctx.ruolo && !window.BRO && MODE === 'giovani' && scheda && scheda.tipoProgetto !== 'PP'); }catch(e){ return false; } }
+function cgIsRole(s){ s = String(s || '').trim(); return s.toUpperCase() === 'CG' || /^capo\s*gruppo$/i.test(s); }
+function cgErr(e){ const m = String((e && e.message) || ''); return /self|te stess|proprio/i.test(m) ? 'Non puoi autorizzare te stesso.' : /max|massim|10/i.test(m) ? 'Puoi autorizzare al massimo 10 persone.' : /mail|email/i.test(m) ? 'Controlla l’email.' : pnPerVecchio(e) ? 'L’autorizzazione sullo staff sarà disponibile dopo l’aggiornamento del database.' : 'Non sono riuscito a salvare. Riprova tra poco.'; }
+function cgMsgSet(t, kind){ CONS.msg = t || ''; CONS.kind = kind || 'err'; }
+function cgBoxHTML(){
+  if(!cgOn()) return '';
+  const E = sEsc, me = clLc(CL.user.email);
+  let h = `<div id="cg-box" style="margin-top:16px;border:1px solid var(--border-light);border-radius:8px;padding:10px 12px"><div class="cl-year" style="margin-top:0">Capo Gruppo</div>
+    <p class="cl-note" style="margin:0 0 8px">Il Capo Gruppo vede sempre tutto il progetto, anche le bozze non ancora consegnate, e usa i nomi del tuo staff per il Piano di Gruppo. Può lasciare suggerimenti, ma non modifica il tuo lavoro.</p>`;
+  if(CONS.st === 'old') return h + `<p class="cl-note" style="margin:0">Disponibile dopo l’aggiornamento del database.</p></div>`;
   if(CONS.st === '') setTimeout(consCarica, 0);
-  if(CONS.st === '' || CONS.st === 'carico') return h + `<div style="font-size:12px;color:var(--ink-mid)" role="status">Leggo le autorizzazioni…</div></div>`;
-  h += CONS.L.length ? `<ul style="list-style:none;margin:0 0 8px;padding:0">${CONS.L.map(r => `<li style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${E(r.email)}</span><button type="button" class="btn-ghost" style="font-size:12px" aria-label="Togli l’autorizzazione a ${E(r.email)}" onclick="consTogli('${E(r.email).replace(/'/g, '')}')">Togli</button></li>`).join('')}</ul>` : `<div style="font-size:12px;color:var(--ink-mid);margin-bottom:8px">Nessuna autorizzazione data.</div>`;
-  h += `<div style="display:flex;gap:8px;flex-wrap:wrap"><label for="cons-mail" style="position:absolute;left:-9999px">Email della persona da autorizzare</label><input id="cons-mail" type="email" inputmode="email" maxlength="120" placeholder="email@esempio.it" style="flex:1;min-width:180px;font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--border-light);border-radius:6px" onkeydown="if(event.key==='Enter'){event.preventDefault();consAutorizza();}"><button type="button" class="btn-ghost" onclick="consAutorizza()">Autorizza</button></div>
-    <div id="cons-msg" role="alert" style="font-size:12px;color:#B3261E;min-height:0;margin-top:4px">${E(CONS.msg || '')}</div></div>`;
+  const mem = (CL._cgMemId === CL.ctx.id && Array.isArray(CL._cgMem)) ? CL._cgMem : null;
+  if(!mem || CONS.st === '' || CONS.st === 'carico') return h + `<p class="cl-note" style="margin:0" role="status">Leggo gli accessi…</p></div>`;
+  if(CONS.st === 'err') return h + `<p class="cl-note" style="margin:0" role="alert">${E(CONS.msg || 'Non riesco a leggere le autorizzazioni.')} <button type="button" class="cl-btn sm" onclick="CONS.st='';CONS.msg='';cgRefresh()">Riprova</button></p></div>`;
+  const row = ppCgRow(), cgMail = clLc(ppCgMailOf(row)), cgNome = String((row && row.nome) || '').trim();
+  const cons = new Set(CONS.L.map(r => clLc(r.email))), memM = new Map(mem.map(r => [clLc(r.email), r]));
+  if(cgMail && cgMail === me){ h += `<p class="cl-note" style="margin:0">Nella tabella dello staff il Capo Gruppo sei tu: non c’è nessuno da invitare.</p>`; }
+  else if(!cgMail){
+    h += `<p class="cl-note" style="margin:0 0 6px">${cgNome ? `Nella tabella dello staff manca l’email di <strong>${E(cgNome)}</strong>.` : 'Nella tabella dello staff non c’è ancora il Capo Gruppo.'} Scrivi qui la sua email, la stessa con cui ha l’account: la aggiungo anche alla tabella.</p>
+      <div class="cl-grid2"><label for="cg-mail" style="position:absolute;left:-9999px">Email del Capo Gruppo</label><input class="cl-in" id="cg-mail" type="email" inputmode="email" maxlength="120" autocomplete="off" placeholder="email del Capo Gruppo" onkeydown="if(event.key==='Enter'){event.preventDefault();cgInvita();}"><button type="button" class="cl-btn" onclick="cgInvita()">Invita il Capo Gruppo</button></div>`;
+  } else {
+    const isM = memM.has(cgMail), isC = cons.has(cgMail);
+    const st = isM && isC ? 'Vede tutto il progetto e usa i nomi del tuo staff.' : isM ? 'Ha accesso al progetto, ma non l’autorizzazione per i nomi dello staff.' : isC ? 'Può usare i nomi del tuo staff, ma non vede ancora il progetto.' : 'Email presa dalla tabella dello staff. Non ha ancora accesso.';
+    const btn = isM && isC ? '' : `<button type="button" class="cl-btn sm" onclick="cgInvita()">${isM ? 'Autorizza anche lo staff' : isC ? 'Invita anche al progetto' : 'Invita il Capo Gruppo'}</button>`;
+    h += `<div class="cl-row" id="cg-row"><div style="min-width:0"><div class="t">${cgNome ? E(cgNome) + ' <span style="font-weight:500;color:#666">· ' + E(cgMail) + '</span>' : E(cgMail)}${isM && isC ? ' <span class="cl-badge">Vede tutto</span>' : ''}</div><div class="s">${E(st)}</div></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center">${btn}${isM || isC ? `<button type="button" class="cl-btn warn sm" aria-label="Togli l’accesso a ${E(cgMail)}" onclick="cgTogli('${E(cgMail).replace(/'/g, '')}')">Togli</button>` : ''}</div></div>
+      <p class="cl-note" style="margin:6px 0 0">Deve avere l’account con questa stessa email. L’autorizzazione sui nomi dello staff vale per tutti i tuoi progetti di Unità e anche per gli anni dopo, finché non la togli.</p>`;
+  }
+  const altri = CONS.L.filter(r => clLc(r.email) !== cgMail);
+  if(altri.length) h += `<div class="cl-lb" style="margin-top:10px">Altre persone che usano i nomi del tuo staff</div><ul style="list-style:none;margin:0;padding:0">${altri.map(r => `<li style="display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${E(r.email)}</span><button type="button" class="cl-btn warn sm" aria-label="Togli l’autorizzazione a ${E(r.email)}" onclick="consTogli('${E(r.email).replace(/'/g, '')}')">Togli</button></li>`).join('')}</ul><p class="cl-note" style="margin:4px 0 0">Se una di queste persone non è più Capo Gruppo, toglila.</p>`;
+  h += `<details style="margin-top:8px"${CONS.det ? ' open' : ''}><summary class="cl-note" style="cursor:pointer;margin:0">Autorizza un’altra persona, solo per i nomi dello staff</summary>
+    <div class="cl-grid2" style="margin-top:6px"><label for="cons-mail" style="position:absolute;left:-9999px">Email della persona da autorizzare</label><input class="cl-in" id="cons-mail" type="email" inputmode="email" maxlength="120" placeholder="email@esempio.it" onkeydown="if(event.key==='Enter'){event.preventDefault();consAutorizza();}"><button type="button" class="cl-btn" onclick="consAutorizza()">Autorizza</button></div></details>
+    <div id="cg-msg" role="alert" style="font-size:12px;margin-top:6px;color:${CONS.kind === 'ok' ? 'var(--brand-ink)' : '#B3261E'}">${E(CONS.msg || '')}</div></div>`;
   return h;
 }
 async function consCarica(){
   if(!(typeof CL !== 'undefined' && CL.user)) return; CONS.st = 'carico';
-  try{ CONS.L = await PERS.consensi(); CONS.st = 'ok'; }catch(e){ CONS.st = pnPerVecchio(e) ? 'old' : 'err'; CONS.msg = CONS.st === 'err' ? 'Non riesco a leggere le autorizzazioni. Riprova tra poco.' : ''; }
-  consRefresh();
+  try{ CONS.L = await PERS.consensi(); CONS.st = 'ok'; }catch(e){ CONS.st = pnPerVecchio(e) ? 'old' : 'err'; CONS.msg = CONS.st === 'err' ? 'Non riesco a leggere le autorizzazioni. Riprova tra poco.' : ''; CONS.kind = 'err'; }
+  cgRefresh();
 }
-function consRefresh(){ const b = document.getElementById('cons-box'); if(b) b.outerHTML = consBoxHTML(); }
+function cgRefresh(){ const b = document.getElementById('cg-box'); if(b) b.outerHTML = cgBoxHTML(); }
+const consRefresh = cgRefresh;
+async function cgMemRicarica(){ CL._nMem = undefined; try{ await clMemLoad(); }catch(e){} try{ await clLoadMem(); }catch(e){} cgRefresh(); }
 async function consImposta(mail, on){
-  CONS.msg = '';
+  cgMsgSet('');
   try{ await PERS.imposta(mail, on); CONS.L = await PERS.consensi(); CONS.st = 'ok'; }
-  catch(e){ const m = String((e && e.message) || ''); CONS.msg = /self|te stess|proprio/i.test(m) ? 'Non puoi autorizzare te stesso.' : /max|massim|10/i.test(m) ? 'Puoi autorizzare al massimo 10 persone.' : /mail|email/i.test(m) ? 'Controlla l’email.' : 'Non sono riuscito a salvare. Riprova tra poco.'; }
-  consRefresh();
+  catch(e){ cgMsgSet(cgErr(e)); }
+  cgRefresh();
 }
 window.consAutorizza = function(){ const i = document.getElementById('cons-mail'), v = String((i && i.value) || '').trim().toLowerCase();
-  if(!v || !clEmailOk(v)){ CONS.msg = 'Controlla l’email.'; consRefresh(); const x = document.getElementById('cons-mail'); if(x){ x.value = v; x.focus(); } return; }
+  CONS.det = true;
+  if(!v || !clEmailOk(v)){ cgMsgSet('Controlla l’email.'); cgRefresh(); const x = document.getElementById('cons-mail'); if(x){ x.value = v; x.focus(); } return; }
   consImposta(v, true); };
-window.consTogli = function(m){ if(!confirm('Togliere l’autorizzazione a ' + m + '?')) return; consImposta(String(m).toLowerCase(), false); };
+window.consTogli = function(m){ if(!confirm('Togliere l’autorizzazione a ' + m + '? Non potrà più usare i nomi del tuo staff.')) return; consImposta(String(m).toLowerCase(), false); };
+window.cgInvita = async function(){
+  if(!cgOn()) return; cgMsgSet('');
+  let mail = clLc(ppCgMailOf(ppCgRow())), typed = false;
+  if(!mail){ const i = document.getElementById('cg-mail'); mail = clLc((i && i.value) || '').trim(); typed = true; }
+  if(!mail || !clEmailOk(mail)){ cgMsgSet('Controlla l’email.'); cgRefresh(); const x = document.getElementById('cg-mail'); if(x) x.focus(); return; }
+  if(mail === clLc(CL.user.email)){ cgMsgSet('Questo è il tuo indirizzo: il progetto è già tuo.'); cgRefresh(); return; }
+  const has = (CL._cgMem || []).some(r => clLc(r.email) === mail); let step = 'invito';
+  document.querySelectorAll('#cg-box button').forEach(b => b.disabled = true);
+  try{
+    if(!has){ try{ await dbInvite(CL.ctx.id, mail, 'lettore'); }catch(e){ if(!(e && e.message === 'duplicate')) throw e; } }
+    step = 'consenso'; await PERS.imposta(mail, true); CONS.L = await PERS.consensi(); CONS.st = 'ok';
+    if(typed){ try{ ppCgSave(mail); saveDataDebounced(); }catch(e){} }
+    cgMsgSet('Fatto: vede tutto il progetto e usa i nomi del tuo staff. Per avvisarlo usa i pulsanti nell’elenco «Hanno accesso».', 'ok');
+  }catch(e){
+    cgMsgSet(step === 'invito' ? 'Non sono riuscito a invitarlo: ' + (clNoTable(e) ? 'la condivisione richiede l’aggiornamento del database.' : clErr(e)) : 'Ha accesso al progetto, ma non sono riuscito a dare l’autorizzazione sullo staff. ' + cgErr(e) + ' Riprova con «Autorizza anche lo staff».');
+    if(step === 'consenso' && typed){ try{ ppCgSave(mail); saveDataDebounced(); }catch(e2){} }
+  }
+  await cgMemRicarica();
+};
+window.cgTogli = async function(mail){
+  if(!cgOn()) return; mail = clLc(mail); cgMsgSet('');
+  const r = (CL._cgMem || []).find(x => clLc(x.email) === mail), c = CONS.L.some(x => clLc(x.email) === mail);
+  if(!confirm('Togliere l’accesso a ' + mail + '?\n\n' + (r ? 'Non vedrà più il progetto. ' : '') + (c ? 'Non potrà più usare i nomi del tuo staff: l’autorizzazione vale per tutti i tuoi progetti di Unità.' : '') + (r && _peOk === true && avIsPE() ? '\n\nVale per tutti i cicli dell’anno e per la Verifica dell’anno.' : ''))) return;
+  document.querySelectorAll('#cg-box button').forEach(b => b.disabled = true);
+  try{ if(r) await dbRevoke(r.id); if(c){ await PERS.imposta(mail, false); CONS.L = await PERS.consensi(); } cgMsgSet('Accesso tolto.', 'ok'); }
+  catch(e){ cgMsgSet('Non sono riuscito a toglierlo del tutto: ' + (clErr(e) || cgErr(e))); try{ CONS.L = await PERS.consensi(); }catch(e2){} }
+  await cgMemRicarica();
+};
 const PER = {pid:'', st:'', unita:[], attese:[]};   // st: '' da caricare · 'carico' · 'ok' · 'old' (SQL non lanciato) · 'err'
-window.PER = PER; window.CONS = CONS; window.consBoxHTML = consBoxHTML; window.pnPerRighe = (org) => pnPerRighe(org);   // per i test e per gli altri pezzi del guscio
+window.PER = PER; window.CONS = CONS; window.cgBoxHTML = cgBoxHTML; window.consImposta = consImposta; window.cgRefresh = cgRefresh; window.cgOn = cgOn; window.cgIsRole = cgIsRole; window.pnPerRighe = (org) => pnPerRighe(org);   // per i test e per gli altri pezzi del guscio
 const pnPerVecchio = e => /PGRST202|Could not find|schema cache|42883|42P01/i.test(String((e && (e.code || '')) + ' ' + (e && e.message || '')));
 async function pnPerCarica(){
   const pid = PN.p && PN.p.id; if(!pid || PN.p.tipo !== 'gruppo') return;
@@ -21371,7 +21426,7 @@ function pnPerUnitaHTML(){
   if(PER.st === 'err') return h + `<p class="sh-msg err" role="alert" style="display:block;margin:0">Non riesco a leggere gli staff delle Unità. Riprova tra poco.</p></section>`;
   const al = pnPerAllerte();
   if(al.length) h += `<div class="sh-msg err" role="note" style="display:block;margin:0"><b>Da sistemare</b><ul style="margin:6px 0 0;padding-left:18px">${al.map((a, i) => `<li>${E(a.chi)}: ${E(a.cosa)}. <button class="sh-btn sm gh" type="button" onclick="pnPerCopia(${i})">Copia il messaggio</button></li>`).join('')}</ul></div>`;
-  if(!PER.unita.length && !PER.attese.length) h += `<p class="sh-sub" style="margin:0">Nessun Capo Unità del tuo Gruppo ti ha ancora autorizzato. Nel loro progetto di Unità, sotto la tabella dello staff, c’è «Chi vede la tabella del mio staff».</p>`;
+  if(!PER.unita.length && !PER.attese.length) h += `<p class="sh-sub" style="margin:0">Nessun Capo Unità del tuo Gruppo ti ha ancora autorizzato. Nel loro progetto di Unità, in «Condividi», c’è il blocco «Capo Gruppo»: basta che ti invitino da lì.</p>`;
   PER.unita.filter(u => u.unita).forEach(u => {
     h += `<div class="pn-per-u"><h3 style="margin:10px 0 4px;font-size:15px">${E(u.unita)}${PN_FASCIA[u.fascia] ? ' · ' + E(PN_FASCIA[u.fascia]) : ''}<span class="sh-hint" style="font-weight:500"> · di ${E(u.owner_nome || 'un Capo Unità')}</span></h3>`;
     h += (u.staff || []).length ? `<div class="pn-tw"><table class="pn-tab"><thead><tr><th scope="col">Nome</th><th scope="col">Ruolo</th><th scope="col">Email</th></tr></thead><tbody>${u.staff.map(r => `<tr><td>${E(r.nome)}</td><td>${E(r.ruolo)}</td><td>${E(r.mail)}</td></tr>`).join('')}</tbody></table></div>` : `<p class="sh-sub" style="margin:0">Tabella vuota.</p>`;
@@ -21452,7 +21507,7 @@ window.pnPerDel = function(org, id){
 };
 window.pnPerCopia = function(i){
   const a = pnPerAllerte()[i]; if(!a) return; const nome = a.chi.split(' · ')[0];
-  const t = `Ciao ${nome}, nel Piano di Gruppo uso la tabella del tuo staff per i verbali e gli inviti. Puoi autorizzarmi? Nel tuo progetto di Unità, sotto la tabella dello staff, c’è «Chi vede la tabella del mio staff»: scrivi la mia email e premi «Autorizza». Vale anche per gli anni dopo, finché non la togli. Grazie!`;
+  const t = `Ciao ${nome}, nel Piano di Gruppo uso la tabella del tuo staff per i verbali e gli inviti. Puoi invitarmi nel tuo progetto di Unità? In «Condividi» c’è il blocco «Capo Gruppo»: premi «Invita il Capo Gruppo» (se la mia email non è già nella tabella dello staff, scrivila lì). Così vedo il progetto e posso usare i nomi dello staff, anche per gli anni dopo, finché non lo togli. Grazie!`;
   try{ navigator.clipboard.writeText(t).then(() => clToast('Messaggio copiato'), () => prompt('Copia il messaggio', t)); }catch(e){ prompt('Copia il messaggio', t); }
 };
 function pnPdcElenco(){ return PN.p && PN.p.tipo === 'sezione' ? (PN.pdc || []).filter(x => x && pnSovrap(x) && ((x.obiettivi || []).length || (x.disponibilita || []).length)) : []; }

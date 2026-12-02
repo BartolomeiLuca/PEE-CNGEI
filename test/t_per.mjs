@@ -40,13 +40,10 @@ ok(!/Reparto Aquile/.test(b), 'senza autorizzazione lo staff non si vede');
 // Capo Unità autorizza dalla sua tabella
 const C = await mk('cu'); C.P.on('pageerror', e => errs.push('cu: ' + e.message));
 await C.ev(() => exStart()); await sleep(2500); await C.ev(() => gGo('1a')); await sleep(1500);
-ok(await C.ev(() => !!document.getElementById('cons-box') && /Chi vede la tabella del mio staff/.test(document.getElementById('cons-box').textContent)), 'Capo Unità: casella «Chi vede la tabella del mio staff»');
-await C.ev(() => { document.getElementById('cons-mail').value = 'non-una-mail'; consAutorizza(); }); await sleep(300);
-ok(await C.ev(() => /Controlla l’email/.test(document.getElementById('cons-box').textContent)) && db.t.pee_staff_consensi.length === 0, 'email non valida: rifiutata');
-await C.ev(() => { document.getElementById('cons-mail').value = 'cu@x.it'; consAutorizza(); }); await sleep(900);
-ok(await C.ev(() => /Non puoi autorizzare te stesso/.test(document.getElementById('cons-box').textContent)) && db.t.pee_staff_consensi.length === 0, 'non si autorizza da solo');
-await C.ev(() => { document.getElementById('cons-mail').value = ' CG@x.it '; consAutorizza(); }); await sleep(900);
-ok(db.t.pee_staff_consensi.length === 1 && db.t.pee_staff_consensi[0].email === 'cg@x.it' && await C.ev(() => /cg@x\.it/.test(document.getElementById('cons-box').textContent)), 'autorizzazione salvata (minuscole) e mostrata');
+// l'autorizzazione ora si dà da «Condividi» (blocco «Capo Gruppo», vedi t_cg.mjs): qui basta la chiamata
+ok(await C.ev(() => !document.getElementById('cons-box') && !/Chi vede la tabella del mio staff/.test(document.body.textContent)), 'la vecchia casella sotto la tabella dello staff non c’è più');
+await C.ev(() => consImposta(' CG@x.it '.trim().toLowerCase(), true)); await sleep(900);
+ok(db.t.pee_staff_consensi.length === 1 && db.t.pee_staff_consensi[0].email === 'cg@x.it', 'autorizzazione salvata (minuscole)');
 // il Capo Gruppo ricarica: vede lo staff
 await G.ev(() => { PER.st = ''; PER.pid = ''; pnRender(); }); await sleep(1500);
 b = await body(G);
@@ -64,7 +61,7 @@ ok(await G.ev(() => !(PN.d.persone.cos) && PN.d.persone.cdg.length === 1), 'orga
 await G.ev(() => { window.confirm = () => true; pnPerDel('cdg', PN.d.persone.cdg[0].id); }); await sleep(300);
 ok(await G.ev(() => PN.d.persone.cdg.length === 0), 'persona tolta');
 // Capo Unità toglie l’autorizzazione
-await C.ev(() => { window.confirm = () => true; consTogli('cg@x.it'); }); await sleep(900);
+await C.ev(() => { window.confirm = () => true; consImposta('cg@x.it', false); }); await sleep(900);
 ok(db.t.pee_staff_consensi.length === 0, 'autorizzazione revocata');
 await G.ev(() => { PER.st = ''; PER.pid = ''; pnRender(); }); await sleep(1500);
 ok(!/Reparto Aquile/.test(await body(G)), 'dopo la revoca lo staff sparisce');
