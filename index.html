@@ -418,7 +418,7 @@ body{font-family:'Montserrat',sans-serif;background:var(--bg);color:var(--ink);f
 .mv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}.mv-v{border:1px solid var(--border-light);border-radius:8px;padding:6px 9px;background:var(--bg-card,#fff)}.mv-v.me{border-color:var(--green)}.mv-n{font-size:12px;color:var(--ink-mid)}.mv-x{font-size:17px;font-weight:800}.mv-l{font-size:12px;color:var(--ink-mid)}.mv-note{font-size:12px;color:var(--ink);margin-top:3px;font-style:italic}
 .mv-noteinp{margin-top:6px;font-size:12px}.mv-st{margin-top:8px;font-size:12px;line-height:1.5;color:var(--ink)}.mv-st span{color:var(--ink-faint)}.mv-ok{color:var(--green)}.mv-c{background:#fff8ef;border:1px solid #f1c48f;border-radius:8px;padding:8px 10px;color:#5a3a00}.mv-tag{display:inline-block;font-size:12px;font-weight:800;background:#fff3e0;color:#7a4300!important;border-radius:10px;padding:1px 8px;margin-right:4px}
 .mv-card .pc-states .obs-scale-wrap{display:none}.mv-card:not(.mv-open)>.mv-box{display:none}
-.mv-head{display:flex;align-items:center;gap:8px}.mv-dots{display:flex;gap:4px}.mv-dot{min-width:26px;height:26px;box-sizing:border-box;border-radius:13px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 7px;background:#eef1f6;color:#24427a;white-space:nowrap}.mv-dot.me{background:#fff;border:1.5px solid #24427a}
+.mv-head{display:flex;align-items:center;gap:8px}.mv-dots{display:flex;gap:4px}.mv-dot{min-width:26px;height:26px;box-sizing:border-box;border-radius:13px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;padding:0 7px;background:#eef1f6;color:#24427a;white-space:nowrap}.mv-dot.me{background:#fff;border:1.5px solid #24427a}.mv-dot.out{background:#fff;border:1.5px dashed #6b7280;color:#4b5563}.mv-out{font-size:11px;font-weight:700;color:#6b7280;white-space:normal}
 .mv-val{--c:#8a948e;display:flex;align-items:center;gap:8px;border-radius:10px;padding:3px 10px;min-height:40px;box-sizing:border-box;border:2px solid var(--c);background:#fff;color:var(--c);min-width:132px}.mv-val .n{font-size:22px;font-weight:800;line-height:1}.mv-val .l{display:flex;flex-direction:column;font-size:12px;font-weight:700;line-height:1.2;color:var(--ink)}.mv-val .l small{font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-mid)}
 .mv-val.dec{background:var(--c);color:#fff}.mv-val.dec .l,.mv-val.dec .l small{color:#fff}.mv-val.dec.yl,.mv-val.dec.yl .l,.mv-val.dec.yl .l small{color:#2b2000}.mv-val.conf{border-style:dashed;border-color:#e65100;background:#fff8ef}.mv-val.conf .l small{color:#7a4300}.mv-val.none{border-color:var(--border);color:var(--ink-mid);min-width:0}
 .mv-tg{font:inherit;font-size:12px;font-weight:700;border:1.5px solid var(--border);background:#fff;color:var(--green);border-radius:10px;min-height:40px;padding:0 10px;cursor:pointer;white-space:nowrap}.mv-open .mv-tg{background:var(--green-pale);border-color:var(--green)}
@@ -6996,22 +6996,26 @@ const mvNum=v=>(v==null||v===''||v==='n')?null:Number(v);
 const mvAns=v=>(v==null||v==='')?undefined:(v==='n'?'n':Number(v));
 const mvShow=v=>v==='n'?'n.o.':v;
 const mvLbl=v=>v==='n'?'Non osservato':thresholdLabel(obsToThreshold(v));
-function mvObs(){ const M=scheda.mv||{}; return Object.entries(M.by||{}).map(([em,o])=>({em, nome:(o&&o.nome)||em, v:(o&&o.v)||{}, note:(o&&o.note)||{}, at:(o&&o.at)||{}})); }
-function mvAll(pid){ return mvObs().map(o=>{ let v=mvAns(o.v[pid]); if(v===undefined && Object.keys(o.v||{}).length && mvAutoNO(o.nome,pid)) v='n'; return {em:o.em,nome:o.nome,v,note:o.note[pid],at:o.at[pid]||0}; }).filter(x=>x.v!==undefined); }
+function mvObs(){ const M=scheda.mv||{}; return Object.entries(M.by||{}).map(([em,o])=>({em, nome:(o&&o.nome)||em, v:(o&&o.v)||{}, note:(o&&o.note)||{}, at:(o&&o.at)||{}, out:!!(o&&o.out)})); }
+const mvOutTag=x=>(x&&x.out)?' <small class="mv-out">non più nello staff</small>':'';
+const mvOutTxt=x=>(x&&x.out)?' (non più nello staff)':'';
+function mvAll(pid){ return mvObs().map(o=>{ let v=mvAns(o.v[pid]); if(v===undefined && Object.keys(o.v||{}).length && mvAutoNO(o.nome,pid)) v='n'; return {em:o.em,nome:o.nome,v,note:o.note[pid],at:o.at[pid]||0,out:o.out}; }).filter(x=>x.v!==undefined); }
 // «da riguardare»: dopo la decisione qualcuno ha dato o cambiato il suo valore, lontano dal deciso (2 punti o più) oppure con una nota
 function mvRevHit(x, dec){ if(!dec || !x || !(x.at > (dec.ok || dec.at || 0))) return false;
   const a = x.v, b = dec.v === 'n' ? 'n' : Number(dec.v);
   return (a !== 'n' && b !== 'n' && Math.abs(a - b) >= 2) || (a === 'n') !== (b === 'n') || !!String(x.note || '').trim(); }
-function mvRev(pid){ const dec = ((scheda.mv||{}).dec||{})[pid]; if(!dec) return []; const me = mvMe(); return mvAll(pid).filter(x => x.em !== me && mvRevHit(x, dec)); }
+function mvRev(pid){ const dec = ((scheda.mv||{}).dec||{})[pid]; if(!dec) return []; const me = mvMe(); return mvAll(pid).filter(x => x.em !== me && !x.out && mvRevHit(x, dec)); }
 function mvAvDone(pid){ try{ (scheda.avvisi||[]).forEach(a => { if(a && !a.letto && a.tipo === 'mv' && a.pid === pid) a.letto = true; }); }catch(e){} }
 function mvConfirm(pid){ const M = mvM(), dec = M.dec[pid]; if(!dec) return; dec.ok = Date.now(); mvAvDone(pid); window._mvOpen = window._mvOpen || {}; window._mvOpen[pid] = false; try{ _clTouched = true; _clUserAt = Date.now(); }catch(e){} refreshObs(); saveData(true); }
 // avviso in «Per te» a chi decide (chi ha il progetto e i co-titolari), uno per percorso e per persona
 function mvRevNotify(pid){ clearTimeout((window._mvRN = window._mvRN || {})[pid]); window._mvRN[pid] = setTimeout(() => { try{
-  if(window.BRO || typeof CL === 'undefined' || !CL.ctx || !CL.ctx.ruolo) return;   // chi ha il progetto non avvisa sé stesso
+  if(window.BRO || typeof CL === 'undefined' || !CL.ctx || !CL.user) return;   // 1/12: avvisa anche quando a dissentire è chi ha il progetto (prima usciva subito); sé stesso non si avvisa (to.delete(me))
   const dec = ((scheda.mv||{}).dec||{})[pid], me = mvMe(); const mine = mvAll(pid).find(x => x.em === me);
   if(!mvRevHit(mine, dec)) return;
+  if(dec && ((dec.em && dec.em === me) || (!dec.em && dec.chi && dec.chi === mvMyName()))) return;   // il valore diverso lo dà chi ha deciso: lo sa già
   const to = new Set(); const ow = progOwnerMail(); if(ow) to.add(ow);
-  (CL._mem||[]).forEach(m => { if(m.ruolo === 'cotitolare' && m.email) to.add(clLc(m.email)); }); to.delete(me);
+  (CL._mem||[]).forEach(m => { if(m.ruolo === 'cotitolare' && m.email) to.add(clLc(m.email)); }); if(dec && dec.em) to.add(clLc(dec.em)); to.delete(me);
+  if(!to.size) return;
   const per = [].concat(DB.P||[], DB.C||[], DB.S||[]).find(p => p && p.id === pid);
   const dove = (per ? per.name : pid) + ' (' + ({P:'Sviluppo Personale',C:'Sviluppo Comunitario',S:'Sviluppo Spirituale'}[String(pid)[0]] || 'osservazione') + ')';
   const testo = 'Il suo valore: ' + (mine.v === 'n' ? 'Non osservato' : mine.v) + ' · deciso: ' + (dec.v === 'n' ? 'Non osservato' : dec.v) + (String(mine.note||'').trim() ? ' — «' + String(mine.note).trim() + '»' : '');
@@ -7019,13 +7023,13 @@ function mvRevNotify(pid){ clearTimeout((window._mvRN = window._mvRN || {})[pid]
     if(ex){ ex.testo = testo; ex.at = Date.now(); try{ _clTouched = true; _clUserAt = Date.now(); }catch(e){} saveData(true); }
     else edAvAdd({tipo:'mv', a, pid, em:me, dove, testo}); });
 }catch(e){} }, 1500); }
-function mvVals(pid){ return mvAll(pid).filter(x=>x.v!=='n'); }
+function mvVals(pid){ return mvAll(pid).filter(x=>x.v!=='n' && !x.out); }
 function mvMean(a){ return a.length ? a.reduce((x,y)=>x+y,0)/a.length : null; }
 function mvMedian(a){ const m=mvMean(a); return m==null?null:Math.round(m); } // valore proposto = media (arrotondata)
 function mvDefault(pid){ const m=mvMedian(mvVals(pid).map(x=>x.v)); return m==null?'n':m; }
 function mvFinal(pid){ const d=((scheda.mv||{}).dec||{})[pid]; if(d&&d.v!=null&&d.v!=='') return d.v==='n'?'n':Number(d.v); const m=mvMedian(mvVals(pid).map(x=>x.v)); return m==null?'n':m; }
 function mvSpread(pid){ const v=mvVals(pid).map(x=>x.v); return v.length>1?Math.max(...v)-Math.min(...v):0; }
-function mvMixed(pid){ const all=mvAll(pid); return all.some(x=>x.v==='n') && all.some(x=>x.v!=='n'); }
+function mvMixed(pid){ const all=mvAll(pid).filter(x=>!x.out); return all.some(x=>x.v==='n') && all.some(x=>x.v!=='n'); }
 function mvConf(pid){ return mvSpread(pid)>=4 || mvMixed(pid); }
 function mvMineAns(pid){ const o=((scheda.mv||{}).by||{})[mvMe()]; if(!(o&&o.v)) return undefined; const v=mvAns(o.v[pid]); if(v===undefined && Object.keys(o.v).length && mvAutoNO(o.nome||mvMyName(),pid)) return 'n'; return v; }
 function mvRecompute(){ if(!mvOn()) return; const M=mvM(), me=mvMe();
@@ -7063,7 +7067,7 @@ function mvDecide(pid,v,why){
   const M=mvM(); const prev=M.dec[pid]; v=(v==='n')?'n':Number(v); const def=mvDefault(pid); const diff=String(v)!==String(def); why=String(why||'').trim();
   if(diff && !why){ showToast('Scrivi due righe sul perché scegli un valore diverso dalla media'); return false; }
   if(prev && prev.v!==v) M.log.push({pid, da:prev.v, a:v, chi:mvMyName(), at:Date.now(), why:why||'torna alla media'});
-  M.dec[pid]={v, chi:mvMyName(), at:Date.now(), mod:diff, why:diff?why:''}; window._mvEdit=null; mvAvDone(pid);
+  M.dec[pid]={v, chi:mvMyName(), em:mvMe(), at:Date.now(), mod:diff, why:diff?why:''}; window._mvEdit=null; mvAvDone(pid);
   obs[pid]=mvFinal(pid); try{ ossAutoSync(pid[0]); }catch(e){} refreshObs(); saveData(true); return true;
 }
 function mvDecideForm(pid){ const sel=document.getElementById('mvv-'+pid), ta=document.getElementById('mvw-'+pid); if(!sel) return; mvDecide(pid, sel.value, ta?ta.value:''); }
@@ -7085,7 +7089,7 @@ function mvHeadHTML(p){
   const pid=p.id, me=mvMe(), st=mvState(pid), all=mvAll(pid), open=mvIsOpen(pid);
   let dots='';
   if(st.k==='none') dots=all.filter(x=>x.em!==me).map(x=>`<span class="mv-dot" title="${sEsc(x.nome)} ha già osservato">${sEsc(mvIni(x.nome))}</span>`).join('');
-  else dots=all.map(x=>`<span class="mv-dot${x.em===me?' me':''}" title="${sEsc((x.em===me?'Tu':x.nome)+': '+mvLbl(x.v))}">${x.em===me?'Tu':sEsc(mvIni(x.nome))} ${x.v==='n'?'–':x.v}</span>`).join('');
+  else dots=all.map(x=>`<span class="mv-dot${x.em===me?' me':''}${x.out?' out':''}" title="${sEsc((x.em===me?'Tu':x.nome)+mvOutTxt(x)+': '+mvLbl(x.v))}">${x.em===me?'Tu':sEsc(mvIni(x.nome))} ${x.v==='n'?'–':x.v}</span>`).join('');
   let val;
   if(st.k==='none') val=`<div class="mv-val none"><span class="l">Dai il tuo valore</span></div>`;
   else { const t=obsToThreshold(st.v), c=thresholdColor(t), tag={dec:(st.dec&&st.dec.mod)?'modificato dal titolare':'deciso',rev:'da riguardare',conf:'da confrontare',mid:'media',solo:'per ora solo il tuo'}[st.k];
@@ -7094,7 +7098,7 @@ function mvHeadHTML(p){
 }
 function mvScaleHTML(pid){
   const me=mvMe(), all=mvAll(pid), st=mvState(pid);
-  const col=n=>`<div>${all.filter(x=>x.v===n).map(x=>`<span class="mv-dot${x.em===me?' me':''}" title="${sEsc(x.em===me?'Tu':x.nome)}">${x.em===me?'Tu':sEsc(mvIni(x.nome))}</span>`).join('')}</div>`;
+  const col=n=>`<div>${all.filter(x=>x.v===n).map(x=>`<span class="mv-dot${x.em===me?' me':''}${x.out?' out':''}" title="${sEsc((x.em===me?'Tu':x.nome)+mvOutTxt(x))}">${x.em===me?'Tu':sEsc(mvIni(x.nome))}</span>`).join('')}</div>`;
   const num=n=>{ if(st.v===n){ const t=obsToThreshold(n); return `<div><span class="mv-sf${st.k==='dec'?' dec':''}${t===3?' yl':''}" style="--c:${thresholdColor(t)}" title="${st.k==='dec'?'Valore deciso':'Valore proposto'}">${n==='n'?'–':n}</span></div>`; } return `<div>${n==='n'?'n.o.':n}</div>`; };
   const R=['n',1,2,3,4,5,6,7,8,9,10];
   return `<div class="mv-sc" aria-label="Valori sulla scala da 1 a 10; n.o. = non osservato"><div class="mv-sc-m">${R.map(col).join('')}</div><div class="mv-sc-b">${R.map(n=>`<div style="background:${n==='n'?'#e9ece9':MV_TINT[n-1]}"></div>`).join('')}</div><div class="mv-sc-n">${R.map(num).join('')}</div><div class="mv-sc-l"><div></div><div>Non ancora emerso</div><div>Tracce iniziali</div><div>In sviluppo</div><div>Presente</div><div>Consolidato</div></div></div>`;
@@ -7109,7 +7113,7 @@ function mvCardHTML(p){
   const myRow=`<div class="mv-me"><label>Il tuo valore <select class="ax-in mv-mine" id="mvs-${pid}" onchange="this.blur();(window._mvOpen=window._mvOpen||{})['${pid}']=true;setObs('${pid}',this.value===''?'':(this.value==='n'?'n':Number(this.value)))">${myOpts}</select></label>${mine!==undefined?`<input class="ax-in mv-mine mv-noteinp" placeholder="Cosa hai visto? (aiuta nel confronto)" value="${sEsc(((M.by||{})[me]||{}).note&&M.by[me].note[pid]||'')}" oninput="mvNote('${pid}',this.value)">`:''}</div>`;
   if(mine===undefined){ const nn=others.map(x=>x.nome.split(' ')[0]);
     return (others.length?`<div class="mv-lock" style="margin-bottom:8px">${MV_LOCK}<span><b>${sEsc((nn.length>1?nn.slice(0,-1).join(', ')+' e '+nn[nn.length-1]:nn[0]))}</b> ${nn.length>1?'hanno':'ha'} già risposto su questo percorso. Le risposte si vedono dopo che hai dato la tua, anche solo «Non osservato».</span></div>`:'')+myRow; }
-  let h=mvScaleHTML(pid)+mvMRHTML(pid)+`<div class="mv-list">`+all.map(x=>`<div><b>${sEsc(x.em===me?'Tu':x.nome)}</b>: ${x.v==='n'?'Non osservato':x.v+' · '+sEsc(lbl(x.v))}${x.note&&x.em!==me?` <i>«${sEsc(x.note)}»</i>`:''}</div>`).join('')+`</div>`+myRow;
+  let h=mvScaleHTML(pid)+mvMRHTML(pid)+`<div class="mv-list">`+all.map(x=>`<div><b>${sEsc(x.em===me?'Tu':x.nome)}</b>${mvOutTag(x)}: ${x.v==='n'?'Non osservato':x.v+' · '+sEsc(lbl(x.v))}${x.note&&x.em!==me?` <i>«${sEsc(x.note)}»</i>`:''}</div>`).join('')+`</div>`+myRow;
   const sp=mvSpread(pid), mix=mvMixed(pid), nums=mvVals(pid).map(x=>x.v), med=mvMedian(nums), prop=med==null?'n':med, can=mvCanDecide();
   const pq=prop==='n'?"'n'":prop, pTxt=prop==='n'?'Non osservato':prop;
   const opts=cur=>[`<option value="n" ${cur==='n'?'selected':''}>Non osservato</option>`].concat([1,2,3,4,5,6,7,8,9,10].map(n=>`<option value="${n}" ${n===cur?'selected':''}>${n} — ${lbl(n)}</option>`)).join('');
@@ -7150,7 +7154,7 @@ function mvModeHTML(){
   if(!can) h+=`<div class="mv-sub">La scelta la fa chi ha il progetto o chi è co-titolare.</div>`;
   if(on){ const all=Object.values(DB).flat(); const mieiN=all.filter(p=>mvMineAns(p.id)!==undefined).length; const conf=all.filter(p=>!((scheda.mv.dec||{})[p.id])&&mvConf(p.id)).length; const decN=Object.keys(scheda.mv.dec||{}).length;
     const ass=mvAssenti(ob);
-    h+=`<div class="mv-chips"><span>${mieiN} / 24 con il tuo valore</span>${conf?`<span class="c">${conf} da confrontare</span>`:''}${decN?`<span class="d">${decN} decisi</span>`:''}</div><div class="mv-sub">Osservano: ${ob.length?sEsc(ob.map(o=>o.nome).join(', ')):'ancora nessuno'}. I valori degli altri su un percorso si vedono dopo che hai dato il tuo.</div>`+
+    h+=`<div class="mv-chips"><span>${mieiN} / 24 con il tuo valore</span>${conf?`<span class="c">${conf} da confrontare</span>`:''}${decN?`<span class="d">${decN} decisi</span>`:''}</div><div class="mv-sub">Osservano: ${ob.length?sEsc(ob.map(o=>o.nome+mvOutTxt(o)).join(', ')):'ancora nessuno'}. I valori degli altri su un percorso si vedono dopo che hai dato il tuo.</div>`+
       (ass.length?`<div class="mv-ass"><span>Non hanno ancora dato valori:</span> ${ass.map(a=>`<span class="mv-assn">${sEsc(a.nome)}${a.mail?` <a class="mv-wa" target="_blank" rel="noopener" href="${sEsc(mvWaHref(a))}">Ricordaglielo su WhatsApp</a>`:''}</span>`).join('')}</div>`:''); }
   return h+`</div>`;
 }
@@ -7177,14 +7181,14 @@ function cfTable(a, cols){
     const val = !vis ? '–' : (fin==='n'||fin==null ? (nums.length||dec?'n.o.':'–') : fin) + (dec&&dec.mod?'<small> mod.</small>':dec?'<small> ✓</small>':'');
     return `<tr class="${pid===sel?'cf-sel':''}${conf?' cf-conf':''}" onclick="cfSel('${pid}')" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();cfSel('${pid}')}" aria-label="${sEsc(p.name)}"><th scope="row">${sEsc(p.name)}${conf?`<div class="cf-warn">${mvMixed(pid)&&mvSpread(pid)<4?'Chi ha osservato e chi no: parlatene.':'Divergenza alta: livelli molto diversi, parlatene.'}</div>`:''}</th>${cells}<td class="cf-m">${mean}</td><td class="cf-r">${rng}</td><td class="cf-v">${val}</td></tr>`; }).join('');
   const amb=CF_AMB.find(x=>x[0]===a)[1];
-  return `<div class="cf-amb"><h3>${amb}</h3><div class="cf-sc"><table class="cf-t"><thead><tr><th>Percorso</th>${cols.map(c=>`<th class="cf-c">${sEsc(c.em===me?'Tu':String(c.nome||'').split(/\s+/)[0])}</th>`).join('')}<th class="cf-m">Media</th><th class="cf-r">Range</th><th class="cf-v">Valore</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  return `<div class="cf-amb"><h3>${amb}</h3><div class="cf-sc"><table class="cf-t"><thead><tr><th>Percorso</th>${cols.map(c=>`<th class="cf-c"${c.out?' title="Non più nello staff: il suo valore non entra nella media"':''}>${sEsc(c.em===me?'Tu':String(c.nome||'').split(/\s+/)[0])}${c.out?'<div class="mv-out">non più nello staff</div>':''}</th>`).join('')}<th class="cf-m">Media</th><th class="cf-r">Range</th><th class="cf-v">Valore</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 function cfDetail(){
   const pid=cfPercSel(); const p=Object.values(DB).flat().find(x=>x.id===pid); const M=mvM(); const me=mvMe(); const vis=cfVisible(pid);
   const names=occChiNames(); const rows=grRows(pid);
   const att = rows.length ? rows.map(r=>`<li><b>${sEsc(r.nome)}</b>${r.data?` <span class="cf-dt">${sEsc(grDateTxt(r.data))}</span>`:''}${names.length?`<div class="cf-pr">${names.filter((n,i)=>names.findIndex(m=>occNameSame(m,n))===i).map(n=>{ const ab=occAbsent(r.k,n); return `<span class="cf-pc${ab?'':' on'}">${sEsc(n.split(/\s+/)[0])} · ${ab?'assente':'c’era'}</span>`; }).join('')}</div>`:''}</li>`).join('') : `<li class="cf-none">Nessuna attività collegata a questo percorso in ${typeof nmOcc==='function'?nmOcc():'«Come osservo»'}.</li>`;
   const all=mvAll(pid); const soloNote = vis ? mvObs().filter(o => String((o.note||{})[pid]||'').trim() && !all.some(x => x.em===o.em)) : [];
-  const liv = !vis ? `<div class="mv-lock">${MV_LOCK}<span>I livelli e le note degli altri si vedono dopo che hai dato il tuo valore su questo percorso (anche «Non osservato»).</span></div>` : (all.length ? all.map(x=>`<div class="cf-lv"><span class="cf-c ${cfLvl(x.v)}">${x.v==='n'?'n.o.':x.v}</span><div><b>${sEsc(x.em===me?'Tu':x.nome)}</b> · ${sEsc(mvLbl(x.v))}${x.note?`<div class="cf-note">«${sEsc(x.note)}»</div>`:''}</div></div>`).join('') + soloNote.map(o => `<div class="cf-lv"><span class="cf-c">·</span><div><b>${sEsc(o.em===me?'Tu':o.nome)}</b> · solo nota, senza livello<div class="cf-note">«${sEsc(o.note[pid])}»</div></div></div>`).join('') : `<div class="cf-none">Nessuno ha ancora risposto.</div>`);
+  const liv = !vis ? `<div class="mv-lock">${MV_LOCK}<span>I livelli e le note degli altri si vedono dopo che hai dato il tuo valore su questo percorso (anche «Non osservato»).</span></div>` : (all.length ? all.map(x=>`<div class="cf-lv"><span class="cf-c ${cfLvl(x.v)}">${x.v==='n'?'n.o.':x.v}</span><div><b>${sEsc(x.em===me?'Tu':x.nome)}</b>${mvOutTag(x)} · ${sEsc(mvLbl(x.v))}${x.note?`<div class="cf-note">«${sEsc(x.note)}»</div>`:''}</div></div>`).join('') + soloNote.map(o => `<div class="cf-lv"><span class="cf-c">·</span><div><b>${sEsc(o.em===me?'Tu':o.nome)}</b>${mvOutTag(o)} · solo nota, senza livello<div class="cf-note">«${sEsc(o.note[pid])}»</div></div></div>`).join('') : `<div class="cf-none">Nessuno ha ancora risposto.</div>`);
   const S=(M.sint||{})[pid]||{};
   const f=(k,l)=>`<label class="gr-f"><span>${l}</span><textarea rows="3" oninput="cfSint('${pid}','${k}',this.value)">${sEsc(S[k]||'')}</textarea></label>`;
   return `<div id="cf-detail" class="cf-det"><h3>${sEsc(p.name)} <small>${CF_AMB.find(x=>x[0]===pid[0])[1]}</small></h3>
@@ -7237,7 +7241,7 @@ function cfWord(){ exportSchedaDocx('completo'); }
 async function cfXlsx(){
   try{ showToast('Preparo l’Excel…'); await needExcel(); }catch(e){ showToast('Impossibile generare l’Excel: '+e.message); return; }
   const cols=cfCols(), M=mvM(); const wb=new ExcelJS.Workbook(); const ws=wb.addWorksheet('Confronto',{views:[{state:'frozen',ySplit:1}]});
-  ws.addRow(['Ambito','Percorso'].concat(cols.map(c=>c.nome||c.em),['Media','Minimo','Massimo','Divergenza','Valore comune','Modificato dal titolare','Motivazione']));
+  ws.addRow(['Ambito','Percorso'].concat(cols.map(c=>(c.nome||c.em)+mvOutTxt(c)),['Media','Minimo','Massimo','Divergenza','Valore comune','Modificato dal titolare','Motivazione']));
   const hr=ws.getRow(1); hr.font={bold:true,color:{argb:'FFFFFFFF'}}; hr.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1B5E42'}};
   Object.values(DB).flat().forEach(p=>{ const all=mvAll(p.id), nums=mvVals(p.id).map(x=>x.v), dec=M.dec[p.id]; const fin=mvFinal(p.id);
     ws.addRow([CF_AMB.find(x=>x[0]===p.id[0])[1],p.name].concat(cols.map(c=>{ const x=all.find(y=>y.em===c.em); return x?(x.v==='n'?'n.o.':x.v):''; }),[nums.length?Math.round(mvMean(nums)*10)/10:'',nums.length?Math.min(...nums):'',nums.length?Math.max(...nums):'',mvConf(p.id)?'sì':'',fin==='n'?'n.o.':fin,dec&&dec.mod?'sì':'',dec&&dec.why||''])); });
@@ -9185,7 +9189,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612011800'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612021050'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -9726,6 +9730,21 @@ function axUWho(){ const n=(typeof UNIT_NAME==='string'?UNIT_NAME:'').trim().rep
 function axSt(){ return MODE==='staff' || (typeof USC_CUR!=='undefined' && !!USC_CUR && window._axP===USC_P && uscSt()); }
 function axX(p,j){ window._axP=p; const a=axA(p,j); return a?a.ax:{}; }
 function axSave(){ saveDataDebounced(); }
+// 2/12: quando il referente di un modulo dell'uscita compila la sua parte, chi ha il progetto (e i co-titolari) ricevono un avviso in «Per te»
+// (uno per modulo e per persona: finché non è letto, si aggiorna invece di moltiplicarsi)
+function uscRefNotify(p,j,path){ try{
+  if(p!==USC_P || window.BRO || typeof CL==='undefined' || !CL.user || !CL.ctx || CL.ctx.ruolo!=='collaboratore') return;
+  const k=AX_REFG[String(path).split('.')[0]]; if(!k) return; const id=USC_IDX[j]; const u0=uscGet(id); if(!u0) return;
+  if(!affIsMe(axRef(u0.ax||{},k))) return;
+  const key=id+'|'+k; window._urn=window._urn||{}; clearTimeout(window._urn[key]);
+  window._urn[key]=setTimeout(()=>{ try{ const u=uscGet(id); if(!u) return; const me=mvMe(); const to=new Set(); const ow=progOwnerMail(); if(ow) to.add(ow);
+    (CL._mem||[]).forEach(m=>{ if(m.ruolo==='cotitolare' && m.email) to.add(clLc(m.email)); }); to.delete(me); if(!to.size) return;
+    const lbl=(Object.fromEntries(AX_REF)[k]||k); const dove='«'+lbl+'» di «'+uscTit(u)+'»';
+    to.forEach(a=>{ const ex=(scheda.avvisi||[]).find(v=>v && !v.letto && v.tipo==='ref' && v.u===id && v.mk===k && v.a===a && v.em===me);
+      if(ex){ ex.at=Date.now(); try{ _clTouched=true; _clUserAt=Date.now(); }catch(e){} saveData(true); }
+      else edAvAdd({tipo:'ref', a, u:id, mk:k, em:me, dove, testo:''}); });
+  }catch(e){} }, 20000);
+}catch(e){} }
 function axRe(p,j){ if(p===USC_P){ uscRe(); return; } const el=document.getElementById('ax-'+p+'-'+j); if(!el){ if(document.getElementById('att-'+p+'-'+j)) attRe(p,j); return; } if(el.dataset.usc){ uscRe(); return; } [...el.querySelectorAll('details[data-k]')].forEach(d=>axOpen[p+'-'+j+'-'+d.dataset.k]=d.open);
   // ridisegnando l'attività la pagina non deve saltare: tengo la posizione e il campo in cui si stava scrivendo
   const y=window.scrollY, H=el.offsetHeight, ae=document.activeElement; let fi=-1, ft=''; try{ if(ae&&el.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)){ ft=ae.tagName; fi=[...el.querySelectorAll(ft)].indexOf(ae); } }catch(e){}
@@ -9733,7 +9752,7 @@ function axRe(p,j){ if(p===USC_P){ uscRe(); return; } const el=document.getEleme
   try{ const de=document.documentElement; de.style.scrollBehavior='auto'; window.scrollTo({top:y,left:0,behavior:'instant'}); el.style.minHeight='';
     if(fi>=0){ const f=el.querySelectorAll(ft)[fi]; if(f) f.focus({preventScroll:true}); }
     requestAnimationFrame(()=>{ try{ if(Math.abs(window.scrollY-y)>2) window.scrollTo({top:y,left:0,behavior:'instant'}); }catch(e){} de.style.scrollBehavior=''; }); }catch(e){ el.style.minHeight=''; } }
-function axSet(p,j,path,v,re){ if(/^(data|dataFine|durata)$/.test(path)) setTimeout(()=>tlRefresh(p),0); const x=axX(p,j); if(path==='luogo.tipo'&&p===USC_P) uscLuogoTipo(x,v); if(/^luogo\.(from|nome|rientroDove|ritrovoDove|mezzo|tipo)$/.test(path)) setTimeout(()=>axKmSoon(p,j),0); if(path==='luogo.ritrovoDove'){ const L0=x.luogo||{}; if(axRientroStesso(L0)){ if(!x.luogo) x.luogo={}; x.luogo.rientroStesso=true; setTimeout(()=>{ const L=(axX(p,j).luogo)||{}; if(axRientroStesso(L)){ axRientroCopy(L); axSave(); const ro=document.querySelector('#ax-'+p+'-'+j+' .ax-ro'); if(ro) ro.textContent=L.ritrovoDove||'come il ritrovo'; } },0); } } const ks=String(path).split('.'); let o=x; for(let i=0;i<ks.length-1;i++){ if(o[ks[i]]==null) o[ks[i]]=/^\d+$/.test(ks[i+1])?[]:{}; o=o[ks[i]]; } o[ks[ks.length-1]]=v; axSave(); if(re) axRe(p,j); else axLive(p,j); }
+function axSet(p,j,path,v,re){ if(/^(data|dataFine|durata)$/.test(path)) setTimeout(()=>tlRefresh(p),0); const x=axX(p,j); if(path==='luogo.tipo'&&p===USC_P) uscLuogoTipo(x,v); if(/^luogo\.(from|nome|rientroDove|ritrovoDove|mezzo|tipo)$/.test(path)) setTimeout(()=>axKmSoon(p,j),0); if(path==='luogo.ritrovoDove'){ const L0=x.luogo||{}; if(axRientroStesso(L0)){ if(!x.luogo) x.luogo={}; x.luogo.rientroStesso=true; setTimeout(()=>{ const L=(axX(p,j).luogo)||{}; if(axRientroStesso(L)){ axRientroCopy(L); axSave(); const ro=document.querySelector('#ax-'+p+'-'+j+' .ax-ro'); if(ro) ro.textContent=L.ritrovoDove||'come il ritrovo'; } },0); } } const ks=String(path).split('.'); let o=x; for(let i=0;i<ks.length-1;i++){ if(o[ks[i]]==null) o[ks[i]]=/^\d+$/.test(ks[i+1])?[]:{}; o=o[ks[i]]; } o[ks[ks.length-1]]=v; axSave(); try{ uscRefNotify(p,j,path); }catch(e){} if(re) axRe(p,j); else axLive(p,j); }
 function axGet(x,path){ return String(path).split('.').reduce((o,k)=>o==null?undefined:o[k],x); }
 function axArrP(p,j,path){ const x=axX(p,j); let v=axGet(x,path); if(!Array.isArray(v)){ axSetQuiet(x,path,[]); v=axGet(x,path); } return v; }
 function axSetQuiet(x,path,v){ const ks=String(path).split('.'); let o=x; for(let i=0;i<ks.length-1;i++){ if(o[ks[i]]==null) o[ks[i]]=/^\d+$/.test(ks[i+1])?[]:{}; o=o[ks[i]]; } o[ks[ks.length-1]]=v; }
@@ -12685,7 +12704,17 @@ async function progRevokeAll(){ const mem=(CL._mem||[]).slice(); modalClose();
   let err=0; for(const m of mem){ try{ await dbRevoke(m.id); }catch(e){ err++; } }
   await clMemLoad(); progKeep(); showToast(err?'Non sono riuscito a togliere l’accesso a tutte le persone: riprova da Archivio › Condividi':'Accesso tolto: il progetto ora è solo tuo'); }
 // persone già invitate (servono alla tabella dello staff e all'osservazione condivisa)
-async function clMemLoad(redraw){ try{ if(typeof CL==='undefined'||!CL.user||!CL.ctx||window.BRO) return []; const r=await dbMembri(CL.ctx.id); CL._mem=r||[]; CL._nMem=CL._mem.length; }catch(e){ return []; }
+// 1/12: chi aveva dato valori e poi ha perso l'accesso resta nella scheda ma segnato «non più nello staff» (e il suo valore esce dalla media).
+// Il segno si scrive nei dati, così lo vedono tutti; lo aggiorna chi vede l'elenco completo delle persone (chi ha il progetto o i co-titolari).
+function mvSyncOut(){ try{ const M=scheda&&scheda.mv; if(!M||!M.by||window.BRO||typeof CL==='undefined'||!CL.user||!CL.ctx||!Array.isArray(CL._mem)) return false;
+  if(CL.ctx.ruolo && CL.ctx.ruolo!=='cotitolare') return false;
+  const me=mvMe(), owner=!CL.ctx.ruolo ? me : progOwnerMail(); if(!owner) return false;
+  const here=new Set([owner, me]); CL._mem.forEach(m=>{ if(m && m.email) here.add(clLc(m.email)); });
+  let ch=false; Object.keys(M.by).forEach(em=>{ const o=M.by[em]; if(!o) return; const inn=here.has(clLc(em));
+    if(inn && o.out){ delete o.out; ch=true; } else if(!inn && !o.out){ o.out=Date.now(); ch=true; } });
+  if(ch){ try{ _clTouched=true; _clUserAt=Date.now(); }catch(e){} saveData(true); }
+  return ch; }catch(e){ return false; } }
+async function clMemLoad(redraw){ try{ if(typeof CL==='undefined'||!CL.user||!CL.ctx||window.BRO) return []; const r=await dbMembri(CL.ctx.id); CL._mem=r||[]; CL._nMem=CL._mem.length; mvSyncOut(); }catch(e){ return []; }
   try{ staffTabRefresh(); }catch(e){} try{ mvDecorate(); }catch(e){} try{ edLock(); }catch(e){} return CL._mem; }
 function staffMem(mail){ mail=String(mail||'').trim().toLowerCase().split(/[\s,;]+/)[0]; if(!mail) return null; return ((typeof CL!=='undefined'&&CL._mem)||[]).find(m=>String(m.email).toLowerCase()===mail)||null; }
 function staffShareCell(i,r){ const mail=String(r.mail||'').trim().toLowerCase().split(/[\s,;]+/)[0], me=(typeof CL!=='undefined'&&CL.user)?String(CL.user.email).toLowerCase():'';
@@ -14975,7 +15004,7 @@ async function exportPPDocx(mode){
     else if(tot) ch.push(dPara('Percorsi con almeno un’occasione di osservazione: '+tot+' su 24.',{size:18,italics:true,after:80})); }
   try{ if(typeof ossWordSec==='function') ch.push(...ossWordSec()); }catch(e){ console.error(e); }
   if(pp.gruppoCoincide){ ch.push(dPara('Il gruppo osservato corrisponde a quello per cui si programma: '+({si:'sì',parte:'in parte',no:'no'})[pp.gruppoCoincide]+'.'+(T_(pp.limitiOss)?' Limiti dell’osservazione: '+plain(pp.limitiOss):''),{size:18,italics:true,after:80})); }
-  if(mvOn()){ const ob=mvObservers(); if(ob.length>1) ch.push(dPara('Osservazione condotta da '+ob.length+' capi ('+ob.map(o=>o.nome).join(', ')+').',{size:18,italics:true,after:80})); }
+  if(mvOn()){ const ob=mvObservers(); if(ob.length>1) ch.push(dPara('Osservazione condotta da '+ob.length+' capi ('+ob.map(o=>o.nome+mvOutTxt(o)).join(', ')+').'+(ob.some(o=>o.out)?' I valori di chi non è più nello staff non entrano nella media.':''),{size:18,italics:true,after:80})); }
   if(T_(pp.condizioni)){ ch.push(dH3('Condizioni dell\'osservazione')); ch.push(...dMulti(pp.condizioni)); }
   ch.push(dH3('Analisi delle dinamiche di gruppo')); ch.push(...dMulti(pp.dinamiche));
   if(T_(pp.appPrec)){ ch.push(dH3('Appunti dalla Programmazione dell’anno precedente')); ch.push(...dMulti(pp.appPrec)); }
@@ -16862,7 +16891,7 @@ function ptCollect(items, info, list, people, d, canVer){ const n0=items.length;
 function ptCollect0(items, info, list, people, d, canVer){
   affMine(list, people).forEach(a => items.push(Object.assign({k:'att', idx:a.idx, j:a.j, d:a.d, t:a.t, parti:a.parti, gk:a.gk}, info)));
   ptMatMine(list, people).forEach(a => items.push(Object.assign({k:'mat', idx:a.idx, j:a.j, d:a.d, t:a.t, cose:a.cose}, info)));
-  ptAvMine(d, people).forEach(a => items.push(Object.assign({k:'av', av:a.id, tipo:a.tipo, az:a.az, da:a.da, dove:a.dove, testo:a.testo, idx:a.idx, j:a.j, letto:!!a.letto, lettoAt:a.lettoAt||0}, info)));
+  ptAvMine(d, people).forEach(a => items.push(Object.assign({k:'av', av:a.id, tipo:a.tipo, az:a.az, da:a.da, dove:a.dove, testo:a.testo, idx:a.idx, j:a.j, u:a.u||'', mk:a.mk||'', letto:!!a.letto, lettoAt:a.lettoAt||0}, info)));
   try{ uscPtMine(d, people).forEach(a => items.push(Object.assign({k:'usc', u:a.u, bk:a.bk||'', ut:a.ut, g:a.g, t:a.t, ora:a.ora, d:a.d, gt:a.gt, by:a.by||''}, info))); }catch(e){}
   if(canVer) try{ verDaFare(list, people, canVer === 'owner').forEach(a => items.push(Object.assign({k:'ver', idx:a.idx, j:a.j, t:a.t}, info))); }catch(e){}
 }
@@ -16917,9 +16946,11 @@ async function clPerTe(){
   return items;
 }
 // un avviso aperto: lo segno come letto (nel progetto aperto) e porto all'attività
-function ptAvGo(id, av, cur, idx, j){
-  if(cur && ptHome()) return ptHere(() => ptAvGo(id, av, cur, idx, j));
+function ptAvGo(id, av, cur, idx, j, u, mk){
+  if(cur && ptHome()) return ptHere(() => ptAvGo(id, av, cur, idx, j, u, mk));
+  if(u && !cur){ try{ sessionStorage.setItem('bussola_av_letto', av); }catch(e){} ptGoOpen(id, {t:'usc', u, g:0, bk:''}); return; }
   if(cur){ const A = (scheda.avvisi||[]).find(x => x && x.id === av);
+    if(A && A.u){ if(!window.BRO) ptAvRead(av); try{ clClose(); }catch(e){} shSrUsc(A.u, 0, ''); if(A.mk) setTimeout(() => { try{ uscTab('m:' + A.mk); }catch(e){} }, 500); return; }
     if(A && A.tipo === 'mv'){ try{ clClose(); }catch(e){} (window._mvOpen = window._mvOpen || {})[A.pid] = true; gotoObs(A.pid); return; }
     if(A && A.tipo === 'oss'){ if(!window.BRO) ptAvRead(av); ossGo(); return; }
     if(!window.BRO) ptAvRead(av); clPtGoAtt(idx, j, ptAvGrp(A)); return; }
@@ -16964,7 +16995,7 @@ function clPerTeHTML(){
       const ak = x.hot ? `<button type="button" class="cl-btn ghost sm" onclick="ptAckMany([${x.ns.join(',')}])">Ho capito</button>` : '';
       return `<div class="cl-row"${x.hot ? '' : ' style="opacity:.72"'}><div style="min-width:0"><div class="t">Nell’uscita «${clEsc(x.ut)}» ${x.righe.length === 1 ? 'è affidato a te' : 'sono affidati a te'}: ${lst}</div><div class="s">${pr}</div></div><div class="cl-act"><button class="cl-btn sm" onclick="${ap}">Apri</button>${ak}</div></div>`; }
     if(x.k === 'mat') return `<div class="cl-row"><div style="min-width:0"><div class="t">Materiali da procurare, tocca a te: ${clEsc(x.cose.slice(0,4).join(', '))}${x.cose.length>4?'…':''}</div><div class="s">per ${tt} · ${pr}</div></div><button class="cl-btn sm" onclick="ptMarkSeen('${x.id}',${x.idx},${x.j});${go}">Apri</button></div>`;
-    if(x.k === 'av') return `<div class="cl-row"><div style="min-width:0"><div class="t">${x.tipo==='mv'?clEsc(x.da||'Una persona dello staff')+' ha dato il suo valore su '+clEsc(x.dove||'un percorso')+' · da riguardare':x.tipo==='oss'?clEsc(x.da||'Una persona')+(x.az==='prop'?' ha proposto un’attività osservativa: ':x.az==='ok'?' ha accettato la tua proposta di attività osservativa: ':' ti ha scritto un suggerimento sull’attività osservativa: ')+clEsc(x.dove||''):x.tipo==='mod'?clEsc(x.da||'Chi ha il progetto')+' ha modificato '+clEsc(x.dove||'una parte affidata a te'):'Suggerimento di '+clEsc(x.da||'chi ha il progetto')+' su '+clEsc(x.dove||'una parte affidata a te')}</div><div class="s">${x.testo?'«'+clEsc(String(x.testo).slice(0,140))+'» · ':''}${pr}</div></div><div style="display:flex;gap:6px;flex-shrink:0"><button class="cl-btn sm" onclick="ptAvGo('${x.id}','${x.av}',${x.cur?'true':'false'},${x.idx==null?'null':x.idx},${x.j==null?'null':x.j})">Apri</button></div></div>`;
+    if(x.k === 'av') return `<div class="cl-row"><div style="min-width:0"><div class="t">${x.tipo==='mv'?clEsc(x.da||'Una persona dello staff')+' ha dato il suo valore su '+clEsc(x.dove||'un percorso')+' · da riguardare':x.tipo==='oss'?clEsc(x.da||'Una persona')+(x.az==='prop'?' ha proposto un’attività osservativa: ':x.az==='ok'?' ha accettato la tua proposta di attività osservativa: ':' ti ha scritto un suggerimento sull’attività osservativa: ')+clEsc(x.dove||''):x.tipo==='ref'?clEsc(x.da||'Una persona dello staff')+' ha compilato '+clEsc(x.dove||'la sua parte')+' · da guardare':x.tipo==='mod'?clEsc(x.da||'Chi ha il progetto')+' ha modificato '+clEsc(x.dove||'una parte affidata a te'):'Suggerimento di '+clEsc(x.da||'chi ha il progetto')+' su '+clEsc(x.dove||'una parte affidata a te')}</div><div class="s">${x.testo?'«'+clEsc(String(x.testo).slice(0,140))+'» · ':''}${pr}</div></div><div style="display:flex;gap:6px;flex-shrink:0"><button class="cl-btn sm" onclick="ptAvGo('${x.id}','${x.av}',${x.cur?'true':'false'},${x.idx==null?'null':x.idx},${x.j==null?'null':x.j},'${clEsc(x.u||'')}','${clEsc(x.mk||'')}')">Apri</button></div></div>`;
     if(x.k === 'email') return `<div class="cl-row"><div style="min-width:0"><div class="t">${clEsc(x.nome||x.email)} ha cambiato email</div><div class="s">${clEsc(x.prima)} → ${clEsc(x.email)} · ${clEsc(x.anno)} · ${clEsc(x.titolo)}</div></div><button class="cl-btn sm" onclick="clMailFix('${x.mid}')">Aggiorna nella tabella dello staff</button></div>`;
     if(x.k === 'att') return `<div class="cl-row"><div style="min-width:0"><div class="t">${x.parti?clEsc(x.parti.join(', '))+' di':'Attività affidata a te:'} ${x.t?'«'+clEsc(x.t.slice(0,60))+'»':'attività '+(x.j+1)}${x.parti?' · affidat'+(x.parti.length>1?'e':'a')+' a te':''}</div><div class="s">${clEsc(x.anno)} · ${clEsc(x.titolo)}${x.cur?' · è il progetto aperto':(x.owner?' · di '+clEsc(x.owner):'')}</div></div><button class="cl-btn sm" onclick="ptMarkSeen('${x.id}',${x.idx},${x.j});${go}">Apri</button></div>`;
     if(x.k === 'rvg') return `<div class="cl-row"><div style="min-width:0"><div class="t">${x.rev ? 'Da rivedere' : 'Da leggere'}: Progetto Personale di ${clEsc(x.nome)}</div><div class="s">${x.n === 1 ? '1 giro' : x.n + ' giri'} in attesa${x.titolo ? ' · ' + clEsc(x.titolo) : ''}</div></div><button class="cl-btn sm" onclick="try{clClose()}catch(e){};rvOpen('${clEsc(x.gid)}')">Apri</button></div>`;
@@ -16977,7 +17008,7 @@ function clPerTeHTML(){
   const del=ns=>`<button type="button" class="cl-btn ghost sm pt-del" title="Togli questo avviso (solo per te)" onclick="ptDel([${ns.join(',')}])">Elimina</button>`;
   const addDel=(h,ns)=>{ const i=h.lastIndexOf('</div></div>'); return i>0&&h.endsWith('</div></div>')?h.slice(0,i)+del(ns)+'</div></div>':h; };
   const G=ptGroup(it); const sec={aff:[],sug:[],nov:[]};
-  G.forEach(o=>{ const x=o.x; const k=x.k; if(k==='sg'||(k==='av'&&x.tipo!=='mod'&&x.tipo!=='mv')) sec.sug.push(o); else if(k==='av'&&x.tipo==='mod') sec.nov.push(o); else sec.aff.push(o); });
+  G.forEach(o=>{ const x=o.x; const k=x.k; if(k==='sg'||(k==='av'&&x.tipo!=='mod'&&x.tipo!=='mv'&&x.tipo!=='ref')) sec.sug.push(o); else if(k==='av'&&(x.tipo==='mod'||x.tipo==='ref')) sec.nov.push(o); else sec.aff.push(o); });
   const one=o=>{ const x=o.x; const ns=x.k==='uscg'?x.ns:[o.n]; let h=x.k==='uscg'?row(x):ptAckWrap(row(x),x,o.n); return addDel(h,ns); };
   // novità: le modifiche alla stessa attività diventano una riga sola
   const NG={}, novRows=[]; sec.nov.forEach(o=>{ const x=o.x; if(x.k==='av'&&x.tipo==='mod'){ const key=x.id+'|'+(x.dove||''); let g=NG[key]; if(!g){ g=NG[key]={o, chi:[], ns:[], hot:false, at:0}; novRows.push(g); } if(x.da&&!g.chi.includes(x.da)) g.chi.push(x.da); g.ns.push(o.n); if(x.hot!==false&&!x.ack&&!x.letto) g.hot=true; } else novRows.push({o, single:true}); });
@@ -17093,7 +17124,7 @@ const ED_ZSEL = 'details[id^="att-"],details.ax-g,[data-verat],[data-vref],.ax-m
 const ED_NAV = /^(?:event\.\w+\(\);\s*)*(?:shSrUsc|anJump|calOpenCy|shCal|shPerc|shSub|shSec|tipSet|tipPop|usc(?:Tab|Open|Home|BlkTog|Jump|OpenAll|Export|Excel|Print|MealSet|ArcOpen)\b|USC_TILE=|USC_MEAL=null|USC_ADDMOD=|USC_MOVE=null|axMsgPdf|goPhase|gGo|clShow|exportSchedaDocx|exportDocx|exportExcel|executeExport|closeTutorial|clContinue|clOpen|clClose|tourGo|tourStart|tourEnd|sgMark|sgToggle|sgSend|sgForm|sgDel|sgCancel|sg13\w*|schedaStep=|roExit|roRefresh|modalClose|mvToggle|window\._mvEdit=null|verGo|gotoObs|icsOne|icsAll|fdgPrint|fdgOpen|fdgDocx|fbOpen|fbSend|fbCopy|fbClose|axDocx|axMsgDocx|axMsg|axCopyMsg|axCopy|axSpesaShow|axSpesaDocx|protSpuntiOpen|attSpuntiBr|ppMail\w*|zoomApp|confirmBackToLanding|showAutoOss|ptMarkSeen|clPt\w*|ed\w+|sez3Hide|gPPHide|exDelete|novOpen|document\.getElementById|if\(MODE===)/;
 function edZone(n){ const d = n.dataset || {};
   if(d.uaff !== undefined) return {k:'u', who:d.uaff, grant:true, key:'u:' + (d.blk||'')};
-  if(d.uref !== undefined) return {k:'r', who:d.uref, grant:true, key:'r:' + (d.uk||'')};
+  if(d.uref !== undefined) return {k:'r', who:d.uref, key:'r:' + (d.uk||'')};   // 2/12: il modulo affidato a un collaboratore si legge e basta, con «Suggerisci» / «Modifica comunque»
   if(d.fref !== undefined) return {k:'f', who:d.fref, grant:true, key:'f:' + ((n.closest('.usc-blk')||{dataset:{}}).dataset.blk||'') + ':' + (d.f||'')};
   if(d.vref !== undefined) return {k:'v', who:d.vref, key:'v:' + (n.closest('[data-verat]')||{dataset:{}}).dataset.verat + ':' + (d.vk||'')};
   if(d.mchi !== undefined) return {k:'m', who:d.mchi, grant:true, key:'m'};
@@ -17107,7 +17138,11 @@ function edIsEditor(who){ try{ const m = affMail(who); if(!m) return false; retu
 window._edUnl = window._edUnl || new Set();
 // per chi ha il progetto (o è co-titolare): la prima zona affidata a qualcuno, partendo dalla più interna, decide
 function edOwnerLock(chain){ const f = chain.find(x => x.who && !x.grant); if(!f || affIsMe(f.who) || !edIsEditor(f.who) || window._edUnl.has(f.key)) return null; return f; }
+function edLabelUsc(z){ try{ const u = (typeof uscCur === 'function') ? uscCur() : null; const m = z.el && z.el.dataset && z.el.dataset.uk; if(!u || z.k !== 'r' || !m) return null;
+    const k = String(m).replace(/^o:/,''); const M = (typeof uscMods === 'function' ? uscMods() : []).find(x => x[0] === k); const nome = M ? M[1] : ((u.own && u.own[k] && u.own[k].t) || 'un modulo');
+    return {idx:USC_P, j:0, u:u.id, mk:k, txt:'il modulo «' + nome + '» dell’uscita «' + (typeof uscTit === 'function' ? uscTit(u) : '') + '»'}; }catch(e){ return null; } }
 function edLabel(z){
+  { const L = edLabelUsc(z); if(L) return L; }
   try{ const at = z.el.closest('details[id^="att-"]') || z.el.closest('[data-verat]'); let idx, j;
     if(at){ const k = at.id ? at.id.slice(4) : at.dataset.verat; [idx, j] = k.split('-').map(Number); }
     const a = (idx != null) ? (getAllPercorsi()[idx].attivita||[])[j] : null;
@@ -17155,7 +17190,7 @@ function edLock(){
     if(isBtn && ED_NAV.test(e.getAttribute('onclick')||'')) return;
     const chain = edChain(e, app);
     let off = false;
-    if(collab) off = !allowCollab(chain) || !!e.closest('.att-share,.ax-refrow') || e.classList.contains('aff-sel') || e.classList.contains('ref-sel') || e.classList.contains('share-chk') || e.classList.contains('st-chk');
+    if(collab) off = !allowCollab(chain) || !!e.closest('.att-share,.ax-refrow,.usc-mref,.usc-refrow') || e.classList.contains('aff-sel') || e.classList.contains('ref-sel') || e.classList.contains('share-chk') || e.classList.contains('st-chk');
     else if(boss) off = !!edOwnerLock(chain);
     // «Cose da fare prima»: chi è incaricato di una riga può spuntarla come fatta (e solo quella casella)
     if(off && collab && e.type === 'checkbox'){ const row = e.closest('.ax-todo'), sl = row && row.querySelector('select'); if(sl && sl.value && affIsMe(sl.value)) off = false; }
@@ -17187,10 +17222,10 @@ function edSugg(key){ const Z = (window._edZ||{})[key]; if(!Z) return;
   setTimeout(() => { const t = document.getElementById('ed-sg-t'); if(t) t.focus(); }, 50); }
 function edSuggSend(){ const key = window._edSg, Z = (window._edZ||{})[key]; const t = ((document.getElementById('ed-sg-t')||{}).value||'').trim();
   if(!Z) return modalClose(); if(!t){ showToast('Scrivi il suggerimento'); return; }
-  edAvAdd({a: Z.who, tipo: 'sugg', dove: Z.txt, idx: Z.idx, j: Z.j, testo: t}); modalClose(); showToast('Suggerimento inviato a ' + affName(Z.who)); }
+  edAvAdd(Object.assign({a: Z.who, tipo: 'sugg', dove: Z.txt, idx: Z.idx, j: Z.j, testo: t}, Z.u ? {u: Z.u, mk: Z.mk} : {})); modalClose(); showToast('Suggerimento inviato a ' + affName(Z.who)); }
 function edForce(key){ const Z = (window._edZ||{})[key]; if(!Z) return;
   if(!confirm('Questa parte è affidata a ' + affName(Z.who) + '. Vuoi modificarla comunque?\n\n' + affName(Z.who) + ' riceverà un avviso in «Per te».')) return;
-  window._edUnl.add(key); edAvAdd({a: Z.who, tipo: 'mod', dove: Z.txt, idx: Z.idx, j: Z.j, testo: ''}); edLock(); showToast('Puoi modificare: ' + affName(Z.who) + ' riceverà un avviso'); }
+  window._edUnl.add(key); edAvAdd(Object.assign({a: Z.who, tipo: 'mod', dove: Z.txt, idx: Z.idx, j: Z.j, testo: ''}, Z.u ? {u: Z.u, mk: Z.mk} : {})); edLock(); showToast('Puoi modificare: ' + affName(Z.who) + ' riceverà un avviso'); }
 window.edLock = edLock;
 function edWatch(){
   const app = document.getElementById('main-app'); if(!app || app._edw) return; app._edw = true; let t;
@@ -17783,7 +17818,7 @@ async function clInvite(){
   const ruolo = (($cl('cl-invr')||{}).value) || 'lettore';
   if(ruolo === 'commissario' && !clCommOffer()){ clMsg('Il Commissario di Sezione si invita solo dalla Programmazione formativa annuale del Capo Gruppo.', 'err'); return; }
   try{
-    await dbInvite(CL.ctx.id, email, ruolo); CL._nMem = undefined;
+    await dbInvite(CL.ctx.id, email, ruolo); CL._nMem = undefined; try{ clMemLoad(); }catch(e){}
     CL._nMem = undefined; inp.value = ''; clMsg('Invitato. Il progetto gli comparirà in «Condivisi con me» quando accede con questa email.' + (_peOk === true && avIsPE() ? ' Il ruolo vale per tutti i cicli dell’anno e per la Verifica dell’anno.' : ''), 'ok');
     const w = $cl('cl-wanow'); if(w) w.innerHTML = `<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="cl-note" style="margin:0">Vuoi avvisarlo subito?</span>${clWaBtn(email, CL.roles ? ruolo : 'lettore')}${clMailBtn(email, CL.roles ? ruolo : 'lettore')}</div>`;
     clLoadMem();
@@ -17793,7 +17828,7 @@ async function clInvite(){
     else clMsg(clNoTable(e) ? 'La condivisione richiede l\'aggiornamento del database (script SQL più recente).' : clErr(e), 'err');
   }
 }
-async function clRevoke(mid){ if(!confirm('Togliere l\'accesso a questa persona?' + (_peOk === true && avIsPE() ? '\n\nVale per tutti i cicli dell’anno e per la Verifica dell’anno.' : ''))) return; try{ await dbRevoke(mid); clLoadMem(); }catch(e){ clToast('Errore: '+clErr(e)); } }
+async function clRevoke(mid){ if(!confirm('Togliere l\'accesso a questa persona?' + (_peOk === true && avIsPE() ? '\n\nVale per tutti i cicli dell’anno e per la Verifica dell’anno.' : ''))) return; try{ await dbRevoke(mid); clLoadMem(); try{ clMemLoad(); }catch(e){} }catch(e){ clToast('Errore: '+clErr(e)); } }
 async function clLoadShared(){
   try{ if(window.rvListPaint) window.rvListPaint(); }catch(e){}
   const box = $cl('cl-shared'); if(!box) return;
@@ -19138,6 +19173,9 @@ function calsTutti(){
   return [...out.values()].sort((a, b) => a.d1 < b.d1 ? -1 : a.d1 > b.d1 ? 1 : a.tipo < b.tipo ? -1 : a.tipo > b.tipo ? 1 : a.titolo < b.titolo ? -1 : 1);
 }
 const calsGrKey = x => (x.lv === 'gruppo' || x.lv === 'unita') ? 'g:' + String(x.gruppo || '').trim().toLowerCase() : '';
+// 2/12: le uscite delle Unità portano l'etichetta con il colore della loro Branca (L giallo, E verde, R rosso: gli stessi del tema dell'app)
+const CAL_BRC = {L:['#f0e603', '#1a1800'], E:['#25734e', '#ffffff'], R:['#c4231f', '#ffffff']};
+const calsBrChip = x => { const c = x && x.lv === 'unita' && CAL_BRC[String(x.branca || '').toUpperCase()]; return c ? `<span class="cs-br" data-br="${esc(String(x.branca).toUpperCase())}" style="background:${c[0]};color:${c[1]};border:1px solid ${c[1] === '#ffffff' ? c[0] : c[1]};border-radius:10px;padding:0 8px;font-weight:800;white-space:nowrap">${esc(CAL_BN[String(x.branca).toUpperCase()] || '')}</span>` : ''; };
 const calsChiTxt = x => x.lv === 'staff' ? (x.unita || 'Staff') : x.lv === 'sezione' ? 'Sezione' : x.lv === 'clan' ? 'Clan' : x.lv === 'unita' ? [x.unita || CAL_BN[x.branca] || 'Unità', x.gruppo ? grpLabel(x.gruppo) : ''].filter(Boolean).join(' · ') : (x.gruppo ? grpLabel(x.gruppo) : 'Gruppo');
 // sovrapposizioni tra gli appuntamenti che riguardano te (piani tuoi o condivisi con te, inviti): stessi giorni, appuntamenti diversi
 function calsSovrap(L){
@@ -19176,7 +19214,7 @@ function calsUniHTML(){
 }
 function calsRigaHTML(x){
   const E = esc, liv = calsLivDi(x.lv), tp = pnCalCol(x.tipo), f = x.d2, extra = [x.src === 'invito' ? 'Tra gli invitati' : '', x.ris ? 'Riservato' : '', x.modo === 'online' ? 'online' : x.modo === 'presenza' ? 'in presenza' : ''].filter(Boolean).join(' · ');
-  return `<div class="pn-row cs-r" data-lv="${E(x.lv)}" style="border-left:6px solid ${liv[2]};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${E(calsDt(x.d1))}${f ? `<div class="sh-hint" style="margin:0">→ ${E(calsDt(f))}</div>` : ''}</div><div style="min-width:0"><b>${E(x.titolo)}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${liv[2]}">${E(liv[1])}</span> · <span style="font-weight:800;color:${tp}">${E(calsTipoLab(x.tipo, x.lv))}</span> · ${E(calsChiTxt(x))}${extra ? ' · ' + E(extra) : ''}${x.src !== 'pub' && x.piano ? ' · ' + E(x.piano) : ''}</div></div>${x.pid ? `<button class="sh-btn sm gh" type="button" style="margin-left:auto" onclick="calsPiano('${E(x.pid)}')">Apri</button>` : x.aid ? `<button class="sh-btn sm gh cs-apri" type="button" style="margin-left:auto" aria-label="Apri l’evento ${E(x.titolo)}" onclick="calsScheda('${E(x.aid)}','${E(x.uid)}','${E(x.md)}')">Apri</button>` : ''}</div>`;
+  return `<div class="pn-row cs-r" data-lv="${E(x.lv)}" style="border-left:6px solid ${liv[2]};align-items:flex-start"><div style="min-width:5.5em;font-weight:800">${E(calsDt(x.d1))}${f ? `<div class="sh-hint" style="margin:0">→ ${E(calsDt(f))}</div>` : ''}</div><div style="min-width:0"><b>${E(x.titolo)}</b><div class="sh-hint" style="margin:2px 0 0"><span style="font-weight:800;color:${liv[2]}">${E(liv[1])}</span> · <span style="font-weight:800;color:${tp}">${E(calsTipoLab(x.tipo, x.lv))}</span> · ${calsBrChip(x) ? calsBrChip(x) + ' ' : ''}${E(calsChiTxt(x))}${extra ? ' · ' + E(extra) : ''}${x.src !== 'pub' && x.piano ? ' · ' + E(x.piano) : ''}</div></div>${x.pid ? `<button class="sh-btn sm gh" type="button" style="margin-left:auto" onclick="calsPiano('${E(x.pid)}')">Apri</button>` : x.aid ? `<button class="sh-btn sm gh cs-apri" type="button" style="margin-left:auto" aria-label="Apri l’evento ${E(x.titolo)}" onclick="calsScheda('${E(x.aid)}','${E(x.uid)}','${E(x.md)}')">Apri</button>` : ''}</div>`;
 }
 // «Linea del tempo»: la stessa della dashboard della programmazione (dodici mesi, zoom da ×1 a ×8, segni con la data, «oggi»), con una corsia per livello.
 // Il colore è il livello, la forma è il tipo (riunione, uscita, bivacco, campo), il tratteggio è «Riservato». Chi non ha la data nell'anno scout non compare.

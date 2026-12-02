@@ -8,6 +8,7 @@ const u = db.addUser('anna@x.it', 'password123', 'Anna Verdi');
 db.t.pee_profili.push({user_id:u.id, nome:'Anna Verdi', ruolo:'cu', branca:'E', sezione:'Pesaro', gruppo:'1', dashboard:{}});
 const mv = {on:true, by:{'anna@x.it':{nome:'Anna Verdi', v:{P1:9, P2:5, P3:6}, note:{P1:'molto sicuro'}, at:{P1:1,P2:1,P3:1}}, 'bruno@x.it':{nome:'Bruno Neri', v:{P1:3, P2:6, P3:'n'}, note:{P1:'non partecipa'}, at:{P1:1,P2:1,P3:1}}}, dec:{}, log:[]};
 db.t.pee_archivi.push({id:'p1', user_id:u.id, anno:2026, titolo:'Progetto 2026-27', meta:{mode:'giovani', fascia:'E', tipo:'AN'}, data:{v:1, MODE:'giovani', FASCIA:'E', UNIT_NAME:'X', obs:{}, scheda:{tipoProgetto:'AN', annoScout:'2026-27', mv, pp:{staffTab:[{ruolo:'CU', nome:'Anna Verdi'},{ruolo:'VCU', nome:'Bruno Neri'}], occMan:[{id:'m1', att:'Gioco uno', data:'2026-10-20', perc:['P1'], ass:['Bruno Neri']},{id:'m2', att:'Gioco due', data:'2026-10-21', perc:['P3'], ass:['Bruno Neri']}]}}}, created_at:'2026-10-01T10:00:00Z', updated_at:'2026-10-01T10:00:00Z'});
+db.t.pee_membri.push({id:'mg1', archivio_id:'p1', owner_id:u.id, owner_email:'anna@x.it', email:'bruno@x.it', ruolo:'cotitolare', visto_il:null, created_at:'2026-11-01T10:00:00Z'});   // 2/12: chi ha dato valori ma non è più nel progetto esce dalla media, quindi Bruno deve esserci
 await loginAs(P, base, u); await sleep(1200); await ev(() => shOpen('p1', 0)); await sleep(3500);
 // regole di calcolo
 let r = await ev(() => ({m1:mvMean([9,3]), med:mvMedian([9,3]), conf1:mvConf('P1'), conf2:mvConf('P2'), conf3:mvConf('P3'), p3b:mvAll('P3').map(x=>x.v).join()}));
