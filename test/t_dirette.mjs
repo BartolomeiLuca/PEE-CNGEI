@@ -1,0 +1,47 @@
+// Scritture dirette (dalla console, senza passare dall'interfaccia): chi non ha accesso, chi è solo lettore, chi è collaboratore
+import { FakeDB, serve, launch, person, loginAs, sleep, ok, summary } from './harness.mjs';
+const engine = process.argv[2] || 'chromium';
+const base = await serve(); const db = new FakeDB(); db.sql13 = true;
+const A = db.addUser('anna@x.it', 'password123', 'Anna Rossi');
+const L = db.addUser('lia@x.it', 'password123', 'Lia Lettrice');
+const C = db.addUser('carlo@x.it', 'password123', 'Carlo Collab');
+const X = db.addUser('xena@x.it', 'password123', 'Xena Estranea');
+const br = await launch(engine); const ev = (p, f, a) => p.evaluate(f, a);
+const pa = await person(br, db); await loginAs(pa.page, base, A); await ev(pa.page, () => exStart()); await sleep(2500);
+await ev(pa.page, () => { scheda.pp.segreto = 'dato di Anna'; _clTouched = true; _clUserAt = Date.now(); saveData(true); }); await sleep(3500);
+const row = () => db.t.pee_archivi.find(r => /Esempio/.test(r.titolo)); const pid = row().id;
+const mem = (u, ruolo) => db.t.pee_membri.push({id:'m-' + u.email, archivio_id:pid, owner_id:A.id, owner_email:'anna@x.it', email:u.email, ruolo, visto_il:null, created_at:'2026-11-01T10:00:00Z'});
+mem(L, 'lettore'); mem(C, 'collaboratore');
+const snap0 = JSON.stringify(row().data), t0 = row().updated_at;
+const attempt = async (u, label, fn, arg) => { const p = await person(br, db); await loginAs(p.page, base, u); await sleep(1500);
+  const r = await ev(p.page, fn, arg).catch(e => ({exc:String(e)})); await p.page.context().close(); return r; };
+const upd = pid => CL.sb.from('pee_archivi').update({data:{scheda:{pp:{segreto:'SCRITTO DA ALTRI'}}}}).eq('id', pid).select('id');
+const del = pid => CL.sb.from('pee_archivi').delete().eq('id', pid).select('id');
+const sel = pid => CL.sb.from('pee_archivi').select('id,data').eq('id', pid);
+const addm = pid => CL.sb.from('pee_membri').insert({archivio_id:pid, email:'intruso@x.it', ruolo:'titolare'}).select('id');
+const rolem = pid => CL.sb.from('pee_membri').update({ruolo:'cotitolare'}).eq('archivio_id', pid).eq('email', 'carlo@x.it').select('id');
+const same = () => JSON.stringify(row().data) === snap0 && row().updated_at === t0;
+const wrote = r => !!(r && r.data && r.data.length);
+
+console.log('── estraneo (nessun accesso)');
+let r = await attempt(X, 'estraneo', sel, pid); ok(!wrote(r) , 'non legge il progetto di altri (righe: ' + ((r.data || []).length) + ')');
+r = await attempt(X, 'estraneo', upd, pid); ok(!wrote(r) && same(), 'non scrive'); 
+r = await attempt(X, 'estraneo', del, pid); ok(!wrote(r) && !!row(), 'non cancella');
+r = await attempt(X, 'estraneo', addm, pid); ok(!wrote(r) && !db.t.pee_membri.some(m => m.email === 'intruso@x.it'), 'non si aggiunge né aggiunge altri');
+console.log('── lettore');
+r = await attempt(L, 'lettore', sel, pid); ok(wrote(r), 'legge');
+r = await attempt(L, 'lettore', upd, pid); ok(!wrote(r) && same(), 'non scrive');
+r = await attempt(L, 'lettore', del, pid); ok(!wrote(r) && !!row(), 'non cancella');
+r = await attempt(L, 'lettore', addm, pid); ok(!wrote(r) && !db.t.pee_membri.some(m => m.email === 'intruso@x.it'), 'non aggiunge persone');
+console.log('── collaboratore');
+r = await attempt(C, 'collaboratore', del, pid); ok(!wrote(r) && !!row(), 'non cancella il progetto');
+r = await attempt(C, 'collaboratore', addm, pid); ok(!wrote(r) && !db.t.pee_membri.some(m => m.email === 'intruso@x.it'), 'non aggiunge persone');
+r = await attempt(C, 'collaboratore', rolem, pid); ok(!wrote(r) && db.t.pee_membri.find(m => m.email === 'carlo@x.it').ruolo === 'collaboratore', 'non si promuove da solo');
+console.log('── sessione scaduta / uscita');
+{ const p = await person(br, db); await loginAs(p.page, base, A); await ev(p.page, id => clOpenProject(id), pid); await sleep(3000);
+  await ev(p.page, () => { CL.sb.auth.signOut && CL.sb.auth.signOut(); }); await sleep(800);
+  const res = await ev(p.page, pid => CL.sb.from('pee_archivi').update({data:{scheda:{pp:{segreto:'DOPO USCITA'}}}}).eq('id', pid).select('id'), pid).catch(e => ({exc:String(e)}));
+  ok(!wrote(res) && same(), 'dopo l’uscita le scritture non passano'); await p.page.context().close(); }
+ok(same(), 'alla fine il progetto di Anna è identico all’inizio');
+ok(pa.errors.length === 0, 'nessun errore JS nella pagina di Anna ' + pa.errors.slice(0, 1));
+await br.close(); process.exit(summary() ? 1 : 0);
