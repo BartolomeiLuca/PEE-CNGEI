@@ -14746,7 +14746,7 @@ function rtSerNode(n){ if(n.nodeType===3) return n.nodeValue.replace(/ /g,' ').
   return pre+s+post; }
 function rtSerV(ed){ let s=rtSerNode(ed).replace(/[]/g,''); if(s.endsWith('\n')) s=s.slice(0,-1); return s; }
 function rtRender(ed,v){ let h=rtHTML(v); if(String(v||'').endsWith('\n')) h+='<br>'; ed.innerHTML=v?h:''; ed._v=v||''; }
-function rtSync(ed){ const t=ed._ta; if(!t) return; if(ed._st){ clearTimeout(ed._st); ed._st=0; } ed._dirty=0; const v=rtSerV(ed); if(!v&&ed.firstChild&&!ed.textContent) ed.innerHTML=''; if(t.value!==v){ ed._int=1; t.value=v; t.dispatchEvent(new Event('input',{bubbles:true})); ed._int=0; } ed._v=v; }
+function rtSync(ed){ const t=ed._ta; if(!t) return; if(ed._st){ clearTimeout(ed._st); ed._st=0; } ed._dirty=0; const v=rtSerV(ed); if(!v&&ed.firstChild&&!ed.textContent&&!ed._hist) ed.innerHTML=''; if(t.value!==v){ ed._int=1; t.value=v; t.dispatchEvent(new Event('input',{bubbles:true})); ed._int=0; } ed._v=v; }
 function rtMake(t){ if(t._rtEd&&t._rtEd.isConnected) return t._rtEd; const ed=document.createElement('div'); const cs=getComputedStyle(t);
   ed.className='rt-ed '+(t.className||''); ed.contentEditable='true'; ed.setAttribute('role','textbox'); ed.setAttribute('aria-multiline','true'); ed.setAttribute('data-rt-ed','1');
   const lab=t.getAttribute('aria-label')||t.placeholder||''; if(lab) ed.setAttribute('aria-label',lab); ed.dataset.ph=t.placeholder||''; if(t.lang) ed.lang=t.lang; ed.spellcheck=t.spellcheck!==false;
@@ -14756,7 +14756,7 @@ function rtMake(t){ if(t._rtEd&&t._rtEd.isConnected) return t._rtEd; const ed=do
   let v0=t.value; ed.addEventListener('focus',()=>{ v0=t.value; try{ document.execCommand('styleWithCSS',false,false); }catch(e){} try{ t.dispatchEvent(new FocusEvent('focus')); }catch(e){} });
   ed.addEventListener('blur',()=>{ rtSync(ed); if(t.value!==v0){ ed._int=1; t.dispatchEvent(new Event('change',{bubbles:true})); ed._int=0; v0=t.value; } try{ t.dispatchEvent(new FocusEvent('blur')); }catch(e){} });
   // mentre si scrive la casella nascosta si aggiorna a pausa (600 ms), non a ogni battuta: scrivere nella casella a ogni lettera spezzava «Annulla» (Ctrl+Z toglieva un carattere alla volta)
-  ed.addEventListener('input',()=>{ ed._dirty=1; if(ed._st) clearTimeout(ed._st); ed._st=setTimeout(()=>{ ed._st=0; if(ed._dirty){ try{ rtSync(ed); }catch(e){} } },600); });
+  ed.addEventListener('input',e=>{ ed._hist=/^history/.test(e.inputType||''); ed._dirty=1; if(ed._st) clearTimeout(ed._st); ed._st=setTimeout(()=>{ ed._st=0; if(ed._dirty){ try{ rtSync(ed); }catch(e){} } },600); });
   ed.addEventListener('paste',e=>{ e.preventDefault(); let tx=((e.clipboardData||window.clipboardData).getData('text/plain')||'').replace(/\r\n?/g,'\n'); if(ed._conv) tx=tx.replace(/\s*\n+\s*/g,' '); if(tx) document.execCommand('insertText',false,tx); });
   ed.addEventListener('drop',e=>{ e.preventDefault(); });
   ed.addEventListener('keydown',e=>{ if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&/^[biu]$/i.test(e.key)){ e.preventDefault(); rtApplyEd(ed,e.key.toLowerCase()); return; } if(e.key!=='Enter'||e.isComposing||e.ctrlKey||e.metaKey||e.altKey) return; e.preventDefault(); if(ed._conv){ rtSync(ed); t.dispatchEvent(new Event('change',{bubbles:true})); return; } rtEnter(ed); });
