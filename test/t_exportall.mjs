@@ -31,7 +31,8 @@ for (const pg of pages) {
   for (const b of btns) {
     const key = b.oc || b.t; if (seen.has(key)) continue; seen.add(key);
     if (/^(rv|bil|sp)?(Word|Docx)Dock|rvWord|rvStorico/.test(b.oc)) continue;
-    const idx = b.i; const dlp = P.waitForEvent('download', {timeout:12000}).catch(() => null);
+    if (/staffTabMove|preventDefault/.test(b.oc)) continue;   // frecce di spostamento e azioni senza download: non sono esportazioni
+    const isExp = /(Docx|Xlsx|Pdf|Zip|Scarica|exportScheda|pnScarica)/i.test(b.oc); const idx = b.i; const dlp = P.waitForEvent('download', {timeout: isExp ? 12000 : 2500}).catch(() => null);
     await ev(i => { const el = [...document.querySelectorAll('button,a')].filter(b => b.offsetParent !== null)[i]; if (el) el.click(); }, idx).catch(() => {});
     const d = await dlp; n++;
     if (d) { const fn = (pg.replace(/[^A-Za-z0-9]+/g, '_') + '__' + d.suggestedFilename()).slice(0, 150); try { await d.saveAs('/tmp/exp/' + fn); rows.push([pg, b.t, fn, fs.statSync('/tmp/exp/' + fn).size]); } catch (e) { rows.push([pg, b.t, 'ERRSAVE ' + e.message, 0]); bad++; } }

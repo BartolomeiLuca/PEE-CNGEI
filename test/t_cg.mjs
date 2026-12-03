@@ -122,4 +122,4 @@ await P2.ev(() => { scheda.tipoProgetto = 'PP'; }); await apri(P2);
 ok(await P2.ev(() => !document.getElementById('cg-box')), 'Progetto Personale: nessun blocco Capo Gruppo');
 
 ok(errs.length === 0, 'nessun errore di pagina · ' + errs.join(' | ').slice(0, 300));
-await br.close(); summary();
+const f = summary(); await br.close(); process.exit(f ? 1 : 0);
