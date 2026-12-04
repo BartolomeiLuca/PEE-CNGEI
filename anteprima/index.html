@@ -9189,7 +9189,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612041809'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612041830'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -20759,7 +20759,7 @@ function pnPaneHTML(id){
     <div id="pn-delw"${PN.meta.stato === 'bozza' ? ' hidden' : ''}><label class="sh-lb" for="pn-delD">Delibera in presenza: data e luogo</label><div class="sh-g2"><input class="sh-in" id="pn-delD" type="date" aria-label="Data della delibera" value="${E(pnDataIso(d.delibera.data))}" oninput="pnDel('data',this.value)"${dis}><input class="sh-in" id="pn-delL" aria-label="Luogo della delibera" placeholder="Dove" maxlength="80" value="${E(d.delibera.luogo)}" oninput="pnDel('luogo',this.value)"${dis}></div>${d.delibera.data && !pnDataIso(d.delibera.data) ? `<p class="sh-hint" id="pn-delOld" style="margin:4px 0 0">Avevi scritto «${E(d.delibera.data)}»: scegli la data dal calendario.</p>` : ''}</div></div>
     ${p.tipo === 'sezione' ? `<div id="pn-asw"${PN.meta.stato === 'approvato' ? '' : ' hidden'}><label class="sh-lb" for="pn-asD">Approvato dall’Assemblea di Sezione il</label><input class="sh-in" id="pn-asD" type="date" value="${E(pnDataIso(d.delibera.assemblea || ''))}" oninput="pnDel('assemblea',this.value)"${dis}><p class="sh-hint" style="margin:4px 0 0">Compare nel Word.</p></div>` : ''}
     </section>`;
-  h += pnPdgPanHTML(); h += pnClanPanHTML();
+  h += pnPdgPanHTML(); h += pnClanPanHTML(); h += pnPercCgHTML();
   { const pr = pnProssima(); h += `<section class="pn-card" aria-labelledby="pn-pv-t"><h2 class="pn-h" id="pn-pv-t">Prossima verifica</h2><p class="sh-sub" style="margin:0" id="pn-prox">${pr ? E(pnTappaNome(pr)) : (d.tappe.length ? 'Tutte le tappe sono fatte.' : 'Nessuna tappa segnata.')}</p><div><button class="sh-btn sm gh" type="button" onclick="pnSez('ver')">Vai alle verifiche</button></div></section>`; }
   h += `<section class="pn-card" aria-labelledby="pn-sin-t"><h2 class="pn-h" id="pn-sin-t">Quadro sinottico</h2><div id="pn-sin"></div><div id="pn-avv"></div></section>`;
   }
@@ -21579,6 +21579,28 @@ function pnPdgPanHTML(){
       return `<li><b>${E(lab(r.g))}</b> · ${x ? `${E(pnLab(PN_STATI, x.stato).toLowerCase())} · ${E(annoScoutTxt(x.anno_inizio) + ' → ' + annoScoutTxt(x.anno_inizio + (x.durata || 3) - 1))} · ${(x.obiettivi || []).length} ${(x.obiettivi || []).length === 1 ? 'obiettivo' : 'obiettivi'}` : '<span class="pn-manca">nessun Piano ancora</span>'}</li>`; }).join('')}</ul>
     <p class="sh-hint" style="margin:0">Compaiono i Gruppi della Sezione presenti nell’app. Gli obiettivi si portano nel Progetto da «Obiettivi e azioni».</p></section>`;
 }
+// «Leggi il percorso» (4/12): copia di sola lettura del percorso del Capo Gruppo, pubblicata dal suo PP nel Piano di Gruppo
+function pnPercCgHTML(){
+  if(!PN.p || PN.p.tipo !== 'gruppo') return ''; const x = PN.d.percorsoCG; if(!x || typeof x !== 'object' || !x.e || !x.a) return '';
+  const E = esc, tutto = pnTutto(), br = {L:'Lupetti e Lupette', E:'Esploratori ed Esploratrici', R:'Rover'}, dm = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d.split('-').reverse().join('/') : '', L = a => Array.isArray(a) ? a : [];
+  const bl = (o, f) => Object.keys(br).filter(b => o && o[b] && String(o[b]).trim()).map(b => `<div><b>${E(br[b])}:</b> ${E(o[b])}</div>`).join('');
+  const riga = (t, v) => v ? `<div style="margin-top:6px"><b>${E(t)}</b><div style="white-space:pre-wrap">${E(v)}</div></div>` : '';
+  const rb = (t, h) => h ? `<div style="margin-top:6px"><b>${E(t)}</b><div style="white-space:pre-wrap">${h}</div></div>` : '';
+  const ob = o => !o ? '<p class="sh-hint" style="margin:0">Obiettivo non ancora scelto.</p>' : `<p style="margin:0"><b>Obiettivo${o.ent ? ' · ' + E(o.ent) : ''}:</b> ${E(o.testo)}</p>${L(o.idr).length ? `<div class="sh-hint" style="margin:6px 0 0"><b>Indicatori di Risultato</b></div><ul class="pn-ul">${L(o.idr).map(i => `<li>${E(i.testo)}${i.data ? ` <span class="sh-hint">(verifica entro ${E(dm(i.data))})</span>` : ''}</li>`).join('')}</ul>` : ''}`;
+  const att = L(x.e.attivita).map((a, i) => { const bs = L(a.rivolta).map(b => br[b]).filter(Boolean);
+    return `<details class="pn-det"><summary>Attività ${i + 1}: ${E(a.titolo || 'senza titolo')}${bs.length ? ' · ' + E(bs.join(', ')) : ''}${a.dal ? ' · dal ' + E(dm(a.dal)) : ''}</summary>
+      ${bs.length ? riga('Rivolta a', bs.join(', ') + (a.sinc ? ' (momento sincrono)' : '')) : ''}${riga('Persone coinvolte', a.persone)}${rb('Strumenti del Metodo', Object.keys(br).filter(b => L(a.strum && a.strum[b]).length).map(b => `<div><b>${E(br[b])}:</b> ${E(a.strum[b].join(', '))}</div>`).join(''))}${riga('Lancio', a.lancio)}${riga('Sviluppo', a.sviluppo)}${riga('Conclusione', a.conclusione)}${L(a.rielTipo).length ? riga('Rielaborazione', a.rielTipo.join(', ')) : ''}${rb('Come la rielabora ogni Branca', bl(a.riel))}${rb('Obiettivo specifico per l’Unità', bl(a.obU))}</details>`; }).join('');
+  const azi = L(x.a.azioni).map((z, i) => { const bs = L(z.rivolta).map(b => br[b]).filter(Boolean); const kind = {edu:'attività educativa', form:'attività formativa'}[z.kind] || 'azione semplice';
+    return `<details class="pn-det"><summary>Azione ${i + 1}: ${E(z.testo || 'senza testo')} · ${E(kind)}${z.dal ? ' · dal ' + E(dm(z.dal)) : ''}${z.al ? ' al ' + E(dm(z.al)) : ''}</summary>
+      ${riga('Persone coinvolte', z.persone)}${bs.length ? riga('Rivolta a', bs.join(', ')) : ''}${z.kind ? riga('Lancio', z.tr && z.tr.lancio) + riga('Sviluppo', z.tr && z.tr.sviluppo) + riga('Conclusione', z.tr && z.tr.conclusione) : ''}${z.kind === 'form' && z.f ? riga('A cosa serve', z.f.scopo) + riga('Per chi', z.f.gruppo) + riga('Durata (minuti)', z.f.dur) + riga('Materiali', z.f.mat) + riga('Attenzioni', z.f.att) : ''}</details>`; }).join('');
+  return `<section class="pn-card" id="pn-percg" aria-labelledby="pn-percg-t"><h2 class="pn-h" id="pn-percg-t" style="margin:0">Il percorso del Capo Gruppo</h2>
+    <p class="sh-sub" style="margin:0">Dal Progetto Personale${x.da ? ' di ' + E(x.da) : ''}${x.anno ? ' · anno scout ' + E(x.anno) : ''}${x.aggiornato ? ' · copia del ' + E(dm(String(x.aggiornato).slice(0, 10))) : ''}</p>
+    <p class="sh-hint" style="margin:0">Sola lettura. Qui ci sono il percorso e le definizioni degli Indicatori di Risultato; non gli esiti né la verifica, che restano del Capo Gruppo. La copia si aggiorna quando il Capo Gruppo la ripubblica.</p>
+    <details class="pn-det" open><summary>Percorso 1 · Educativo</summary>${ob(x.e.ob)}${att || '<p class="sh-hint" style="margin:6px 0 0">Nessuna attività scritta.</p>'}</details>
+    <details class="pn-det"><summary>Percorso 2 · A scelta</summary>${ob(x.a.ob)}${azi || '<p class="sh-hint" style="margin:6px 0 0">Nessuna azione scritta.</p>'}</details>
+    ${tutto ? '<div><button class="sh-btn sm gh" type="button" onclick="pnPercCgTogli()">Togli la copia dal Piano</button></div>' : ''}</section>`;
+}
+window.pnPercCgTogli = function(){ if(!pnTutto() || !PN.d.percorsoCG) return; if(!confirm('Togliere dal Piano la copia del percorso del Capo Gruppo? Il suo Progetto Personale non cambia.')) return; delete PN.d.percorsoCG; pnTouch(); pnRender(); };
 function pnPdgElenco(){
   if(!PN.p || PN.p.tipo !== 'sezione') return [];
   const a = PN.p.anno_inizio, b = a + (PN.p.durata || 3) - 1;
@@ -24579,7 +24601,8 @@ window.cgPianoLink = async function(id){
     const c = cg2(); const P = cgPiano(); const nuovo = P.id !== id;
     P.id = id; P.titolo = p.titolo || ''; P.stato = p.stato || 'bozza'; P.anno = p.anno_inizio || ''; P.letto = new Date().toISOString();
     P.obiettivi = ((p.data && p.data.obiettivi) || []).map(cgPnSnap); P.azioni = ((p.data && p.data.azioni) || []).map(cgPnAzSnap);
-    if(nuovo) P.cambi = [];
+    if(nuovo){ P.cambi = []; delete P.perc; }
+    cgPercSync(P, p);
     saveDataDebounced(); cgPnMsg('');
   }catch(e){ cgPnMsg(typeof pianoErr === 'function' ? pianoErr(e) : (e.message || 'Non riesco a leggere il Piano.')); }
   CG_PN.busy = false; cgRe('2');
@@ -24599,7 +24622,7 @@ window.cgPianoAgg = async function(){
       if(!n){ if(v) P.cambi.push({q:quando, t:'aztolta', ob:z.id, prima:v.testo, dopo:'', visto:false}); return; }
       if(v && (v.testo !== n.testo || JSON.stringify(v.ind.map(cgIdrKey)) !== JSON.stringify(n.ind.map(cgIdrKey)))) P.cambi.push({q:quando, t:'az', ob:z.id, prima:v.testo, dopo:n.testo, visto:false});
       z.testo = n.testo; });
-    P.azioni = nuoveAz;
+    P.azioni = nuoveAz; cgPercSync(P, p);
     if((p.stato || 'bozza') !== P.stato){ P.cambi.push({q:quando, t:'stato', ob:'', prima:CG_STATI_P[P.stato] || P.stato, dopo:CG_STATI_P[p.stato] || p.stato, visto:false}); }
     P.obiettivi = nuovi; P.stato = p.stato || 'bozza'; P.titolo = p.titolo || P.titolo; P.letto = quando; saveDataDebounced(); cgPnMsg('');
   }catch(e){ cgPnMsg(typeof pianoErr === 'function' ? pianoErr(e) : (e.message || 'Non riesco a leggere il Piano.')); }
@@ -24871,6 +24894,59 @@ function cgAzHTML(z, n){
     ${edu}${form}
     <div style="margin-top:10px"><button type="button" class="btn-ghost" style="min-height:38px" onclick="cgAzDel('${z.id}')">Togli questa azione</button></div></details>`;
 }
+// «Leggi il percorso»: copia di sola lettura del percorso, pubblicata nel Piano (mai esiti, verifica, 7 caratteristiche o valutazione)
+const CG_KIND = {'': 'azione semplice', edu: 'attività educativa', form: 'attività formativa'};
+function cgPercSnap(){
+  const [pE, pA] = cgPerc(); const iso = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : '';
+  const ob = p => { const o = cgPercObj(p); if(!o || !cgT(o.testo)) return null; return {testo:cgStr(o.testo), ent:cgStr((CG_ENT.find(e => e.k === o.ent) || {}).n), idr:(o.idr || []).filter(i => cgT(i.testo)).map(i => ({testo:cgStr(i.testo), data:iso(i.data)}))}; };
+  const br = {L:1, E:1, R:1}; const tt = o => { const r = {}; Object.keys(br).forEach(b => { r[b] = cgStr(o && o[b]); }); return r; };
+  const st = o => { const r = {}; Object.keys(br).forEach(b => { r[b] = ((o && o[b]) || []).filter(x => typeof x === 'string'); }); return r; };
+  return {v:1, anno:cgStr(scheda.annoScout), da:cgStr((typeof clMyName === 'function' && clMyName()) || (scheda.pp && scheda.pp.nome)), autoreId:cgStr(typeof CL !== 'undefined' && CL.user ? CL.user.id : ''),
+    e:{ob:ob(pE), attivita:pE.attivita.map(a => ({titolo:cgStr(a.titolo), rivolta:cgBrOrd(a.rivolta), sinc:!!a.sinc, dal:iso(a.dal), persone:cgStr(a.persone), strum:st(a.strum), lancio:cgStr(a.lancio), sviluppo:cgStr(a.sviluppo), conclusione:cgStr(a.conclusione), rielTipo:(a.rielTipo || []).filter(x => typeof x === 'string'), riel:tt(a.riel), obU:tt(a.obU)}))},
+    a:{ob:ob(pA), azioni:pA.azioni.map(z => ({testo:cgStr(z.testo), kind:cgStr(z.kind), dal:iso(z.dal), al:iso(z.al), persone:cgStr(z.persone), rivolta:cgBrOrd(z.rivolta), tr:{lancio:cgStr(z.tr.lancio), sviluppo:cgStr(z.tr.sviluppo), conclusione:cgStr(z.tr.conclusione)}, f:{scopo:cgStr(z.f.scopo), gruppo:cgStr(z.f.gruppo), dur:cgStr(z.f.dur), mat:cgStr(z.f.mat), att:cgStr(z.f.att)}}))}};
+}
+// la copia del percorso nel Piano: esiste ancora? è la mia?
+function cgPercSync(P, p){ const pc = p && p.data && p.data.percorsoCG; const mio = pc && typeof pc === 'object' && (!pc.autoreId || pc.autoreId === cgStr(typeof CL !== 'undefined' && CL.user ? CL.user.id : '')); if(!mio){ delete P.perc; return; } if(!P.perc) P.perc = {q:cgStr(pc.aggiornato), h:''}; }
+function cgHash(o){ const t = JSON.stringify(o); let h = 5381; for(let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h); }
+window.cgPercNelPiano = async function(){
+  const P = cgPiano(); if(!P.id || CG_PN.busy) return;
+  const snap = cgPercSnap(); if(!snap.e.ob && !snap.a.ob && !snap.e.attivita.length && !snap.a.azioni.length){ cgPnMsg('Il percorso è ancora vuoto: scrivi almeno un Obiettivo o un’attività.'); cgRe('3'); return; }
+  CG_PN.busy = true; cgPnMsg('Pubblico il percorso nel Piano…');
+  try{
+    const p = await PIANI.apri(P.id); if(!p) throw new Error('Il Piano non è più raggiungibile.');
+    if(p.tipo && p.tipo !== 'gruppo') throw new Error('Questo non è un Piano di Gruppo.');
+    if((p.stato || 'bozza') !== 'bozza') throw new Error('Il Piano è già ' + (CG_STATI_P[p.stato] || p.stato) + ': il percorso non si può più pubblicare lì.');
+    if(!(p.ruolo === 'titolare' || p.ruolo === 'cotitolare')) throw new Error('Non hai il permesso di modificare questo Piano: chiedi al titolare.');
+    const data = JSON.parse(JSON.stringify(p.data || {})); const ex = data.percorsoCG;
+    if(ex && ex.autoreId && snap.autoreId && ex.autoreId !== snap.autoreId && !confirm('Nel Piano c’è già il percorso di ' + (ex.da || 'un’altra persona') + '. Sostituirlo con il tuo?')) throw new Error('Nulla cambiato: nel Piano resta il percorso di ' + (ex.da || 'un’altra persona') + '.');
+    if(!confirm('Il percorso sarà leggibile da tutte le persone che vedono il Piano, compresi i nomi che hai scritto in «Persone coinvolte». Esiti, verifica e valutazione NON vengono condivisi. Pubblicare?')) throw new Error('Nulla cambiato.');
+    snap.aggiornato = new Date().toISOString(); data.percorsoCG = snap;
+    const r = await PIANI.salva(p, {data}); P.stato = r.stato || P.stato; P.perc = {q:snap.aggiornato, h:cgHash(cgPercSnapBase(snap))}; P.letto = snap.aggiornato;
+    saveDataDebounced(); cgPnMsg('Percorso pubblicato nel Piano.');
+  }catch(e){ cgPnMsg(e && e.conflitto ? 'Qualcun altro ha appena salvato il Piano. Premi «Aggiorna dal Piano» (Sezione 2) e riprova: nulla è stato perso.' : (e && e.message && /^(Il Piano|Non hai|Questo|Nulla)/.test(e.message) ? e.message : typeof pianoErr === 'function' ? pianoErr(e) : (e.message || 'Non riesco a salvare il Piano.'))); }
+  CG_PN.busy = false; cgRe('3');
+};
+function cgPercSnapBase(x){ const c = JSON.parse(JSON.stringify(x)); delete c.aggiornato; return c; }
+window.cgPercTogliDalPiano = async function(){
+  const P = cgPiano(); if(!P.id || CG_PN.busy || !P.perc) return;
+  if(!confirm('Togliere il percorso dal Piano? Il tuo PP resta com’è.')) return;
+  CG_PN.busy = true; cgPnMsg('Tolgo il percorso dal Piano…');
+  try{
+    const p = await PIANI.apri(P.id); if(!p) throw new Error('Il Piano non è più raggiungibile.');
+    if((p.stato || 'bozza') !== 'bozza') throw new Error('Il Piano è già ' + (CG_STATI_P[p.stato] || p.stato) + ': non si può più modificare da qui.');
+    if(!(p.ruolo === 'titolare' || p.ruolo === 'cotitolare')) throw new Error('Non hai il permesso di modificare questo Piano: chiedi al titolare.');
+    const data = JSON.parse(JSON.stringify(p.data || {})); delete data.percorsoCG; const r = await PIANI.salva(p, {data}); P.stato = r.stato || P.stato; delete P.perc; saveDataDebounced(); cgPnMsg('Percorso tolto dal Piano.');
+  }catch(e){ cgPnMsg(e && e.conflitto ? 'Qualcun altro ha appena salvato il Piano. Riprova tra un attimo: nulla è stato perso.' : (e && e.message && /^(Il Piano|Non hai)/.test(e.message) ? e.message : typeof pianoErr === 'function' ? pianoErr(e) : (e.message || 'Non riesco a salvare il Piano.'))); }
+  CG_PN.busy = false; cgRe('3');
+};
+function cgPercPianoBoxHTML(){
+  const P = cgPiano(); const E = esc;
+  const corpo = !P.id ? '<div style="font-size:12.5px;color:#5f5f58;margin-top:6px">Collega il Piano di Gruppo nella Sezione 2: poi potrai far leggere il percorso al Consiglio di Gruppo.</div>' : (() => {
+    const cur = cgHash(cgPercSnapBase(cgPercSnap())); const pub = P.perc; const mod = pub && pub.h && pub.h !== cur;
+    const st = pub ? `<div style="font-size:12.5px;line-height:1.45;margin-top:6px">Nel Piano c’è una copia del percorso, pubblicata il ${E(pub.q ? fmtDL(pub.q.slice(0, 10)) : '—')}.${mod ? ' <b style="color:#8a5a00">Dopo hai cambiato qualcosa: aggiorna la copia.</b>' : ' È aggiornata.'}</div>` : '<div style="font-size:12.5px;color:#5f5f58;margin-top:6px">Nel Piano non c’è ancora il tuo percorso.</div>';
+    return `${st}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgPercNelPiano()">${pub ? 'Aggiorna il percorso nel Piano' : 'Pubblica il percorso nel Piano'}</button>${pub ? '<button type="button" class="btn-ghost" style="min-height:40px" onclick="cgPercTogliDalPiano()">Togli dal Piano</button>' : ''}</div>`; })();
+  return `<div class="sh-card2" id="cg-percpn" style="margin-bottom:12px"><h3 style="margin:0 0 4px">Il percorso nel Piano di Gruppo</h3><div class="sub" style="font-size:12.5px;color:#3D3D38;line-height:1.5">Il Consiglio di Gruppo può leggere il tuo percorso dentro il Piano, in sola lettura: Obiettivi, definizioni degli Indicatori di Risultato, attività e azioni. Esiti, verifica e valutazione restano solo tuoi. Lo decidi tu, e la copia si aggiorna solo quando lo chiedi.</div>${corpo}<div id="cg-pn-msg" role="status" style="font-size:12px;color:#8a5a00;margin-top:6px">${E(CG_PN.msg || '')}</div></div>`;
+}
 function cgPercAHTML(p){
   const Z = p.azioni;
   return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso 2 · A scelta</h3><span class="sh-pill sh-pill-${cgPercOk(p) ? 'ok' : cgPercAny(p) ? 'wait' : 'no'}">${cgPercOk(p) ? 'Pronto' : cgPercAny(p) ? 'In corso' : 'Da iniziare'}</span></div>
@@ -24883,7 +24959,7 @@ function cgPercAHTML(p){
 function cgSez3HTML(){
   const [pE, pA] = cgPerc();
   return cgHead(3, CG_SEZ_L[2], 'Due percorsi: uno per un Obiettivo educativo e uno per un Obiettivo a scelta tra Formativa, Gestionale, Sviluppo e Territoriale. Le tempistiche restano entro il tuo mandato da Capo Gruppo. Questa Sezione, anche solo abbozzata, va inviata per la prima verifica.')
-    + cgPercEHTML(pE) + cgPercAHTML(pA)
+    + cgPercPianoBoxHTML() + cgPercEHTML(pE) + cgPercAHTML(pA)
     + `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="shPP('2')">Torna alla Sezione 2</button><button type="button" class="btn-primary" style="min-height:40px" onclick="shPP('4')">Vai alla Sezione 4</button></div>`;
 }
 
