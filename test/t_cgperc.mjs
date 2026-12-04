@@ -1,4 +1,4 @@
-// «Leggi il percorso»: il Capo Gruppo pubblica nel Piano la copia di sola lettura del suo percorso (4/12)
+// «Leggi il percorso» come collegamento vivo: il Capo Gruppo dà il consenso nel PP, il Piano legge la «vetrina» dal database (4/12)
 import { FakeDB, serve, launch, person, loginAs, sleep, ok, summary } from './harness.mjs';
 import { devices } from 'playwright';
 import fs from 'fs';
@@ -35,55 +35,85 @@ const errs = []; P.on('pageerror', e => errs.push(String(e).slice(0, 200)));
 const fuori = async (n, pg) => { const w = await (pg || P).evaluate(() => document.documentElement.scrollWidth - window.innerWidth); ok(w <= 1, n + ': niente scorrimento orizzontale (' + w + ')'); };
 const txt = () => ev(() => document.getElementById('panel-pp') ? document.getElementById('panel-pp').innerText.replace(/\s+/g, ' ') : 'NOPANEL');
 const pct = () => db.t.pee_piani.find(p => p.id === 'g1').data.percorsoCG;
+const vet = () => { const r = db.t.pee_archivi.find(a => a.id === 'c1'); return (((((r || {}).data || {}).scheda || {}).cg2) || {}).vetrina; };
+const toccato = () => P.keyboard.press('Shift');   // il cloud salva solo dopo un gesto vero dell'utente (eventi «trusted»)
+const aspetta = async (f, n = 50) => { for(let i = 0; i < n; i++){ if(await f()) return true; await sleep(400); } return false; };
 await loginAs(P, base, A); await sleep(1800);
-// Piano senza percorso: nessuna scheda
+// Piano senza consenso: nessuna scheda
 await ev(() => pnOpen('g1')); await sleep(1600); await ev(() => pnSez('pan')); await sleep(500);
-ok(await ev(() => !document.getElementById('pn-percg')), 'Piano senza percorso pubblicato: la scheda non compare');
-// PP
+ok(await ev(() => !document.getElementById('pn-percg')), 'Piano, nessun consenso: la scheda non compare');
+// PP: senza Piano collegato
 await ev(() => shOpen('c1', 0)); await sleep(3500); await ev(() => shPP('3')); await sleep(600); let t = await txt();
-ok(/Il percorso nel Piano di Gruppo/.test(t) && /Collega il Piano di Gruppo nella Sezione 2/.test(t), 'PP Sez.3: riquadro «Il percorso nel Piano di Gruppo», senza Piano spiega di collegarlo');
-await ev(() => cgPianoLink('g1')); for(let i = 0; i < 30; i++){ await sleep(400); if(await ev(() => scheda.cg2.piano.id === 'g1')) break; }
+ok(/Il percorso nel Piano di Gruppo/.test(t) && /Collega il Piano di Gruppo nella Sezione 2/.test(t), 'PP Sez.3: senza Piano spiega di collegarlo');
+await ev(() => cgPianoLink('g1')); await aspetta(() => ev(() => scheda.cg2.piano.id === 'g1'), 30);
 await ev(() => shPP('3')); await sleep(500); t = await txt();
-ok(/Pubblica il percorso nel Piano/.test(t) && /non c’è ancora il tuo percorso/.test(t), 'con il Piano collegato: «Pubblica il percorso nel Piano»');
-await fuori('Sez.3 con riquadro percorso');
-await ev(() => cgPercNelPiano()); for(let i = 0; i < 30; i++){ await sleep(400); if(pct()) break; }
-{ const x = pct(); ok(x && x.e.attivita.length === 1 && x.e.attivita[0].titolo === 'Caccia al tesoro di Gruppo' && x.e.attivita[0].lancio === 'Si parte dal fuoco' && x.e.ob.idr.length === 2 && x.e.ob.idr[0].data === '2027-03-01' && x.a.azioni[0].testo === 'Weekend di formazione' && x.a.ob.testo === 'Formare i Capi Unità' && x.da === 'Anna Rossi' && x.aggiornato, 'pubblicato nel Piano: Obiettivi, IdR (testo e data), attività e azioni'); }
-{ const j = JSON.stringify(pct()); ok(!/RISERVATA/.test(j) && !/verifica/i.test(Object.keys(pct().e.attivita[0]).join(' ')) && !('car' in pct().e), 'NON pubblicati: verifica dell’attività, 7 caratteristiche, esiti'); }
-t = await txt(); ok(/pubblicata il/.test(t) && /È aggiornata/.test(t) && /Aggiorna il percorso nel Piano/.test(t) && /Togli dal Piano/.test(t), 'PP: stato «pubblicata… È aggiornata» e pulsanti «Aggiorna» e «Togli»');
-// modifico → copia non aggiornata
-await ev(() => cgAttSet('at1', 'conclusione', 'Cerchio finale con le famiglie')); await ev(() => shPP('3')); await sleep(400); t = await txt();
-ok(/Dopo hai cambiato qualcosa: aggiorna la copia/.test(t), 'PP: dopo una modifica avvisa che la copia nel Piano è vecchia');
-// Piano: lettura
-await ev(() => pnOpen('g1')); await sleep(1600); await ev(() => pnSez('pan')); await sleep(500);
-ok(await ev(() => { const e = document.getElementById('pn-percg'); return !!e && /Il percorso del Capo Gruppo/i.test(e.innerText) && /Anna Rossi/.test(e.innerText) && /Sola lettura/.test(e.innerText) && /Più collaborazione tra le Unità/.test(e.innerText) && /Una attività insieme per Branca/.test(e.innerText); }), 'Piano (pagina iniziale): scheda «Il percorso del Capo Gruppo» con Obiettivo e IdR');
-ok(await ev(() => { const e = document.getElementById('pn-percg'); e.querySelectorAll('details').forEach(d => { d.open = true; }); const t = e.innerText; return /Caccia al tesoro di Gruppo/.test(t) && /Si parte dal fuoco/.test(t) && /Cerchio finale\b/.test(t) && !/con le famiglie/.test(t) && /Il Gioco/.test(t) && /verifica entro 01\/03\/2027/.test(t) && /Weekend di formazione/.test(t); }), 'Piano: attività con Lancio-Sviluppo-Conclusione (la copia è quella pubblicata, non l’ultima modifica) e azioni');
-ok(await ev(() => !/RISERVATA/.test(document.getElementById('pn-percg').innerText + document.getElementById('pn-percg').innerHTML)), 'Piano: nessun dato riservato (verifica, caratteristiche)');
+ok(/Fai leggere il percorso nel Piano/.test(t) && /non è leggibile dal Piano/.test(t) && !/Pubblica il percorso/.test(t), 'con il Piano collegato: «Fai leggere il percorso nel Piano» (niente più copia da pubblicare)');
+ok(await ev(() => !scheda.cg2.vetrina), 'senza consenso la vetrina non esiste');
+await fuori('Sez.3 con riquadro del percorso');
+// consenso
+await P.locator('#cg-percpn button', {hasText:'Fai leggere il percorso nel Piano'}).click(); await aspetta(() => ev(() => scheda.cg2.piano.cond === true), 30); await sleep(500);
+{ const v = await ev(() => scheda.cg2.vetrina); ok(v && v.e.attivita.length === 1 && v.e.attivita[0].titolo === 'Caccia al tesoro di Gruppo' && v.e.attivita[0].lancio === 'Si parte dal fuoco' && v.e.ob.idr.length === 2 && v.e.ob.idr[0].data === '2027-03-01' && v.a.azioni[0].testo === 'Weekend di formazione' && v.agg, 'consenso: nasce la vetrina con Obiettivo, IdR, attività e azioni'); 
+  const j = JSON.stringify(v); ok(!/RISERVATA/.test(j) && !('verifica' in v.e.attivita[0]) && !('car' in v.e) && !('autoreId' in v) && !('da' in v), 'nella vetrina NON ci sono verifica, 7 caratteristiche, esiti, identificativi'); }
+await ev(() => shPP('3')); await sleep(400); t = await txt();
+ok(/Il percorso è leggibile da chi legge il Piano/.test(t) && /Controlla cosa vede il Piano/.test(t) && /Smetti di condividere/.test(t), 'PP: stato «leggibile» e pulsanti «Controlla» e «Smetti»');
+// il cloud riceve la vetrina
+ok(await aspetta(() => !!vet(), 60), 'il progetto salvato nel cloud contiene la vetrina');
+await ev(() => cgPercVerifica()); await sleep(1200); t = await txt();
+ok(/Chi legge il Piano vede il tuo percorso/.test(t), '«Controlla cosa vede il Piano»: il Piano vede il percorso');
+// Piano (titolare): lettura
+await ev(() => pnOpen('g1')); await sleep(2000); await ev(() => pnSez('pan')); await sleep(600);
+ok(await ev(() => { const e = document.getElementById('pn-percg'); return !!e && /Il percorso del Capo Gruppo/i.test(e.innerText) && /Il percorso di Anna Rossi/.test(e.innerText) && /Sola lettura, sempre aggiornato/.test(e.innerText) && /Più collaborazione tra le Unità/.test(e.innerText) && /Una attività insieme per Branca/.test(e.innerText) && /verifica entro 01\/03\/2027/.test(e.innerText); }), 'Piano: scheda «Il percorso di Anna Rossi» con Obiettivo e IdR');
+ok(await ev(() => { const e = document.getElementById('pn-percg'); e.querySelectorAll('details').forEach(d => { d.open = true; }); const x = e.innerText; return /Caccia al tesoro di Gruppo/.test(x) && /Si parte dal fuoco/.test(x) && /Weekend di formazione/.test(x); }), 'Piano: attività e azioni leggibili');
+ok(await ev(() => !/RISERVATA/.test(document.getElementById('pn-percg').innerText + document.getElementById('pn-percg').innerHTML)), 'Piano: nessun dato riservato');
+ok(await ev(() => !document.querySelector('#pn-percg [onclick^="pnPercCgTogli"]')), 'Piano: senza vecchia copia non c’è nessun pulsante «Togli»');
 await fuori('Piano con scheda del percorso');
 // lettore
 { const pb = await person(br, db, {ctx:_prof ? DEV : {viewport:{width:1280, height:900}}}); const Q = pb.page; await loginAs(Q, base, C); await sleep(1800);
-  await Q.evaluate(() => pnOpen('g1')); await sleep(1800); await Q.evaluate(() => pnSez('pan')); await sleep(500);
-  ok(await Q.evaluate(() => !!document.getElementById('pn-percg') && /Caccia al tesoro/.test(document.getElementById('pn-percg').innerHTML)), 'Lettore del Piano: legge il percorso');
-  ok(await Q.evaluate(() => !document.querySelector('#pn-percg button[onclick^="pnPercCgTogli"]')), 'Lettore: nessun pulsante «Togli la copia»');
-  await fuori('Lettore', Q); }
-// aggiorno la copia
+  await Q.evaluate(() => pnOpen('g1')); await sleep(2000); await Q.evaluate(() => pnSez('pan')); await sleep(600);
+  ok(await Q.evaluate(() => !!document.getElementById('pn-percg') && /Caccia al tesoro/.test(document.getElementById('pn-percg').innerHTML) && /Il percorso di Anna Rossi/.test(document.getElementById('pn-percg').innerText)), 'Lettore del Piano: legge il percorso');
+  await fuori('Lettore', Q); await pb.ctx.close().catch(() => {}); }
+// aggiornamento automatico: nessuna pubblicazione
 await ev(() => shOpen('c1', 0)); await sleep(3000); await ev(() => shPP('3')); await sleep(500);
-await ev(() => cgPercNelPiano()); for(let i = 0; i < 30; i++){ await sleep(400); if(/con le famiglie/.test(JSON.stringify(pct()))) break; }
-ok(/con le famiglie/.test(JSON.stringify(pct())), 'Aggiorna il percorso: la copia nel Piano ora ha la modifica');
-t = await txt(); ok(/È aggiornata/.test(t), 'PP: di nuovo «È aggiornata»');
-// Piano non in bozza
-db.t.pee_piani.find(p => p.id === 'g1').stato = 'deliberato'; db.t.pee_piani.find(p => p.id === 'g1').rev++;
-{ const prima = JSON.stringify(pct()); await ev(() => cgAttSet('at1', 'conclusione', 'Terza versione')); await ev(() => cgPercNelPiano()); await sleep(900); ok(JSON.stringify(pct()) === prima && /già/i.test(await ev(() => document.getElementById('cg-pn-msg') ? document.getElementById('cg-pn-msg').textContent : '')), 'Piano deliberato: non si pubblica, lo dice'); }
-db.t.pee_piani.find(p => p.id === 'g1').stato = 'bozza'; db.t.pee_piani.find(p => p.id === 'g1').rev++;
-// togli dal Piano (dal PP)
-await ev(() => cgPercTogliDalPiano()); for(let i = 0; i < 30; i++){ await sleep(400); if(!pct()) break; }
-ok(!pct() && await ev(() => !scheda.cg2.piano.perc), 'Togli dal Piano: sparisce dal Piano, il PP resta com’è');
+await toccato(); await ev(() => cgAttSet('at1', 'conclusione', 'Cerchio finale con le famiglie'));
+ok(await aspetta(() => (JSON.stringify(vet() || {}).includes('con le famiglie')), 60), 'una modifica al PP arriva da sola alla vetrina nel cloud (nessun «aggiorna»)');
+await ev(() => pnOpen('g1')); await sleep(2000); await ev(() => pnSez('pan')); await sleep(500); await ev(() => pnPercRicarica()); await sleep(900);
+ok(await ev(() => { const e = document.getElementById('pn-percg'); e.querySelectorAll('details').forEach(d => { d.open = true; }); return /con le famiglie/.test(e.innerText); }), 'Piano: dopo «Ricarica» vede la modifica');
+// revoca del consenso
+await ev(() => shOpen('c1', 0)); await sleep(3000); await ev(() => shPP('3')); await sleep(500);
+await toccato(); await P.locator('#cg-percpn button', {hasText:'Smetti di condividere'}).click(); await sleep(500);
+ok(await ev(() => scheda.cg2.piano.cond === false && !scheda.cg2.vetrina), '«Smetti di condividere»: consenso tolto e vetrina cancellata dal PP');
+ok(await aspetta(() => !vet(), 60), 'anche nel cloud la vetrina è sparita');
+await ev(() => pnOpen('g1')); await sleep(2000); await ev(() => pnSez('pan')); await sleep(500); await ev(() => pnPercRicarica()); await sleep(900);
+ok(await ev(() => !document.getElementById('pn-percg')), 'Piano: tolto il consenso, la scheda sparisce');
+// il PP non ha perso nulla
 ok(await ev(() => scheda.cg2.percorsi[0].attivita[0].titolo === 'Caccia al tesoro di Gruppo' && scheda.cg2.percorsi[0].attivita[0].verifica === 'VERIFICA-RISERVATA-ATTIVITA'), 'il PP non ha perso nulla');
-// ripubblico e tolgo dal Piano (lato Piano)
-await ev(() => cgPercNelPiano()); for(let i = 0; i < 30; i++){ await sleep(400); if(pct()) break; }
-await ev(() => pnOpen('g1')); await sleep(1600); await ev(() => pnSez('pan')); await sleep(500);
-await P.locator('#pn-percg button', {hasText:'Togli la copia dal Piano'}).click(); await sleep(3800);
-ok(!pct(), 'Dal Piano: «Togli la copia dal Piano» la elimina (salvata)');
-await ev(() => shOpen('c1', 0)); await sleep(3000); await ev(() => shPP('2')); await sleep(400); await ev(() => cgPianoAgg()); await sleep(1200);
-ok(await ev(() => !scheda.cg2.piano.perc), 'PP: «Aggiorna dal Piano» si accorge che la copia non c’è più');
+// scollegare il Piano toglie anche il consenso
+await ev(() => shOpen('c1', 0)); await sleep(3000); await ev(() => shPP('3')); await sleep(400);
+await ev(() => cgPercCond(true)); await aspetta(() => ev(() => !!scheda.cg2.vetrina), 30);
+await ev(() => cgPianoScolla()); await sleep(500);
+ok(await ev(() => !scheda.cg2.piano.cond && !scheda.cg2.vetrina && !scheda.cg2.piano.id), 'Scollegare il Piano toglie anche consenso e vetrina');
+await ev(() => cgPianoLink('g1')); await aspetta(() => ev(() => scheda.cg2.piano.id === 'g1'), 30);
+ok(await ev(() => !scheda.cg2.piano.cond), 'ricollegando il Piano il consenso NON torna da solo');
+// ruolo: un collaboratore non può dare il consenso
+{ const g = db.t.pee_piani.find(p => p.id === 'g1'); g.owner_id = B.id; g.owner_email = 'bruno@x.it'; db.t.pee_piani_membri.push({id:'m9', piano_id:'g1', email:'anna@x.it', ruolo:'collaboratore', etichetta:'', nome:'Anna', visto_il:now, created_at:now});
+  await ev(() => shPP('3')); await sleep(300); await ev(() => cgPercCond(true)); await sleep(1500);
+  ok(await ev(() => !scheda.cg2.piano.cond && /titolare o co-titolare/.test(document.getElementById('cg-pn-msg').textContent)), 'Collaboratore del Piano: non può far leggere il percorso, messaggio chiaro');
+  g.owner_id = A.id; g.owner_email = 'anna@x.it'; db.t.pee_piani_membri = db.t.pee_piani_membri.filter(m => m.id !== 'm9'); }
+// database non aggiornato
+db.sqlPercg = false;
+await ev(() => shPP('3')); await sleep(300); await ev(() => cgPercCond(true)); await aspetta(() => ev(() => scheda.cg2.piano.cond === true), 30);
+await ev(() => cgPercVerifica()); await sleep(1200);
+ok(/Manca ancora un aggiornamento del database/.test(await ev(() => document.getElementById('cg-pn-msg').textContent)), 'senza SQL: «Controlla» spiega che manca l’aggiornamento del database');
+await ev(() => pnOpen('g1')); await sleep(2000); await ev(() => pnSez('pan')); await sleep(500);
+ok(await ev(() => !document.getElementById('pn-percg')), 'senza SQL: il Piano si apre lo stesso, senza la scheda e senza errori');
+db.sqlPercg = undefined;
+// vecchia copia (build 202612041830): ancora leggibile e rimovibile
+{ const g = db.t.pee_piani.find(p => p.id === 'g1'); g.data.percorsoCG = {v:1, anno:'2026-27', da:'Anna Rossi', autoreId:A.id, aggiornato:now, e:{ob:{testo:'Vecchio Obiettivo', ent:'Educativa', idr:[]}, attivita:[{titolo:'Attività della vecchia copia', rivolta:['L'], sinc:false, dal:'', persone:'', strum:{L:[], E:[], R:[]}, lancio:'', sviluppo:'', conclusione:'', rielTipo:[], riel:{L:'', E:'', R:''}, obU:{L:'', E:'', R:''}}]}, a:{ob:null, azioni:[]}}; g.rev++; }
+await ev(() => cgPercCond(false)); await sleep(400);
+await ev(() => pnOpen('g1')); await sleep(2000); await ev(() => pnSez('pan')); await sleep(600);
+ok(await ev(() => { const e = document.getElementById('pn-percg'); return !!e && /Vecchia copia di Anna Rossi/.test(e.innerText) && /non si aggiorna più/.test(e.innerText) && /Attività della vecchia copia/.test(e.innerHTML); }), 'vecchia copia: resta leggibile, con l’avviso che non si aggiorna');
+ok(await ev(() => !!document.querySelector('#pn-percg [onclick^="pnPercCgTogli"]')), 'vecchia copia: il titolare ha «Togli la vecchia copia dal Piano»');
+await ev(() => shOpen('c1', 0)); await sleep(3000); await ev(() => cgPianoAgg()); await sleep(1500); await ev(() => shPP('3')); await sleep(500);
+ok(/vecchia copia/i.test(await txt()), 'PP: avvisa della vecchia copia nel Piano');
 ok(errs.length === 0, 'nessun errore JS ' + JSON.stringify(errs));
 const _f = summary(); await br.close(); process.exit(_f ? 1 : 0);

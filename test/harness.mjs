@@ -139,6 +139,7 @@ export class FakeDB {
       if(req.name === 'pee_persone_elenco') return this.personeElenco(req.args.p_tipo, uid);
       if(req.name === 'pee_pds_della_mia_sezione') return this.pdsSezione(uid);
       if(req.name === 'pee_pdg_della_mia_sezione') return this.pdgSezione(uid);
+      if(req.name === 'pee_percorso_cg_del_piano') return this.percorsoCG(req.args && req.args.p_piano, uid);
       if(req.name === 'pee_richieste_al_clan') return this.richiesteClan(uid);
       if(req.name === 'pee_pdc_della_mia_sezione') return this.pdcSezione(uid);
       if(req.name === 'pee_pdc_per_senior') return this.pdcSenior(uid);
@@ -360,6 +361,22 @@ export class FakeDB {
     const rows = this.t.pee_piani.filter(p => p.tipo === 'gruppo' && norm(pr(p).sezione) === sez).sort((x, y) => String(pr(x).gruppo).localeCompare(String(pr(y).gruppo)) || y.anno_inizio - x.anno_inizio)
       .map(p => ({id:p.id, titolo:p.titolo, gruppo:pr(p).gruppo, anno_inizio:p.anno_inizio, durata:p.durata, stato:p.stato,
         obiettivi:((p.data || {}).obiettivi || []).filter(o => String(o.testo || '').trim()).map(o => ({id:o.id, testo:o.testo, aree:o.aree || [], indirizzi:o.indirizzi || []}))}));
+    return {data:rows, error:null};
+  }
+  // «Leggi il percorso» (SQL del 4 dicembre): la vetrina del percorso nel PP del titolare o di un co-titolare, solo con consenso; db.sqlPercg = false per il database non aggiornato
+  percorsoCG(pid, uid){
+    if(this.sqlPercg === false) return this.err('PGRST202', 'Could not find the function public.pee_percorso_cg_del_piano');
+    const p = this.t.pee_piani.find(x => x.id === pid); if(!p || this.pRuolo(uid, pid) === null) return this.err('P0001', 'Non hai accesso a questo Piano.');
+    if(p.tipo !== 'gruppo') return {data:[], error:null};
+    const rows = this.t.pee_archivi.filter(a => {
+      const c = ((((a.data || {}).scheda) || {}).cg2) || {}, own = this.users.find(u => u.id === a.user_id) || {};
+      const okAut = a.user_id === p.owner_id || this.t.pee_piani_membri.some(m => m.piano_id === pid && m.ruolo === 'cotitolare' && m.email === String(own.email || '').toLowerCase());
+      return okAut && c.piano && c.piano.id === pid && c.piano.cond === true && c.vetrina && typeof c.vetrina === 'object' && !Array.isArray(c.vetrina) && !(a.meta && a.meta.cest) && JSON.stringify(c.vetrina).length <= 300000;
+    }).sort((x, y) => String(y.updated_at).localeCompare(String(x.updated_at))).map(a => {
+      const v = a.data.scheda.cg2.vetrina, own = this.users.find(u => u.id === a.user_id) || {};
+      return {archivio_id:a.id, autore_id:a.user_id, autore_nome:(own.meta && own.meta.nome) || String(own.email || '').split('@')[0], aggiornato:a.updated_at,
+        perc:{v:1, anno:String(v.anno || '').slice(0, 20), agg:String(v.agg || '').slice(0, 40), e:(v.e && typeof v.e === 'object' && !Array.isArray(v.e)) ? v.e : {}, a:(v.a && typeof v.a === 'object' && !Array.isArray(v.a)) ? v.a : {}}};
+    });
     return {data:rows, error:null};
   }
   // Clan e Gruppi (SQL del 28 novembre, seconda parte): richieste «Chi: Clan» al Coordinatore Senior; Progetto di Clan al Commissario; db.sqlClan = false per il database non aggiornato
