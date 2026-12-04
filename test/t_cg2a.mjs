@@ -23,7 +23,7 @@ const data = {v:1, MODE:'staff', STAFF_TYPE:'misto', STAFF_RUOLO:'CG', UNIT_NAME
 db.t.pee_archivi.push({id:'c1', user_id:A.id, anno:2026, titolo:'PP CG prova', meta:{mode:'staff', tipo:'PP', ppr:'cg2'}, data, created_at:'2026-10-20T10:00:00Z', updated_at:'2026-10-26T10:00:00Z'});
 await loginAs(P, base, A); await sleep(1200);
 await ev(() => shOpen('c1', 0)); await sleep(3500);
-const txt = () => ev(() => document.getElementById('panel-pp') ? document.getElementById('panel-pp').innerText.replace(/\s+/g,' ') : 'NOPANEL');
+const txt = () => ev(() => document.getElementById('panel-pp') ? (document.getElementById('panel-pp').innerText + ' ' + [...document.querySelectorAll('#panel-pp option')].map(o => o.textContent).join(' ')).replace(/\s+/g,' ') : 'NOPANEL');   // WebKit/Firefox non mettono il testo delle <option> in innerText
 let t = await txt(); console.log('HOME:', t.slice(0,300));
 ok(/A che punto sei/.test(t), 'home «A che punto sei»');
 ok(/Sezione 1 · Osservazione e Analisi delle Minime Entità/.test(t), 'home: 5 Sezioni CG');

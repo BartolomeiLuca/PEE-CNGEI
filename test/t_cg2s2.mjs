@@ -25,7 +25,7 @@ const pa = await person(br, db, {ctx:_prof ? DEV : {viewport:{width:1280, height
 const errs = []; P.on('pageerror', e => errs.push(String(e).slice(0,200)));
 await loginAs(P, base, A); await sleep(1500);
 await ev(() => shOpen('c1', 0)); await sleep(3500);
-const txt = () => ev(() => document.getElementById('panel-pp') ? document.getElementById('panel-pp').innerText.replace(/\s+/g,' ') : 'NOPANEL');
+const txt = () => ev(() => document.getElementById('panel-pp') ? (document.getElementById('panel-pp').innerText + ' ' + [...document.querySelectorAll('#panel-pp option')].map(o => o.textContent).join(' ')).replace(/\s+/g,' ') : 'NOPANEL');   // WebKit/Firefox non mettono il testo delle <option> in innerText
 const fuori = async (nome) => { const w = await ev(() => document.documentElement.scrollWidth - window.innerWidth); ok(w <= 1, nome + ': niente scorrimento orizzontale (' + w + ')'); };
 await ev(() => shPP('2')); await sleep(500); let t = await txt();
 // dati vecchi: l'obiettivo senza campi nuovi si apre
@@ -42,7 +42,7 @@ ok(await ev(() => scheda.cg2.modo === 'inEssere'), 'modo salvato');
 await ev(() => cgModo('costruisco')); await sleep(300);
 ok(await ev(() => scheda.cg2.modo === 'costruisco'), 'modo costruisco');
 // Piano
-await ev(() => cgPianoElenco()); await sleep(1500); t = await txt();
+await ev(() => cgPianoElenco()); for(let i=0;i<30;i++){ await sleep(500); t = await txt(); if(/Piano di Gruppo Pesaro 2/.test(t)) break; }
 ok(/Piano di Gruppo Pesaro 2/.test(t), 'elenco: vedo il mio Piano di Gruppo');
 await ev(() => cgPianoLink('g1')); await sleep(1500);
 ok(await ev(() => scheda.cg2.piano.id === 'g1' && scheda.cg2.piano.obiettivi.length === 3 && scheda.cg2.piano.stato === 'bozza'), 'collegato: 3 obiettivi, stato bozza');

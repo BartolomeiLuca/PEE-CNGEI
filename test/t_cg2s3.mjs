@@ -27,7 +27,7 @@ const pa = await person(br, db, {ctx:_prof ? DEV : {viewport:{width:1280, height
 const errs = []; P.on('pageerror', e => errs.push(String(e).slice(0,200)));
 await loginAs(P, base, A); await sleep(1500);
 await ev(() => shOpen('c1', 0)); await sleep(3500);
-const txt = () => ev(() => document.getElementById('panel-pp') ? document.getElementById('panel-pp').innerText.replace(/\s+/g,' ') : 'NOPANEL');
+const txt = () => ev(() => document.getElementById('panel-pp') ? (document.getElementById('panel-pp').innerText + ' ' + [...document.querySelectorAll('#panel-pp option')].map(o => o.textContent).join(' ')).replace(/\s+/g,' ') : 'NOPANEL');   // WebKit/Firefox non mettono il testo delle <option> in innerText
 const fuori = async (nome) => { const w = await ev(() => document.documentElement.scrollWidth - window.innerWidth); ok(w <= 1, nome + ': niente scorrimento orizzontale (' + w + ')'); };
 
 await ev(() => shPP('3')); await sleep(500); let t = await txt();
@@ -77,7 +77,7 @@ ok(await ev(() => __cg.cgPerc()[0].car.nuova && __cg.cgPerc()[0].car.nuova.val =
 // Percorso 2
 ok(!await ev(() => __cg.cgPercOk(__cg.cgPerc()[1])), 'percorso 2 non pronto');
 await ev(() => cgPercOb('A', 'vecchio1')); await sleep(300);
-ok(/Sede più accogliente/.test(await txt()) && /Due lavori fatti/.test(await txt()), 'percorso 2: Obiettivo e Indicatori dalla Sezione 2');
+{ let tt=''; for(let i=0;i<20;i++){ tt = await txt(); if(/Sede più accogliente/.test(tt) && /Due lavori fatti/.test(tt)) break; await sleep(500); } ok(/Sede più accogliente/.test(tt) && /Due lavori fatti/.test(tt), 'percorso 2: Obiettivo e Indicatori dalla Sezione 2'); }
 await P.locator('button', {hasText: '+ Aggiungi un’azione'}).click(); await sleep(300);
 await P.locator('textarea[aria-label="Azione"]').fill('Tinteggiare la sede');
 await ev(() => { const z = __cg.cgPerc()[1].azioni[0]; cgAzSet(z.id, 'dal', '2027-04-01'); cgAzSet(z.id, 'persone', 'Genitori e Capi'); }); await sleep(200);
