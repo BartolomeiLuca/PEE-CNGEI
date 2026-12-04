@@ -40,7 +40,9 @@ ok(!/Indicalo nel profilo/.test(s.txt), 'con l’Unità indicata non compare l�
 // 3 · Progetto Personale dalla carta: veste Capo Unità con Branca e Unità dal profilo
 await P.click('.sh-big >> nth=1'); await sleep(300);
 let d = await ev(() => ({tipo: document.querySelector('input[name="sh-tipo"]:checked').value, radios: [...document.querySelectorAll('input[name="sh-tipo"]')].map(i => i.value), ruolo: !!document.getElementById('sh-nru'), brHidden: document.getElementById('sh-nbrw').hidden, br: document.getElementById('sh-nbr').value, un: document.getElementById('sh-nun').value, unHidden: document.getElementById('sh-nunw').hidden, hint: document.getElementById('sh-nhint').textContent}));
-ok(d.tipo === 'PP' && d.radios.join() === 'AN,PP,EDU' && !d.ruolo, 'Nuovo progetto: tre scelte (formativa, PP, educativa), niente menu del ruolo');
+ok(d.tipo === 'PPG' && d.radios.join() === 'AN,PPG,PP,EDU' && !d.ruolo, 'Nuovo progetto (Capo Gruppo): formativa, PP sul Piano di Gruppo (scelto), PP da Capo Unità, educativa; niente menu del ruolo');
+await P.check('input[name="sh-tipo"][value="PP"]'); await sleep(300);
+d = await ev(() => ({tipo: document.querySelector('input[name="sh-tipo"]:checked').value, brHidden: document.getElementById('sh-nbrw').hidden, br: document.getElementById('sh-nbr').value, un: document.getElementById('sh-nun').value, unHidden: document.getElementById('sh-nunw').hidden, hint: document.getElementById('sh-nhint').textContent}));
 ok(!d.brHidden && !d.unHidden && d.br === 'E' && d.un === 'Reparto Kontiki' && /correggerle/.test(d.hint), 'Branca e Unità già compilate dal profilo (correggibili)');
 await P.click('#sh-ncre'); await sleep(3500);
 s = await ev(() => ({main: document.getElementById('main-app').style.display, shv: SH.view, mode: MODE, f: FASCIA, tp: scheda.tipoProgetto, un: UNIT_NAME, v: scheda.veste, brand: document.body.getAttribute('data-theme')}));
@@ -84,17 +86,15 @@ ok(prof.dashboard && !prof.dashboard.unita && prof.dashboard.visti && prof.dashb
 await ev(() => shGoHome()); await sleep(1500);
 await P.click('text=+ Nuovo progetto'); await sleep(300);
 d = await ev(() => ({radios: [...document.querySelectorAll('input[name="sh-tipo"]')].map(i => i.value)}));
-ok(d.radios.join() === 'AN,PP', 'senza Unità nel profilo: solo formativa e Progetto Personale');
-await P.check('input[name="sh-tipo"][value="PP"]'); await sleep(200);
-d = await ev(() => ({br: document.getElementById('sh-nbr').value, first: document.getElementById('sh-nbr').options[0].textContent, hint: document.getElementById('sh-nhint').textContent}));
-ok(d.br === '' && /Scegli la Branca/.test(d.first) && /bisogno della Branca/.test(d.hint), 'PP senza Unità: la Branca va scelta');
-await P.click('#sh-ncre'); await sleep(500);
-ok(/Scegli la Branca/.test(await ev(() => document.getElementById('sh-nmsg').textContent)), 'senza Branca non crea il PP');
-await P.selectOption('#sh-nbr', 'R'); await P.click('#sh-ncre'); await sleep(1000);
+ok(d.radios.join() === 'AN,PPG', 'senza Unità nel profilo: solo formativa e Progetto Personale sul Piano di Gruppo');
+await P.check('input[name="sh-tipo"][value="PPG"]'); await sleep(200);
+d = await ev(() => ({brHidden: document.getElementById('sh-nbrw').hidden, unHidden: document.getElementById('sh-nunw').hidden}));
+ok(d.brHidden && d.unHidden, 'PP sul Piano di Gruppo: niente Branca e niente Nome Unità');
+await P.click('#sh-ncre'); await sleep(1000);
 if(await ev(() => { const e = document.getElementById('sh-nprev'); return !!e && !e.hidden; })) { await P.click('#sh-nprev button:has-text("Parto da zero")'); }
 await sleep(3500);
-s = await ev(() => ({mode: MODE, f: FASCIA, tp: scheda.tipoProgetto, v: scheda.veste, brand: document.body.getAttribute('data-theme')}));
-ok(s.mode === 'giovani' && s.f === 'R' && s.tp === 'PP' && s.v.ruolo === 'cg' && s.v.branca === 'R' && s.brand === 'R', 'PP di un Capo Gruppo senza Unità: Branca R scelta, veste Capo Gruppo ('+JSON.stringify(s.v)+')');
+s = await ev(() => ({mode: MODE, f: FASCIA, tp: scheda.tipoProgetto, mod: scheda.ppModello, v: scheda.veste, ruolo: STAFF_RUOLO}));
+ok(s.mode === 'staff' && s.ruolo === 'CG' && s.tp === 'PP' && s.mod === 'cg2' && !s.f && s.v.ruolo === 'cg' && !s.v.branca, 'PP di un Capo Gruppo senza Unità: sul Piano di Gruppo, senza Branca ('+JSON.stringify(s.v)+')');
 
 // 6 · home vuota senza Unità: invito a indicarla nel profilo
 const pb = await person(br, db); const Q = pb.page, evq = (f, a) => Q.evaluate(f, a);
