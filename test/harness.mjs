@@ -144,6 +144,7 @@ export class FakeDB {
       if(req.name === 'pee_pdc_della_mia_sezione') return this.pdcSezione(uid);
       if(req.name === 'pee_pdc_per_senior') return this.pdcSenior(uid);
       if(req.name === 'pee_piani_letti') return this.pianiLetti(uid);
+      if(/^pee_piano_(risposte_lista|risposta_imposta|risposta_togli)$/.test(req.name)) return this.rispostePiano(req.name, req.args || {}, uid);
       if(req.name === 'pee_cal_sezione') return this.calSezione(req.args && req.args.p_anno, uid);
       if(req.name === 'pee_cal_inviti') return this.calInviti(req.args && req.args.p_anno, uid);
       if(req.name === 'pee_verbali_lista') return this.verbLista(req.args && req.args.p_anno, uid);
@@ -535,6 +536,31 @@ export class FakeDB {
     return {data:rows, error:null};
   }
   // 29/11: piani deliberati/approvati della Sezione (Sezione, Clan) e del Gruppo (Piano di Gruppo agli adulti del Gruppo), senza invito (SQL del 29 novembre); db.sqlLettura = false per il database non aggiornato
+  // «Le Branche rispondono al Piano» (SQL del 4 dicembre, seconda parte): db.sqlRisp = false per il database non aggiornato
+  rispostePiano(name, a, uid){
+    if(this.sqlRisp === false) return this.err('PGRST202', 'Could not find the function public.' + name);
+    const norm = t => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    const pi = this.t.pee_piani.find(x => x.id === a.p_piano); if(!pi) return this.err('P0001', 'Non hai accesso a questo Piano.');
+    const me = this.t.pee_profili.find(x => x.user_id === uid) || {}, ow = this.t.pee_profili.find(x => x.user_id === pi.owner_id) || {};
+    const stessoGr = pi.tipo === 'gruppo' && ['deliberato', 'approvato'].includes(pi.stato) && norm(me.sezione) && norm(me.sezione) === norm(ow.sezione) && norm(me.gruppo) && norm(me.gruppo) === norm(ow.gruppo);
+    this.t.pee_piani_risposte = this.t.pee_piani_risposte || [];
+    if(name === 'pee_piano_risposte_lista'){
+      if(this.pRuolo(uid, pi.id) === null && !(stessoGr && ['cg', 'vcg', 'cu', 'vcu', 'senior'].includes(me.ruolo))) return this.err('P0001', 'Non hai accesso a questo Piano.');
+      return {data:this.t.pee_piani_risposte.filter(r => r.piano_id === pi.id).map(r => ({azione_id:r.azione_id, branca:r.branca, stato:r.stato, attivita:r.attivita, quando:r.quando, motivo:r.motivo, autore_nome:r.autore_nome, aggiornato:r.updated_at})), error:null};
+    }
+    if(!(stessoGr && me.ruolo === 'cu' && me.branca === a.p_branca && ['L', 'E', 'R'].includes(a.p_branca))) return this.err('P0001', 'Risponde il Capo Unità di questa Branca, per un Piano di Gruppo deliberato del suo Gruppo.');
+    if(name === 'pee_piano_risposta_togli'){ this.t.pee_piani_risposte = this.t.pee_piani_risposte.filter(r => !(r.piano_id === pi.id && r.azione_id === a.p_azione && r.branca === a.p_branca)); return {data:null, error:null}; }
+    const az = ((pi.data || {}).azioni || []).find(x => x && x.id === a.p_azione);
+    if(!az || !Array.isArray(az.chi) || !az.chi.includes('unita') || !Array.isArray(az.branche) || !az.branche.includes(a.p_branca)) return this.err('P0001', 'Questa azione del Piano non riguarda la tua Branca.');
+    if(!['programmata', 'fatta', 'non_riusciamo'].includes(a.p_stato)) return this.err('P0001', 'Scegli: programmata, fatta o non riusciamo.');
+    const att = String(a.p_attivita || '').trim().slice(0, 200), mot = String(a.p_motivo || '').trim().slice(0, 500);
+    if(a.p_stato !== 'non_riusciamo' && att.length < 2) return this.err('P0001', "Scrivi il nome dell'attività.");
+    if(a.p_stato === 'non_riusciamo' && mot.length < 3) return this.err('P0001', 'Scrivi il motivo: serve al Consiglio di Gruppo.');
+    const nc = a.p_stato === 'non_riusciamo', u = this.users.find(x => x.id === uid) || {};
+    this.t.pee_piani_risposte = this.t.pee_piani_risposte.filter(r => !(r.piano_id === pi.id && r.azione_id === a.p_azione && r.branca === a.p_branca));
+    this.t.pee_piani_risposte.push({piano_id:pi.id, azione_id:a.p_azione, branca:a.p_branca, stato:a.p_stato, attivita:nc ? '' : att, quando:nc ? null : (a.p_quando || null), motivo:mot, autore_id:uid, autore_nome:(u.meta && u.meta.nome) || String(u.email || '').split('@')[0], updated_at:new Date().toISOString()});
+    return {data:null, error:null};
+  }
   pianiLetti(uid){
     if(this.sqlLettura !== true) return this.err('PGRST202', 'Could not find the function public.pee_piani_letti');
     const norm = t => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();

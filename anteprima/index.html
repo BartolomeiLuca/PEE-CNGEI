@@ -9190,7 +9190,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612042000'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612042354'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -12800,6 +12800,7 @@ function renderSchedaCtx(root){
     <div id="staff-tab">${staffTabHTML()}</div>
     <label style="${SC_LBL};margin-top:16px">Appunti dal Piano di Gruppo e dal Progetto di Sezione <span style="font-weight:400;color:var(--ink-faint)">— che cosa dicono questi documenti e riguarda la tua Unità: priorità, scelte condivise, impegni da tenere presenti</span></label>
     <textarea style="${SC_TA}" placeholder="Che cosa c’è nel Piano di Gruppo e nel Progetto di Sezione che riguarda la tua Unità? Appunti liberi, anche in poche righe." oninput="ppSet('appPdg',this.value)">${sEsc(pp.appPdg)}</textarea>
+    ${typeof PRESP !== 'undefined' ? PRESP.boxHTML() : ''}
     <div style="font-size:12px;font-weight:800;margin:18px 0 2px;color:var(--ink)">Osservazione con il Kit di Osservazione e Scoperta (KOS 2.0)</div>
     <div id="gr-coinc">${grCoincHTML()}</div>
     ${kosPathHTML()}
@@ -16427,6 +16428,10 @@ const PIANI = {
   async pdsSezione(){ const {data, error} = await CL.sb.rpc('pee_pds_della_mia_sezione'); if(error) throw error; return Array.isArray(data) ? data : []; },
   // Piani di Gruppo (anche in bozza) della mia Sezione, per chi guida la Sezione: solo titolo, Gruppo, periodo, stato e obiettivi (funzione in sola lettura)
   // Percorso del Capo Gruppo (SQL del 4 dicembre): la vetrina del PP di titolare e co-titolari che hanno dato il consenso, per chi ha un ruolo nel Piano di Gruppo (funzione in sola lettura)
+  // «Le Branche rispondono al Piano» (4/12 sera): le risposte dei Capi Unità alle azioni del Piano di Gruppo (SQL del 4 dicembre, seconda parte)
+  async risposte(id){ const {data, error} = await CL.sb.rpc('pee_piano_risposte_lista', {p_piano:id}); if(error) throw error; return Array.isArray(data) ? data : []; },
+  async rispondi(o){ const {error} = await CL.sb.rpc('pee_piano_risposta_imposta', {p_piano:o.piano, p_azione:o.azione, p_branca:o.branca, p_stato:o.stato, p_attivita:o.attivita || '', p_quando:o.quando || null, p_motivo:o.motivo || ''}); if(error) throw error; },
+  async togliRisposta(o){ const {error} = await CL.sb.rpc('pee_piano_risposta_togli', {p_piano:o.piano, p_azione:o.azione, p_branca:o.branca}); if(error) throw error; },
   async percorsoCG(id){ const {data, error} = await CL.sb.rpc('pee_percorso_cg_del_piano', {p_piano:id}); if(error) throw error; return Array.isArray(data) ? data : []; },
   async pdgSezione(){ const {data, error} = await CL.sb.rpc('pee_pdg_della_mia_sezione'); if(error) throw error; return Array.isArray(data) ? data : []; },
   // Richieste «Chi: Clan» dei Piani di Gruppo della mia Sezione, per il Coordinatore Senior: solo azione, obiettivo, anno, mese, stato (funzione in sola lettura)
@@ -16457,6 +16462,110 @@ const PIANI = {
   async personaVoci(g){ const {data, error} = await CL.sb.from('pee_piani_voci_anonime').select('q,scelta,testo,giorno').eq('giro_id', g); if(error) throw error; return data || []; },
   async personaN(g){ const {data, error} = await CL.sb.from('pee_piani_giri_persona').select('id').eq('giro_id', g); if(error) throw error; return (data || []).length; },
   async registro(g){ const {data, error} = await CL.sb.from('pee_piani_giri_registro').select('data').eq('giro_id', g).maybeSingle(); if(error) throw error; return data ? data.data : null; }
+};
+
+// ── «Le Branche rispondono al Piano» (4/12 sera): sotto ogni azione del Piano che nomina una Branca, lo stato per Branca; il Capo Unità di quella Branca risponde.
+// Il Piano vede solo stato, nome dell'attività, data e motivo scritti dal Capo Unità: mai la programmazione dell'Unità. Senza l'SQL del 4 dicembre (seconda parte) non compare nulla.
+const PRESP = {
+  rows:{}, az:{}, F:null, loading:{}, box:null, boxAt:0,
+  BR:{L:'Lupetti e Lupette', E:'Esploratori ed Esploratrici', R:'Rover'},
+  e(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); },
+  dmy(d){ return /^\d{4}-\d{2}-\d{2}/.test(d || '') ? String(d).slice(0, 10).split('-').reverse().join('/') : ''; },
+  mio(){ const p = (window.SH && SH.prof) || {}; return p.ruolo === 'cu' && ['L', 'E', 'R'].includes(p.branca) ? p.branca : ''; },
+  conta(a){ return (Array.isArray(a.chi) && a.chi.includes('unita') && Array.isArray(a.branche)) ? ['L', 'E', 'R'].filter(b => a.branche.includes(b)) : []; },
+  aperto(plan){ return !!plan && plan.tipo === 'gruppo' && ['deliberato', 'approvato'].includes(plan.stato); },
+  invalida(id){ delete this.rows[id]; },
+  async carica(id){
+    if(this.loading[id]) return; this.loading[id] = true;
+    try{ this.rows[id] = await PIANI.risposte(id); }
+    catch(e){ this.rows[id] = (e && (e.code === 'PGRST202' || /Could not find the function|schema cache/i.test(String(e.message || '')))) ? null : (this.rows[id] || []); }
+    this.loading[id] = false; this.ridisegna(id);
+    if(this.rows[id] === null){ const bx = document.getElementById('presp-box'); if(bx) bx.innerHTML = this.boxInner(); }
+  },
+  ridisegna(id){ [...document.querySelectorAll('.presp[data-p="' + id + '"]')].forEach(el => { const m = (this.az[id] || {})[el.dataset.a]; if(m) el.outerHTML = this.html(m.plan, m.a); }); },
+  testo(r){
+    if(!r) return '<span style="color:#8a5a00">nessuna risposta</span>';
+    const E = this.e.bind(this), q = this.dmy(r.quando);
+    if(r.stato === 'non_riusciamo') return '<b style="color:#8B2216">non riusciamo</b> · ' + E(r.motivo);
+    return '<b style="color:' + (r.stato === 'fatta' ? '#1B5E42' : '#2C3E7A') + '">' + (r.stato === 'fatta' ? 'fatta' : 'programmata') + '</b> · «' + E(r.attivita) + '»' + (q ? ' · ' + E(q) : '');
+  },
+  html(plan, a){
+    if(!this.aperto(plan) || !a || !a.id) return '';
+    const br = this.conta(a); if(!br.length) return '';
+    if(this.rows[plan.id] === null) return '';                           // SQL non ancora eseguito: nulla da mostrare
+    (this.az[plan.id] = this.az[plan.id] || {})[a.id] = {plan:{id:plan.id, tipo:plan.tipo, stato:plan.stato}, a:{id:a.id, testo:a.testo, chi:a.chi, branche:a.branche}};
+    if(this.rows[plan.id] === undefined){ this.carica(plan.id); }
+    const E = this.e.bind(this), righe = this.rows[plan.id] || [], mio = this.mio(), F = this.F;
+    const corpo = br.map(b => { const r = righe.find(x => x.azione_id === a.id && x.branca === b);
+      const apri = F && F.p === plan.id && F.a === a.id && F.b === b;
+      const bt = (mio === b && !apri) ? ` <button type="button" class="btn-ghost" style="min-height:32px;padding:3px 10px" onclick="prespApri('${E(plan.id)}','${E(a.id)}','${b}')">${r ? 'Cambia la risposta' : 'Rispondi per la nostra Unità'}</button>` : '';
+      return `<div style="font-size:12.5px;line-height:1.5;margin-top:4px"><b>${E(this.BR[b])}:</b> ${this.testo(r)}${r && r.autore_nome ? ` <span style="color:#5f5f58">(${E(r.autore_nome)})</span>` : ''}${bt}</div>${apri ? this.formHTML(r) : ''}`; }).join('');
+    return `<div class="presp" id="presp-${E(a.id)}" data-p="${E(plan.id)}" data-a="${E(a.id)}" style="margin-top:8px;border-top:1px dashed #C9C9BF;padding-top:6px"><div style="font-size:12px;font-weight:800">Risposte delle Branche</div>${corpo}</div>`;
+  },
+  titoliAttivita(){ try{ const o = []; ((window.scheda && scheda.percorsi) || []).forEach(p => ((p && p.attivita) || []).forEach(x => { const t = String((x && x.testo) || '').trim(); if(t && !o.includes(t)) o.push(t.slice(0, 120)); })); return o.slice(0, 40); }catch(e){ return []; } },
+  formHTML(r){
+    const E = this.e.bind(this), F = this.F, dl = this.titoliAttivita(), st = F.stato;
+    return `<div style="border:1.5px solid #1B5E42;border-radius:10px;padding:10px 12px;margin-top:6px;background:#F3FAF6"><div style="font-weight:800;font-size:13px">La risposta della nostra Unità (${E(this.BR[F.b])})</div>
+      <label style="display:block;font-size:12px;font-weight:700;margin-top:6px" for="presp-st">Com'è andata</label>
+      <select id="presp-st" style="width:100%;font:inherit;padding:8px 10px;border:1px solid #D6DCD5;border-radius:8px;background:#fff" onchange="prespStato(this.value)"><option value="programmata"${st === 'programmata' ? ' selected' : ''}>Programmata: la facciamo</option><option value="fatta"${st === 'fatta' ? ' selected' : ''}>Fatta</option><option value="non_riusciamo"${st === 'non_riusciamo' ? ' selected' : ''}>Non riusciamo</option></select>
+      ${st === 'non_riusciamo' ? `<label style="display:block;font-size:12px;font-weight:700;margin-top:6px" for="presp-mot">Perché (serve al Consiglio di Gruppo)</label><textarea id="presp-mot" rows="2" maxlength="500" style="width:100%;font:inherit;padding:8px 10px;border:1px solid #D6DCD5;border-radius:8px" oninput="prespSet('mot',this.value)">${E(F.mot)}</textarea>`
+      : `<label style="display:block;font-size:12px;font-weight:700;margin-top:6px" for="presp-att">Nome dell'attività</label><input id="presp-att" maxlength="200" list="presp-dl" value="${E(F.att)}" style="width:100%;font:inherit;padding:8px 10px;border:1px solid #D6DCD5;border-radius:8px" oninput="prespSet('att',this.value)" placeholder="${dl.length ? 'Scrivila o scegli una dalla tua programmazione' : 'Come la chiamate nella vostra programmazione'}"><datalist id="presp-dl">${dl.map(t => `<option value="${E(t)}">`).join('')}</datalist>
+        <label style="display:block;font-size:12px;font-weight:700;margin-top:6px" for="presp-q">Quando (facoltativo)</label><input id="presp-q" type="date" value="${E(F.q)}" style="font:inherit;padding:8px 10px;border:1px solid #D6DCD5;border-radius:8px" onchange="prespSet('q',this.value)">`}
+      <div style="font-size:11.5px;color:#5f5f58;margin-top:6px">Il Piano vedrà solo quello che scrivi qui, non la tua programmazione.</div>
+      <div id="presp-msg" role="status" style="font-size:12.5px;color:#8a5a00;margin-top:6px">${E(F.msg)}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn-primary" style="min-height:40px" ${F.busy ? 'disabled' : ''} onclick="prespSalva()">Salva la risposta</button>${r ? `<button type="button" class="btn-ghost" style="min-height:40px" onclick="prespTogli()">Togli la risposta</button>` : ''}<button type="button" class="btn-ghost" style="min-height:40px" onclick="prespChiudi()">Annulla</button></div></div>`;
+  },
+  msg(t){ if(this.F) this.F.msg = t || ''; const e = document.getElementById('presp-msg'); if(e) e.textContent = t || ''; },
+  err(e){ const m = String((e && e.message) || ''); return /PGRST202|Could not find the function/.test((e && e.code) + m) ? 'Manca ancora un aggiornamento del database: avvisa chi cura l’app.' : /^(Risponde|Questa azione|Scrivi|Scegli)/.test(m) ? m : (typeof pianoErr === 'function' ? pianoErr(e) : (m || 'Non riesco a salvare.')); },
+  // riquadro nella programmazione dell'Unità (Sezione 1 del PP del Capo Unità): le azioni del Piano di Gruppo per la sua Branca
+  boxHTML(){
+    const b = this.mio(); if(!b) return '';
+    if(!this.box || Date.now() - this.boxAt > 60000){ this.boxCarica(); }
+    return `<div id="presp-box" style="border:1px dashed #B9B9AE;border-radius:10px;padding:8px 10px;margin-top:10px;background:#fff">${this.boxInner()}</div>`;
+  },
+  boxInner(){
+    const b = this.mio(), E = this.e.bind(this), B = this.box; const T = '<div style="font-weight:800;font-size:12.5px">Dal Piano di Gruppo: le azioni per ' + E(this.BR[b]) + '</div>';
+    if(!B) return T + '<div style="font-size:12.5px;color:#5f5f58;margin-top:4px">Leggo il Piano di Gruppo…</div>';
+    if(B.err) return T + '<div style="font-size:12.5px;color:#8a5a00;margin-top:4px">' + E(B.err) + '</div>';
+    if(!B.plan) return T + '<div style="font-size:12.5px;color:#5f5f58;margin-top:4px">Il Piano di Gruppo non è ancora deliberato: quando lo sarà, qui compariranno le azioni che riguardano la tua Branca e potrai rispondere.</div>';
+    const az = (B.plan.azioni || []).filter(x => String(x.testo || '').trim() && this.conta(x).includes(b));
+    if(!az.length) return T + `<div style="font-size:12.5px;color:#5f5f58;margin-top:4px">Nel Piano «${E(B.plan.titolo)}» nessuna azione nomina la tua Branca.</div>`;
+    return T + `<div style="font-size:12px;color:#5f5f58;margin-top:2px">Dal Piano «${E(B.plan.titolo)}». Rispondi per ognuna: «programmata», «fatta» oppure «non riusciamo» con il motivo.</div>` + az.map(x => `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #EEE"><div style="font-size:13px;line-height:1.4">${E(x.testo)}</div>${this.html(B.plan, x) || '<div style="font-size:12px;color:#5f5f58">Le risposte non sono ancora attive nell’app.</div>'}</div>`).join('');
+  },
+  async boxCarica(){
+    if(this._bl) return; this._bl = true;
+    try{
+      let l = []; try{ l = await PIANI.lettiSezione(); }catch(e){}
+      let el = []; try{ el = await PIANI.elenco('gruppo'); }catch(e){}
+      const ok = x => x && x.tipo !== 'clan' && x.tipo !== 'sezione' && ['deliberato', 'approvato'].includes(x.stato);
+      const cand = l.filter(ok).concat(el.filter(ok)).sort((x, y) => (y.anno_inizio || 0) - (x.anno_inizio || 0) || String(y.updated_at).localeCompare(String(x.updated_at)));
+      let plan = null;
+      if(cand.length){ const c = cand[0]; const full = l.find(x => x.id === c.id) || await PIANI.apri(c.id); if(full) plan = {id:full.id, tipo:'gruppo', stato:full.stato, titolo:full.titolo || '', azioni:((full.data && full.data.azioni) || []).filter(x => x && typeof x === 'object')}; }
+      this.box = {plan}; if(plan) this.rows[plan.id] = undefined;
+    }catch(e){ this.box = {err:'Non riesco a leggere il Piano di Gruppo adesso.'}; }
+    this.boxAt = Date.now(); this._bl = false;
+    const el = document.getElementById('presp-box'); if(el) el.innerHTML = this.boxInner();
+  }
+};
+window.PRESP = PRESP;
+window.prespApri = function(p, a, b){ const r = (PRESP.rows[p] || []).find(x => x.azione_id === a && x.branca === b); PRESP.F = {p, a, b, stato:r ? r.stato : 'programmata', att:r ? r.attivita : '', q:r && r.quando ? String(r.quando).slice(0, 10) : '', mot:r ? r.motivo : '', msg:'', busy:false}; PRESP.ridisegna(p); };
+window.prespChiudi = function(){ const F = PRESP.F; PRESP.F = null; if(F) PRESP.ridisegna(F.p); };
+window.prespSet = function(k, v){ if(PRESP.F) PRESP.F[k] = String(v); };
+window.prespStato = function(v){ if(!PRESP.F) return; PRESP.F.stato = v; PRESP.F.msg = ''; PRESP.ridisegna(PRESP.F.p); };
+window.prespSalva = async function(){
+  const F = PRESP.F; if(!F || F.busy) return;
+  const nc = F.stato === 'non_riusciamo';
+  if(nc && F.mot.trim().length < 3){ PRESP.msg('Scrivi il motivo: serve al Consiglio di Gruppo.'); return; }
+  if(!nc && F.att.trim().length < 2){ PRESP.msg('Scrivi il nome dell’attività.'); return; }
+  F.busy = true; PRESP.msg('Salvo…');
+  try{ await PIANI.rispondi({piano:F.p, azione:F.a, branca:F.b, stato:F.stato, attivita:nc ? '' : F.att.trim(), quando:nc ? '' : F.q, motivo:nc ? F.mot.trim() : ''}); PRESP.F = null; PRESP.loading[F.p] = false; await PRESP.carica(F.p); }
+  catch(e){ F.busy = false; PRESP.msg(PRESP.err(e)); const b = document.querySelector('#presp-' + F.a + ' button.btn-primary'); if(b) b.disabled = false; }
+};
+window.prespTogli = async function(){
+  const F = PRESP.F; if(!F || F.busy) return; if(!confirm('Togliere la risposta della vostra Unità? Il Piano tornerà a vedere «nessuna risposta».')) return;
+  F.busy = true; PRESP.msg('Tolgo…');
+  try{ await PIANI.togliRisposta({piano:F.p, azione:F.a, branca:F.b}); PRESP.F = null; PRESP.loading[F.p] = false; await PRESP.carica(F.p); }
+  catch(e){ F.busy = false; PRESP.msg(PRESP.err(e)); }
 };
 let _shRaw = null;
 async function dbShared(conAnno){
@@ -19712,7 +19821,7 @@ async function pnPage(id){
     const p = await PIANI.apri(id);
     if(SH.view !== 'piano') return;
     if(!p){ r.innerHTML = top(true) + `<main class="sh-wrap"><h1>Piano non trovato</h1><p class="sh-sub">Il piano non esiste più o non hai più accesso.</p><div><button class="sh-btn" type="button" onclick="pnBack()">Torna ai piani</button></div></main>`; return; }
-    pnCarica(p); if(PN.goto){ PN.sez = PN.goto; PN.goto = ''; }
+    pnCarica(p); try{ PRESP.invalida(p.id); }catch(e){} if(PN.goto){ PN.sez = PN.goto; PN.goto = ''; }
     pnRender(); pnLiveStart(); giCarica(true); pnMembriCarica(p.id); pnPdsCarica(p); pnPdgCarica(p); pnClanCarica(p); pnPercCarica(p);
     if(p.ruolo !== 'titolare'){ try{ const mi = (await PIANI.inviti()).find(x => x.id === p.id); if(mi && mi.nuovo) PIANI.visto(mi.mid); }catch(e){} }
   }catch(e){
@@ -20882,7 +20991,8 @@ function pnAzHTML(a, j, p){
     <div id="pn-azind-${E(a.id)}"><label class="sh-lb" for="pn-azd-${E(a.id)}">Indicatori: domande a cui si risponde sì o no</label>${pnIndList(a).map((x, k, L) => `<div style="display:flex;gap:6px;align-items:center;margin-top:${k ? 6 : 0}px"><input class="sh-in" id="pn-azd${k ? 'x' : ''}-${E(a.id)}${k ? '-' + k : ''}" maxlength="200" aria-label="Indicatore ${k + 1}" placeholder="${k ? 'Un altro indicatore' : 'Es. Abbiamo fatto almeno due incontri con le famiglie?'}" value="${E(x.testo)}" oninput="pnIndSet('${E(a.id)}',${k},this.value)"${dis}>${ok && L.length > 1 ? `<button class="pn-ib" type="button" aria-label="Togli l’indicatore ${k + 1}" onclick="pnIndDel('${E(a.id)}',${k})">✕</button>` : ''}</div>`).join('')}${ok && pnIndList(a).length < PN_IND_MAX ? `<div style="margin-top:6px"><button class="btn-ghost" type="button" style="min-height:36px" onclick="pnIndAdd('${E(a.id)}')">+ Aggiungi un indicatore</button></div>` : ''}</div>
     <fieldset class="pn-fs"><legend class="sh-lb">Chi</legend><div class="pn-chips">${PN_CHI.map(([k, t]) => `<label class="pn-chip sm${(a.chi || []).includes(k) ? ' on' : ''}"><input type="checkbox" ${(a.chi || []).includes(k) ? 'checked' : ''} onchange="pnChi('${E(a.id)}','${k}',this.checked);this.parentNode.classList.toggle('on',this.checked)"${disT}>${E(t)}</label>`).join('')}<label class="pn-chip sm${a.genitori ? ' on' : ''}"><input type="checkbox" ${a.genitori ? 'checked' : ''} onchange="pnAz('${E(a.id)}','genitori',this.checked);this.parentNode.classList.toggle('on',this.checked)"${disT}>Con i genitori</label></div></fieldset>
     ${(a.chi || []).includes('unita') ? `<fieldset class="pn-fs"><legend class="sh-lb">Branche coinvolte</legend><div class="pn-chips">${PN_BRANCHE.map(([k, t]) => `<label class="pn-chip sm${(a.branche || []).includes(k) ? ' on' : ''}"><input type="checkbox" ${(a.branche || []).includes(k) ? 'checked' : ''} onchange="pnAzBr('${E(a.id)}','${k}',this.checked);this.parentNode.classList.toggle('on',this.checked)"${disT}>${E(t)}</label>`).join('')}</div><div class="sh-hint" style="margin:4px 0 0">Il Piano indica le Branche; ognuna sviluppa l’azione nella propria programmazione.</div></fieldset>` : ''}
-    ${pnRefHTML(a, tutto)}</div>`;
+    ${pnRefHTML(a, tutto)}
+    ${typeof PRESP !== 'undefined' ? PRESP.html(PN.p || p, a) : ''}</div>`;
 }
 
 
