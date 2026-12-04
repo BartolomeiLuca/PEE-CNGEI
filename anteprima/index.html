@@ -9190,7 +9190,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612041930'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612042000'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -18963,6 +18963,10 @@ function figuraNuovaHome(p){
 const PN_AREE = [['educativa', 'Educativa'], ['formativa', 'Formativa'], ['gestionale', 'Gestionale'], ['sviluppo', 'Sviluppo'], ['territorio', 'Territorio']];
 const PN_ORIGINI = [['sezione', 'Progetto di Sezione'], ['clan', 'Progetto di Clan'], ['gruppo', 'Piano di Gruppo'], ['unita', 'Bisogni di un’Unità'], ['formazione', 'Piano di formazione adulti'], ['strategico', 'Piano Strategico'], ['giro', 'Ascolto del Piano'], ['proprio', 'Nostro, del Gruppo']];
 const PN_CHI = [['cdg', 'Consiglio di Gruppo'], ['cg', 'Capo Gruppo'], ['unita', 'Unità'], ['clan', 'Clan'], ['sezione', 'Sezione']];
+// Branche coinvolte (4/12): un'azione per «Unità» può indicare di quali Branche si tratta; ciascuna Branca la sviluppa nella propria programmazione
+const PN_BRANCHE = [['L', 'Lupetti e Lupette'], ['E', 'Esploratori ed Esploratrici'], ['R', 'Rover']];
+const pnChiTxt = a => { const br = (Array.isArray(a.branche) ? a.branche : []).map(b => (PN_BRANCHE.find(x => x[0] === b) || [])[1]).filter(Boolean); return (a.chi || []).map(k => k === 'unita' && br.length ? 'Unità (' + br.join(', ') + ')' : pnLab(PN_CHI, k)).join(', '); };
+window.PN_CHI = PN_CHI; window.pnChiTxt = pnChiTxt; window.pnMesi = pnMesi;
 const PN_STATI_AZ = [['da_iniziare', 'Da iniziare'], ['in_corso', 'In corso'], ['fatta', 'Fatta']];
 // ── quando si fa (27/11): mese di inizio, azione una tantum o continuativa, fine. L’anno scout va da settembre ad agosto ──
 const PN_MESI_N = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
@@ -20544,7 +20548,7 @@ window.pnSez = async function(id){
 const pnMix = (hex, t) => { const n = i => parseInt(hex.slice(i, i + 2), 16), m = c => Math.round(c + (255 - c) * t).toString(16).padStart(2, '0'); return (m(n(0)) + m(n(2)) + m(n(4))).toUpperCase(); };
 const pnHx = c => String(c).replace('#', '').toUpperCase();
 function pnQDati(){ const R = pnQRighe(true), E = pnQEv(R); return Object.assign({R}, E, {T:pnQTappe(E.M, E.N)}); }
-const pnQOrgano = a => [(a.chi || []).map(k => pnLab(PN_CHI, k)).join(', '), a.genitori ? 'con i genitori' : ''].filter(Boolean).join(' · ');
+const pnQOrgano = a => [pnChiTxt(a), a.genitori ? 'con i genitori' : ''].filter(Boolean).join(' · ');
 // la sezione orizzontale del Word: tabella colorata (chi fa cosa e quando) e timeline a celle colorate
 function pnQWordSez(){
   const D = dxLib(), p = PN.p, {R, ev, sciolte, M, N, T} = pnQDati(), oggi = giOggi().slice(0, 7), W = 14570, BLU = '2C3E7A';
@@ -20728,7 +20732,7 @@ window.pnScarica = async function(){
         const W = [2300, 1250, 1150, 1750, 900, 2288];
         ch.push(dGridTable(['Azione', 'Quando', 'Si verifica', 'Chi e referente', 'Stato', 'Indicatore'], az.map(a => [
           X(a.testo), pnQuando(a, PN.p) + (a.urgente ? '\nUrgente' : ''), (a.verifica === 'ogni' || !a.verifica ? 'Ogni anno' : 'Fine anno ' + a.verifica) + (a.step ? '\n' + (a.step === 'meta' ? 'Anche a metà anno' : 'A ogni Consiglio di Gruppo') : ''),
-          [(a.chi || []).map(k => pnLab(PN_CHI, k)).join(', '), a.genitori ? 'Con i genitori' : '', a.ref ? 'Referente: ' + X(a.ref) : ''].filter(Boolean).join('\n'), pnLab(PN_STATI_AZ, a.stato || 'da_iniziare'), X(pnIndTxt(a).join('\n'))]), W, 16, true));
+          [pnChiTxt(a), a.genitori ? 'Con i genitori' : '', a.ref ? 'Referente: ' + X(a.ref) : ''].filter(Boolean).join('\n'), pnLab(PN_STATI_AZ, a.stato || 'da_iniziare'), X(pnIndTxt(a).join('\n'))]), W, 16, true));
       }
     });
     if(d.obiettivi.length){
@@ -20877,6 +20881,7 @@ function pnAzHTML(a, j, p){
     <div><label class="sh-lb" for="pn-azk-${E(a.id)}">Controllo intermedio</label><select class="sh-in" id="pn-azk-${E(a.id)}" onchange="pnAz('${E(a.id)}','step',this.value)"${dis}>${PN_STEP.map(([k, t]) => `<option value="${k}"${(a.step || '') === k ? ' selected' : ''}>${E(t)}</option>`).join('')}</select></div>
     <div id="pn-azind-${E(a.id)}"><label class="sh-lb" for="pn-azd-${E(a.id)}">Indicatori: domande a cui si risponde sì o no</label>${pnIndList(a).map((x, k, L) => `<div style="display:flex;gap:6px;align-items:center;margin-top:${k ? 6 : 0}px"><input class="sh-in" id="pn-azd${k ? 'x' : ''}-${E(a.id)}${k ? '-' + k : ''}" maxlength="200" aria-label="Indicatore ${k + 1}" placeholder="${k ? 'Un altro indicatore' : 'Es. Abbiamo fatto almeno due incontri con le famiglie?'}" value="${E(x.testo)}" oninput="pnIndSet('${E(a.id)}',${k},this.value)"${dis}>${ok && L.length > 1 ? `<button class="pn-ib" type="button" aria-label="Togli l’indicatore ${k + 1}" onclick="pnIndDel('${E(a.id)}',${k})">✕</button>` : ''}</div>`).join('')}${ok && pnIndList(a).length < PN_IND_MAX ? `<div style="margin-top:6px"><button class="btn-ghost" type="button" style="min-height:36px" onclick="pnIndAdd('${E(a.id)}')">+ Aggiungi un indicatore</button></div>` : ''}</div>
     <fieldset class="pn-fs"><legend class="sh-lb">Chi</legend><div class="pn-chips">${PN_CHI.map(([k, t]) => `<label class="pn-chip sm${(a.chi || []).includes(k) ? ' on' : ''}"><input type="checkbox" ${(a.chi || []).includes(k) ? 'checked' : ''} onchange="pnChi('${E(a.id)}','${k}',this.checked);this.parentNode.classList.toggle('on',this.checked)"${disT}>${E(t)}</label>`).join('')}<label class="pn-chip sm${a.genitori ? ' on' : ''}"><input type="checkbox" ${a.genitori ? 'checked' : ''} onchange="pnAz('${E(a.id)}','genitori',this.checked);this.parentNode.classList.toggle('on',this.checked)"${disT}>Con i genitori</label></div></fieldset>
+    ${(a.chi || []).includes('unita') ? `<fieldset class="pn-fs"><legend class="sh-lb">Branche coinvolte</legend><div class="pn-chips">${PN_BRANCHE.map(([k, t]) => `<label class="pn-chip sm${(a.branche || []).includes(k) ? ' on' : ''}"><input type="checkbox" ${(a.branche || []).includes(k) ? 'checked' : ''} onchange="pnAzBr('${E(a.id)}','${k}',this.checked);this.parentNode.classList.toggle('on',this.checked)"${disT}>${E(t)}</label>`).join('')}</div><div class="sh-hint" style="margin:4px 0 0">Il Piano indica le Branche; ognuna sviluppa l’azione nella propria programmazione.</div></fieldset>` : ''}
     ${pnRefHTML(a, tutto)}</div>`;
 }
 
@@ -20938,7 +20943,7 @@ function pnQCorpo(){
     h += `<tbody class="pn-qo" style="--c:${c[0]};--p:${c[1]}"><tr class="pn-qoh"><th scope="colgroup" colspan="6"><span class="pn-qn">${i + 1}</span><a href="#pn-ob-${E(o.id)}" onclick="pnVai('${E(o.id)}');return false">${E(o.testo || '(senza testo)')}</a><span class="pn-qar">${(o.aree || []).map(pnAreaChip).join('')}${o.ricadute ? '<span class="pn-ac" style="--c:#6B6B64;--p:#F0F0EA">Ricadute educative</span>' : ''}</span></th></tr>`;
     if(!az.length) h += `<tr class="pn-qa"><td colspan="6"><span class="pn-no">Nessuna azione ancora.</span></td></tr>`;
     az.forEach(a => {
-      const st = PN_ST_SEG[a.stato || 'da_iniziare'] || PN_ST_SEG.da_iniziare, organo = [(a.chi || []).map(k => pnLab(PN_CHI, k)).join(', '), a.genitori ? 'con i genitori' : ''].filter(Boolean).join(' · ');
+      const st = PN_ST_SEG[a.stato || 'da_iniziare'] || PN_ST_SEG.da_iniziare, organo = [pnChiTxt(a), a.genitori ? 'con i genitori' : ''].filter(Boolean).join(' · ');
       h += `<tr class="pn-qa${a.stato === 'fatta' ? ' fatta' : ''}"><td data-l="Azione"><a href="#pn-az-${E(a.id)}" onclick="pnVaiAz('${E(a.id)}');return false">${E(a.testo || '(senza testo)')}</a>${a.urgente ? ' <span class="pn-urg">★ Urgente</span>' : ''}</td>
         <td data-l="Referente">${(a.ref || '').trim() ? E(a.ref) : '<span class="pn-no">—</span>'}</td>
         <td data-l="Organo">${organo ? E(organo) : '<span class="pn-no">—</span>'}</td>
@@ -21591,7 +21596,7 @@ function pnPercCgUno(x){
   const ob = o => !o ? '<p class="sh-hint" style="margin:0">Obiettivo non ancora scelto.</p>' : `<p style="margin:0"><b>Obiettivo${o.ent ? ' · ' + E(o.ent) : ''}:</b> ${E(o.testo)}</p>${L(o.idr).length ? `<div class="sh-hint" style="margin:6px 0 0"><b>Indicatori di Risultato</b></div><ul class="pn-ul">${L(o.idr).map(i => `<li>${E(i.testo)}${i.data ? ` <span class="sh-hint">(verifica entro ${E(dm(i.data))})</span>` : ''}</li>`).join('')}</ul>` : ''}`;
   const att = L(x.e.attivita).map((a, i) => { const bs = L(a.rivolta).map(b => br[b]).filter(Boolean);
     return `<details class="pn-det"><summary>Attività ${i + 1}: ${E(a.titolo || 'senza titolo')}${bs.length ? ' · ' + E(bs.join(', ')) : ''}${a.dal ? ' · dal ' + E(dm(a.dal)) : ''}</summary>
-      ${bs.length ? riga('Rivolta a', bs.join(', ') + (a.sinc ? ' (momento sincrono)' : '')) : ''}${riga('Persone coinvolte', a.persone)}${rb('Strumenti del Metodo', Object.keys(br).filter(b => L(a.strum && a.strum[b]).length).map(b => `<div><b>${E(br[b])}:</b> ${E(a.strum[b].join(', '))}</div>`).join(''))}${riga('Lancio', a.lancio)}${riga('Sviluppo', a.sviluppo)}${riga('Conclusione', a.conclusione)}${L(a.rielTipo).length ? riga('Rielaborazione', a.rielTipo.join(', ')) : ''}${rb('Come la rielabora ogni Branca', bl(a.riel))}${rb('Obiettivo specifico per l’Unità', bl(a.obU))}</details>`; }).join('');
+      ${bs.length ? riga('Rivolta a', bs.join(', ') + (a.sinc ? ' (momento sincrono)' : '')) : ''}${riga('Persone coinvolte', a.persone)}${L(a.chi).length ? riga('Chi (nel Piano)', pnChiTxt({chi:a.chi, branche:a.rivolta})) : ''}${riga('Referente', a.ref)}${L(a.ind).length ? rb('Indicatori', `<ul class="pn-ul">${L(a.ind).map(i => `<li>${E(i)}</li>`).join('')}</ul>`) : ''}${rb('Strumenti del Metodo', Object.keys(br).filter(b => L(a.strum && a.strum[b]).length).map(b => `<div><b>${E(br[b])}:</b> ${E(a.strum[b].join(', '))}</div>`).join(''))}${riga('Lancio', a.lancio)}${riga('Sviluppo', a.sviluppo)}${riga('Conclusione', a.conclusione)}${L(a.rielTipo).length ? riga('Rielaborazione', a.rielTipo.join(', ')) : ''}${rb('Come la rielabora ogni Branca', bl(a.riel))}${rb('Obiettivo specifico per l’Unità', bl(a.obU))}</details>`; }).join('');
   const azi = L(x.a.azioni).map((z, i) => { const bs = L(z.rivolta).map(b => br[b]).filter(Boolean); const kind = {edu:'attività educativa', form:'attività formativa'}[z.kind] || 'azione semplice';
     return `<details class="pn-det"><summary>Azione ${i + 1}: ${E(z.testo || 'senza testo')} · ${E(kind)}${z.dal ? ' · dal ' + E(dm(z.dal)) : ''}${z.al ? ' al ' + E(dm(z.al)) : ''}</summary>
       ${riga('Persone coinvolte', z.persone)}${bs.length ? riga('Rivolta a', bs.join(', ')) : ''}${z.kind ? riga('Lancio', z.tr && z.tr.lancio) + riga('Sviluppo', z.tr && z.tr.sviluppo) + riga('Conclusione', z.tr && z.tr.conclusione) : ''}${z.kind === 'form' && z.f ? riga('A cosa serve', z.f.scopo) + riga('Per chi', z.f.gruppo) + riga('Durata (minuti)', z.f.dur) + riga('Materiali', z.f.mat) + riga('Attenzioni', z.f.att) : ''}</details>`; }).join('');
@@ -21688,7 +21693,9 @@ window.pnIndDel = function(id, k){ const a = PN.d.azioni.find(x => x.id === id);
 window.pnIdrSet = function(oid, iid, k, v){ if(!pnTutto()) return; const o = PN.d.obiettivi.find(x => x.id === oid); if(!o) return; const i = (o.idr || []).find(x => x.id === iid); if(!i) return; i[k] = k === 'testo' ? String(v).slice(0, 300) : String(v); pnTouch(); pnRefresh(); };
 window.pnIdrAdd = function(oid){ if(!pnTutto()) return; const o = PN.d.obiettivi.find(x => x.id === oid); if(!o) return; o.idr = Array.isArray(o.idr) ? o.idr : []; o.idr.forEach(x => { if(x && !x.id) x.id = pnUid(); }); if(o.idr.length >= PN_IDR_MAX) return; o.idr.push({id:pnUid(), testo:'', data:''}); pnTouch(); pnRender(); const f = $('pn-idrt-' + oid + '-' + (o.idr.length - 1)); if(f){ f.focus(); f.scrollIntoView({block:'center'}); } };
 window.pnIdrDel = function(oid, iid){ if(!pnTutto()) return; const o = PN.d.obiettivi.find(x => x.id === oid); if(!o) return; const i = (o.idr || []).find(x => x.id === iid); if(i && (i.testo || '').trim() && !confirm('Togliere questo Indicatore di Risultato?')) return; o.idr = (o.idr || []).filter(x => x.id !== iid); pnTouch(); pnRender(); };
-window.pnChi = function(id, k, on){ const a = PN.d.azioni.find(x => x.id === id); if(!a || !pnTutto()) return; const s = new Set(a.chi || []); on ? s.add(k) : s.delete(k); a.chi = PN_CHI.map(x => x[0]).filter(x => s.has(x)); pnTouch(); };
+window.pnChi = function(id, k, on){ const a = PN.d.azioni.find(x => x.id === id); if(!a || !pnTutto()) return; const s = new Set(a.chi || []); on ? s.add(k) : s.delete(k); a.chi = PN_CHI.map(x => x[0]).filter(x => s.has(x)); pnTouch();
+  if(k === 'unita'){ const el = $('pn-az-' + id); if(el && PN.p){ const lista = PN.d.azioni.filter(x => x.ob === a.ob); el.outerHTML = pnAzHTML(a, Math.max(0, lista.indexOf(a)), PN.p); } } };
+window.pnAzBr = function(id, k, on){ const a = PN.d.azioni.find(x => x.id === id); if(!a || !pnTutto()) return; const s = new Set(Array.isArray(a.branche) ? a.branche : []); on ? s.add(k) : s.delete(k); a.branche = PN_BRANCHE.map(x => x[0]).filter(x => s.has(x)); pnTouch(); };
 window.pnAzDel = function(id){ if(!pnTutto()) return; const a = PN.d.azioni.find(x => x.id === id); if(a && (a.testo || '').trim() && !confirm('Eliminare questa azione?')) return; PN.d.azioni = PN.d.azioni.filter(x => x.id !== id); pnTouch(); pnRender(); };
 window.pnSpAdd = function(){ if(!pnTutto()) return; const s = {id:pnUid(), da:'', testo:''}; PN.d.spunti.push(s); pnTouch(); pnRender(); const f = $('pn-spd-' + s.id); if(f) f.focus(); };
 window.pnSp = function(id, k, v){ const s = PN.d.spunti.find(x => x.id === id); if(!s || !pnTutto()) return; s[k] = v; pnTouch(); };
@@ -24476,6 +24483,7 @@ function cgRiga(k, r){ return (cg2().analisi[r]) || {pos:'', nec:''}; }
 // necessità scelte per la Minima Entità (solo quelle che hanno davvero un testo)
 function cgNecScelte(k){ const sc = (cg2().scelte[k] || {}).nec || []; return cgEnt(k).righe.map(x => x[0]).filter(r => sc.includes(r) && cgT(cgRiga(k, r).nec)); }
 function cgRe(v){ const y = window.scrollY; shPP(v); try{ window.scrollTo(0, y); }catch(e){} }
+window.cgRe = cgRe;   // serve ai gestori inline (es. data di un Indicatore nella Sezione 2): prima mancava e dava un errore dopo il salvataggio
 function cgEntStato1(k){
   const e = cgEnt(k), c = cg2(); const rr = e.righe.map(x => cgRiga(k, x[0]));
   const pos = rr.some(x => cgT(x.pos)), nec = rr.some(x => cgT(x.nec));
@@ -24612,7 +24620,7 @@ window.cgPianoElenco = async function(){
 // copia ridotta di un obiettivo del Piano dentro il PP: testo, aree e la sola definizione degli Indicatori di Risultato (mai esiti né verifiche)
 function cgPnSnap(o){ return {id:o.id, testo:String(o.testo || ''), aree:Array.isArray(o.aree) ? o.aree.slice() : [], idr:(Array.isArray(o.idr) ? o.idr : []).filter(x => x && typeof x === 'object' && String(x.testo || '').trim()).map(x => ({id:String(x.id || ''), testo:String(x.testo), data:/^\d{4}-\d{2}-\d{2}$/.test(x.data || '') ? x.data : ''}))}; }
 // copia ridotta di un'azione del Piano: testo e indicatori (mai stato, esiti o verifiche)
-function cgPnAzSnap(a){ const L = Array.isArray(a.indicatori) && a.indicatori.length ? a.indicatori.map(x => x && x.testo) : (a.indicatore ? [a.indicatore] : []); return {id:String(a.id || ''), ob:String(a.ob || ''), testo:String(a.testo || ''), ind:L.map(x => String(x == null ? '' : x).trim()).filter(Boolean), mese:String(a.mese || '')}; }
+function cgPnAzSnap(a){ const L = Array.isArray(a.indicatori) && a.indicatori.length ? a.indicatori.map(x => x && x.testo) : (a.indicatore ? [a.indicatore] : []); return {id:String(a.id || ''), ob:String(a.ob || ''), testo:String(a.testo || ''), ind:L.map(x => String(x == null ? '' : x).trim()).filter(Boolean), mese:String(a.mese || ''), chi:(Array.isArray(a.chi) ? a.chi : []).filter(x => typeof x === 'string'), br:(Array.isArray(a.branche) ? a.branche : []).filter(x => typeof x === 'string'), ref:String(a.ref || '')}; }
 const cgIdrKey = t => String(t || '').trim().toLowerCase().replace(/\s+/g, ' ');
 window.cgPianoLink = async function(id){
   if(!id || CG_PN.busy) return; CG_PN.busy = true; cgPnMsg('Leggo il Piano…');
@@ -24641,6 +24649,9 @@ window.cgPianoAgg = async function(){
       if(!n){ if(v) P.cambi.push({q:quando, t:'aztolta', ob:z.id, prima:v.testo, dopo:'', visto:false}); return; }
       if(v && (v.testo !== n.testo || JSON.stringify(v.ind.map(cgIdrKey)) !== JSON.stringify(n.ind.map(cgIdrKey)))) P.cambi.push({q:quando, t:'az', ob:z.id, prima:v.testo, dopo:n.testo, visto:false});
       z.testo = n.testo; });
+    cgPerc()[0].attivita.forEach(z => { if(!z.pdgAz) return; const v = vecchieAz && vecchieAz.find(x => x.id === z.pdgAz), n = nuoveAz.find(x => x.id === z.pdgAz);
+      if(!n){ if(v) P.cambi.push({q:quando, t:'attolta', ob:z.id, prima:v.testo, dopo:'', visto:false}); return; }
+      if(v && JSON.stringify([v.testo, v.ind.map(cgIdrKey), v.chi, v.br, v.ref, v.mese]) !== JSON.stringify([n.testo, n.ind.map(cgIdrKey), n.chi, n.br, n.ref, n.mese])) P.cambi.push({q:quando, t:'att', ob:z.id, prima:v.testo, dopo:n.testo, visto:false}); });
     P.azioni = nuoveAz; cgPercSync(P, p);
     if((p.stato || 'bozza') !== P.stato){ P.cambi.push({q:quando, t:'stato', ob:'', prima:CG_STATI_P[P.stato] || P.stato, dopo:CG_STATI_P[p.stato] || p.stato, visto:false}); }
     P.obiettivi = nuovi; P.stato = p.stato || 'bozza'; P.titolo = p.titolo || P.titolo; P.letto = quando; saveDataDebounced(); cgPnMsg('');
@@ -24687,7 +24698,7 @@ function cgIdrPianoBoxHTML(o){
   const b2 = d.porta.length ? (P.stato === 'bozza' ? `<button type="button" class="btn-ghost" style="min-height:40px" onclick="cgIdrNelPiano('${o.id}')">Porta nel Piano (${d.porta.length})</button>` : `<span style="font-size:12px;color:#8a5a00">Il Piano non è più una bozza: i tuoi Indicatori in più vanno proposti al Consiglio di Gruppo.</span>`) : '';
   return `<div style="border:1px dashed #B9B9AE;border-radius:10px;padding:8px 10px;margin-top:10px;background:#fff"><div style="font-weight:800;font-size:12.5px">Indicatori di Risultato nel Piano</div>${lista}${b1 || b2 ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${b1}${b2}</div>` : ''}</div>`;
 }
-window.cgPianoScolla = function(){ const P = cgPiano(); if(!confirm('Scollegare il Piano? Gli Obiettivi restano scritti ma tornano proposte.')) return; cg2().obiettivi.forEach(o => { o.pdg = ''; }); cgPerc()[1].azioni.forEach(z => { z.pdgAz = ''; }); cg2().piano = {id:'', obiettivi:[], azioni:[], cambi:[]}; delete cg2().vetrina; saveDataDebounced(); cgRe('2'); };
+window.cgPianoScolla = function(){ const P = cgPiano(); if(!confirm('Scollegare il Piano? Gli Obiettivi restano scritti ma tornano proposte.')) return; cg2().obiettivi.forEach(o => { o.pdg = ''; }); cgPerc()[1].azioni.forEach(z => { z.pdgAz = ''; }); cgPerc()[0].attivita.forEach(z => { z.pdgAz = ''; }); cg2().piano = {id:'', obiettivi:[], azioni:[], cambi:[]}; delete cg2().vetrina; saveDataDebounced(); cgRe('2'); };
 window.cgCambiVisti = function(){ cgPiano().cambi.forEach(x => { x.visto = true; }); saveDataDebounced(); cgRe('2'); };
 window.cgAnnoConferma = function(){ const y = cgAnnoCorr(); cg2().obiettivi.forEach(o => { if(!Array.isArray(o.anni)) o.anni = []; if(cgT(o.testo) && !o.anni.includes(y)) o.anni.push(y); }); saveDataDebounced(); cgRe('2'); };
 function cgPianoBoxHTML(){
@@ -24700,7 +24711,7 @@ function cgPianoBoxHTML(){
   else { const L = CG_PN.elenco;
     pn = `<div style="margin-top:10px">${L && L.length ? `<label class="cl-lb" style="margin-top:0">Quale Piano di Gruppo?</label><select class="cl-in cg-sel" id="cg-pn-sel" aria-label="Piano di Gruppo da collegare">${L.map(x => `<option value="${esc(x.id)}">${esc(x.titolo || 'Piano di Gruppo')} · ${esc(String(x.anno_inizio || ''))} · ${esc(CG_STATI_P[x.stato] || x.stato || '')}</option>`).join('')}</select><div style="margin-top:8px"><button type="button" class="btn-primary" style="min-height:40px" onclick="cgPianoLink(document.getElementById('cg-pn-sel').value)">Collega questo Piano</button></div>` : `<button type="button" class="btn-primary" style="min-height:40px" onclick="cgPianoElenco()">Collega il Piano di Gruppo</button><div style="font-size:12px;color:#5f5f58;margin-top:4px">Senza Piano collegato puoi scrivere lo stesso: gli Obiettivi restano proposte da portare al Consiglio di Gruppo.</div>`}</div>`; }
   const cambi = P.cambi.filter(x => !x.visto);
-  const cb = cambi.length ? `<div style="border:1px solid #E0B25C;background:#FFF8E6;border-radius:10px;padding:10px 12px;margin-top:10px"><div style="font-weight:800;font-size:13px">Il Piano è cambiato</div><ul style="margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.45">${cambi.map(x => x.t === 'stato' ? `<li>Stato del Piano: da ${esc(x.prima)} a ${esc(x.dopo)}</li>` : x.t === 'tolto' ? `<li>Un Obiettivo collegato è stato tolto dal Piano: «${esc((x.prima || '').slice(0, 90))}»</li>` : x.t === 'az' ? `<li>Un’azione presa dal Piano è cambiata: «${esc((x.prima || '').slice(0, 60))}» → «${esc((x.dopo || '').slice(0, 60))}»</li>` : x.t === 'aztolta' ? `<li>Un’azione presa dal Piano non c’è più: «${esc((x.prima || '').slice(0, 90))}»</li>` : x.t === 'idr' ? `<li>Gli Indicatori di Risultato di un Obiettivo collegato sono cambiati nel Piano (da ${esc(x.prima)} a ${esc(x.dopo)})</li>` : `<li>Obiettivo modificato: «${esc((x.prima || '').slice(0, 60))}» → «${esc((x.dopo || '').slice(0, 60))}»</li>`).join('')}</ul><div style="font-size:12px;color:#5f5f58;margin-top:6px">Se hai già inviato il PP, avvisa il Tutor di ciò che è cambiato.</div><div style="margin-top:6px"><button type="button" class="btn-ghost" style="min-height:36px" onclick="cgCambiVisti()">Ho visto</button></div></div>` : '';
+  const cb = cambi.length ? `<div style="border:1px solid #E0B25C;background:#FFF8E6;border-radius:10px;padding:10px 12px;margin-top:10px"><div style="font-weight:800;font-size:13px">Il Piano è cambiato</div><ul style="margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.45">${cambi.map(x => x.t === 'stato' ? `<li>Stato del Piano: da ${esc(x.prima)} a ${esc(x.dopo)}</li>` : x.t === 'tolto' ? `<li>Un Obiettivo collegato è stato tolto dal Piano: «${esc((x.prima || '').slice(0, 90))}»</li>` : x.t === 'az' ? `<li>Un’azione presa dal Piano è cambiata: «${esc((x.prima || '').slice(0, 60))}» → «${esc((x.dopo || '').slice(0, 60))}»</li>` : x.t === 'aztolta' ? `<li>Un’azione presa dal Piano non c’è più: «${esc((x.prima || '').slice(0, 90))}»</li>` : x.t === 'attolta' ? `<li>Un’azione del Piano collegata a una tua attività non c’è più: «${esc((x.prima || '').slice(0, 90))}»</li>` : x.t === 'att' ? `<li>Un’azione del Piano collegata a una tua attività è cambiata (testo, chi, referente, indicatori o mese): «${esc((x.dopo || x.prima || '').slice(0, 70))}»</li>` : x.t === 'idr' ? `<li>Gli Indicatori di Risultato di un Obiettivo collegato sono cambiati nel Piano (da ${esc(x.prima)} a ${esc(x.dopo)})</li>` : `<li>Obiettivo modificato: «${esc((x.prima || '').slice(0, 60))}» → «${esc((x.dopo || '').slice(0, 60))}»</li>`).join('')}</ul><div style="font-size:12px;color:#5f5f58;margin-top:6px">Se hai già inviato il PP, avvisa il Tutor di ciò che è cambiato.</div><div style="margin-top:6px"><button type="button" class="btn-ghost" style="min-height:36px" onclick="cgCambiVisti()">Ho visto</button></div></div>` : '';
   return `<div class="sh-card2" style="margin-bottom:12px"><h3 style="margin:0 0 4px">Il Piano di Gruppo</h3><div class="sub" style="font-size:12.5px;color:#3D3D38;line-height:1.5">Gli Obiettivi del tuo PP sono quelli del Piano: il Piano recepisce il PP e viceversa. Il tuo contributo personale sta nell’analisi, nelle azioni e nel ruolo che hai avuto come Capo Gruppo nell’anno.</div><div style="margin-top:8px"><div style="font-weight:800;font-size:13px">Come lavori sul Piano</div>${rd('costruisco', 'Costruisco il Piano con il Consiglio di Gruppo', 'La tua analisi (Sezione 1) alimenta il Piano; gli Obiettivi che emergono diventano anche i tuoi.')}${rd('inEssere', 'Lavoro su un Piano già in essere', 'Leggi il Piano, fai la tua analisi di ingresso e scegli tra i suoi obiettivi annuali.')}${modo ? '' : '<div style="font-size:11.5px;color:#8a5a00">Scegli una delle due: serve a capire come leggere il tuo lavoro.</div>'}</div>${tardi}${pn}<div id="cg-pn-msg" role="status" style="font-size:12px;color:#8a5a00;margin-top:6px">${esc(CG_PN.msg || '')}</div>${cb}</div>`;
 }
 function cgAnnoBannerHTML(){
@@ -24755,7 +24766,7 @@ const CG_CAR_L = {nuova:'Nuova', stimolante:'Stimolante', progressiva:'Progressi
 const CG_OPEN = window.CG_OPEN = {};
 function cgBrN(b){ return (CG_BR.find(x => x[0] === b) || [b, b])[1]; }
 function cgBrOrd(a){ return CG_BR.map(x => x[0]).filter(b => (a || []).includes(b)); }
-function cgAttNuova(){ return {id:cgId(), titolo:'', rivolta:[], sinc:false, dal:'', persone:'', strum:{L:[], E:[], R:[]}, lancio:'', sviluppo:'', conclusione:'', rielTipo:[], riel:{L:'', E:'', R:''}, obU:{L:'', E:'', R:''}, verifica:''}; }
+function cgAttNuova(){ return {id:cgId(), titolo:'', rivolta:[], sinc:false, dal:'', persone:'', strum:{L:[], E:[], R:[]}, lancio:'', sviluppo:'', conclusione:'', rielTipo:[], riel:{L:'', E:'', R:''}, obU:{L:'', E:'', R:''}, verifica:'', chi:[], ref:'', ind:[], pdgAz:''}; }
 function cgAzNuova(){ return {id:cgId(), pdgAz:'', testo:'', kind:'', dal:'', al:'', persone:'', rivolta:[], tr:{lancio:'', sviluppo:'', conclusione:''}, f:{scopo:'', gruppo:'', dur:'', mat:'', att:''}}; }
 function cgStr(x){ return typeof x === 'string' ? x : (x == null ? '' : String(x)); }
 function cgNormAtt(a){ const n = cgAttNuova(); Object.keys(n).forEach(k => { if(a[k] === undefined || a[k] === null) a[k] = n[k]; });
@@ -24763,7 +24774,7 @@ function cgNormAtt(a){ const n = cgAttNuova(); Object.keys(n).forEach(k => { if(
   if(!Array.isArray(a.rivolta)) a.rivolta = []; if(!Array.isArray(a.rielTipo)) a.rielTipo = [];
   if(!a.strum || typeof a.strum !== 'object') a.strum = {}; ['L', 'E', 'R'].forEach(b => { if(!Array.isArray(a.strum[b])) a.strum[b] = []; });
   if(!a.riel || typeof a.riel !== 'object') a.riel = {}; ['L', 'E', 'R'].forEach(b => { a.riel[b] = cgStr(a.riel[b]); });
-  if(!a.obU || typeof a.obU !== 'object') a.obU = {}; ['L', 'E', 'R'].forEach(b => { a.obU[b] = cgStr(a.obU[b]); }); a.sinc = !!a.sinc; return a; }
+  if(!a.obU || typeof a.obU !== 'object') a.obU = {}; ['L', 'E', 'R'].forEach(b => { a.obU[b] = cgStr(a.obU[b]); }); a.sinc = !!a.sinc; if(!Array.isArray(a.chi)) a.chi = []; a.chi = a.chi.filter(x => PN_CHI.some(q => q[0] === x)); a.ref = cgStr(a.ref); a.pdgAz = cgStr(a.pdgAz); a.ind = Array.isArray(a.ind) ? a.ind.map(cgStr).slice(0, 6) : []; return a; }
 function cgNormAz(z){ const n = cgAzNuova(); Object.keys(n).forEach(k => { if(z[k] === undefined || z[k] === null) z[k] = n[k]; });
   ['testo', 'kind', 'dal', 'al', 'persone', 'pdgAz'].forEach(k => { z[k] = cgStr(z[k]); }); if(!Array.isArray(z.rivolta)) z.rivolta = [];
   if(!z.tr || typeof z.tr !== 'object') z.tr = {}; ['lancio', 'sviluppo', 'conclusione'].forEach(k => { z.tr[k] = cgStr(z.tr[k]); });
@@ -24838,8 +24849,90 @@ function cgAttHTML(a, n){
     ${cgTa('Conclusione', a.conclusione, `cgAttSet.bind(null,'${a.id}','conclusione')`, 3, 'Come si chiude e come si porta a casa quello che è successo')}
     ${riel}
     <label class="cl-lb">Come capirai che ha funzionato (esito)</label><input class="cl-in" maxlength="240" value="${esc(a.verifica)}" aria-label="Esito atteso" oninput="cgAttSet('${a.id}','verifica',this.value)">
+    ${cgAttPianoHTML(a)}
     <div style="margin-top:10px"><button type="button" class="btn-ghost" style="min-height:38px" onclick="cgAttDel('${a.id}')">Togli questa attività</button></div></details>`;
 }
+// «Nel Piano di Gruppo» (4/12): chi, referente e indicatori dell'attività; si portano nel Piano con «Porta nel Piano» (lì servono referente e almeno un indicatore)
+const cgAttDi = id => cgPerc()[0].attivita.find(x => x.id === id) || null;
+function cgChiTxt(chi, br){ const bn = (br || []).map(cgBrN); return (chi || []).map(k => k === 'unita' && bn.length ? 'Unità (' + bn.join(', ') + ')' : (PN_CHI.find(q => q[0] === k) || [k, k])[1]).join(', '); }
+function cgAttPianoHTML(a){
+  const E = esc, id = a.id, pa = cgPnAzDi(a);
+  const wrap = h => `<div style="border:1px dashed #B9B9AE;border-radius:10px;padding:8px 10px;margin-top:12px;background:#fff" id="cg-attpn-${id}"><div style="font-weight:800;font-size:12.5px">Nel Piano di Gruppo</div>${h}</div>`;
+  if(a.pdgAz && pa) return wrap(`<div style="font-size:12.5px;line-height:1.45;margin-top:4px">Collegata all’azione del Piano: «${E(pa.testo)}»${pa.mese ? ' · ' + E(cgPnMese(pa.mese)) : ''}</div>
+    ${pa.chi.length ? `<div style="font-size:12.5px;margin-top:4px"><b>Chi:</b> ${E(cgChiTxt(pa.chi, pa.br))}</div>` : ''}${pa.ref ? `<div style="font-size:12.5px;margin-top:2px"><b>Referente:</b> ${E(pa.ref)}</div>` : ''}
+    <div style="font-size:12.5px;margin-top:4px"><b>Indicatori (dal Piano)</b></div>${cgIndLista(pa.ind)}
+    <div style="font-size:11.5px;color:#5f5f58;margin-top:6px">Chi, referente e indicatori si cambiano nel Piano. Il titolo e il resto dell’attività sono tuoi.</div>
+    <div style="margin-top:6px"><button type="button" class="btn-ghost" style="min-height:34px" onclick="cgAttScolla('${id}')">Scollega dal Piano</button></div>`);
+  if(a.pdgAz) return wrap(`<div style="font-size:12px;color:#8a5a00;margin-top:4px;line-height:1.45">Questa attività era collegata a un’azione che nel Piano non c’è più (o il Piano non è aggiornato). Resta scritta come tua. <button type="button" class="btn-ghost" style="min-height:32px" onclick="cgAttScolla('${id}')">Tienila come attività mia</button></div>`);
+  const inds = a.ind.length ? a.ind : [''];
+  return wrap(`<div style="font-size:12px;color:#5f5f58;margin-top:2px;line-height:1.45">Facoltativo finché non la porti nel Piano di Gruppo: lì servono un referente e almeno un indicatore, a cui si risponde con un sì o con un no.</div>
+    <label class="cl-lb">Chi</label><div style="display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:4px">${PN_CHI.map(([k, t]) => `<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" ${a.chi.includes(k) ? 'checked' : ''} onchange="cgAttChi('${id}','${k}',this.checked)">${E(t)}</label>`).join('')}</div>
+    <label class="cl-lb">Referente (una persona)</label><input class="cl-in" maxlength="80" list="cg-ref-dl-${id}" value="${E(a.ref)}" aria-label="Referente" placeholder="Nome e cognome" oninput="cgAttRef('${id}',this.value)"><datalist id="cg-ref-dl-${id}">${cgNomiRef().map(n => `<option value="${E(n)}">`).join('')}</datalist>
+    <label class="cl-lb">Indicatori (domande a cui si risponde sì o no)</label>${inds.map((t, k) => `<div style="display:flex;gap:6px;align-items:center;margin-top:${k ? 6 : 0}px"><input class="cl-in" style="margin:0" maxlength="200" value="${E(t)}" aria-label="Indicatore ${k + 1}" placeholder="${k ? 'Un altro indicatore' : 'Es. Tutte le Unità hanno svolto l’attività entro marzo?'}" oninput="cgAttInd('${id}',${k},this.value)">${inds.length > 1 ? `<button type="button" class="btn-ghost" style="min-height:36px" aria-label="Togli l’indicatore ${k + 1}" onclick="cgAttIndDel('${id}',${k})">✕</button>` : ''}</div>`).join('')}
+    ${inds.length < 6 ? `<div style="margin-top:6px"><button type="button" class="btn-ghost" style="min-height:34px" onclick="cgAttIndAdd('${id}')">+ Un altro indicatore</button></div>` : ''}
+    <div style="margin-top:10px"><button type="button" class="btn-primary" style="min-height:40px" onclick="cgPortaApri('${id}')">Porta nel Piano…</button></div>${cgPortaHTML(a)}`);
+}
+const cgPnUid = () => 'x' + Math.random().toString(36).slice(2, 9);
+function cgNomiRef(){ const n = []; try{ const m = typeof clMyName === 'function' ? clMyName() : ''; if(m) n.push(m); const pn = scheda.pp && scheda.pp.nome; if(pn && !n.includes(pn)) n.push(pn); }catch(e){} return n; }
+// «Porta nel Piano»: un'azione del Piano nasce dall'attività, con referente e indicatore obbligatori solo qui (nel PP restano liberi)
+const CG_PORTA = {id:'', testo:'', msg:'', busy:false};
+function cgPortaBlocchi(a){
+  const P = cgPiano(), o = cgPercObj(cgPerc()[0]), b = [];
+  if(!P.id) b.push('Collega il Piano di Gruppo nella Sezione 2.');
+  else if(!o || !o.pdg) b.push('L’Obiettivo di questo percorso non è collegato a un Obiettivo del Piano (Sezione 2): l’azione non saprebbe a cosa serve.');
+  if(!cgT(CG_PORTA.testo)) b.push('Scrivi il testo dell’azione come lo leggerà il Piano.');
+  if(!cgT(a.ref)) b.push('Manca il referente: una persona sola, che risponde dell’azione.');
+  if(!a.ind.some(cgT)) b.push('Manca almeno un indicatore: una domanda a cui si risponde sì o no.');
+  return b;
+}
+function cgPortaHTML(a){
+  if(CG_PORTA.id !== a.id) return '';
+  const E = esc, b = cgPortaBlocchi(a), br = cgBrOrd(a.rivolta);
+  const chi = a.chi.slice(); if(br.length && !chi.includes('unita')) chi.push('unita');
+  const mese = /^(\d{4}-\d{2})/.exec(a.dal || '');
+  return `<div id="cg-porta" style="border:1.5px solid #1B5E42;border-radius:10px;padding:10px 12px;margin-top:10px;background:#F3FAF6"><div style="font-weight:800;font-size:13px">Cosa arriva nel Piano</div>
+    <label class="cl-lb">Testo dell’azione nel Piano</label><input class="cl-in" maxlength="300" value="${E(CG_PORTA.testo)}" aria-label="Testo dell’azione nel Piano" oninput="cgPortaTesto(this.value)">
+    <div style="font-size:12.5px;line-height:1.5;margin-top:8px"><b>Chi:</b> ${chi.length ? E(cgChiTxt(chi, br)) : '—'}<br><b>Referente:</b> ${E(a.ref) || '—'}<br><b>Mese:</b> ${mese ? E(cgPnMese(mese[1])) : 'nessuno (lo scegli nel Piano)'}<br><b>Indicatori:</b></div>${cgIndLista(a.ind.filter(cgT))}
+    ${b.length ? `<ul style="margin:8px 0 0 18px;padding:0;font-size:12.5px;line-height:1.45;color:#8a5a00">${b.map(x => `<li>${E(x)}</li>`).join('')}</ul>` : ''}
+    <div id="cg-porta-msg" role="status" style="font-size:12.5px;margin-top:6px;color:#8a5a00">${E(CG_PORTA.msg)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn-primary" style="min-height:40px" ${b.length || CG_PORTA.busy ? 'disabled' : ''} onclick="cgPortaVai('${a.id}')">Porta nel Piano</button><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgPortaChiudi()">Annulla</button></div>
+    <div style="font-size:11.5px;color:#5f5f58;margin-top:6px">Il Piano è in bozza e tu sei titolare o co-titolare: altrimenti non si può. Dopo, l’azione è del Piano: chi, referente e indicatori si cambiano lì.</div></div>`;
+}
+window.cgPortaApri = function(id){ const a = cgAttDi(id); if(!a) return; CG_PORTA.id = id; CG_PORTA.testo = cgStr(a.titolo).trim(); CG_PORTA.msg = ''; CG_PORTA.busy = false; CG_OPEN[id] = true; cgRe('3'); };
+window.cgPortaChiudi = function(){ CG_PORTA.id = ''; CG_PORTA.msg = ''; cgRe('3'); };
+window.cgPortaTesto = function(v){ CG_PORTA.testo = String(v).slice(0, 300); };
+function cgPortaMsg(t){ CG_PORTA.msg = t || ''; const e = document.getElementById('cg-porta-msg'); if(e) e.textContent = CG_PORTA.msg; }
+window.cgPortaVai = async function(id){
+  const a = cgAttDi(id); const P = cgPiano(); if(!a || CG_PORTA.id !== id || CG_PORTA.busy || CG_PN.busy) return;
+  const bl = cgPortaBlocchi(a); if(bl.length){ cgPortaMsg(bl[0]); return; }
+  const o = cgPercObj(cgPerc()[0]);
+  CG_PORTA.busy = true; CG_PN.busy = true; cgPortaMsg('Porto l’azione nel Piano…');
+  try{
+    const p = await PIANI.apri(P.id); if(!p) throw new Error('Il Piano non è più raggiungibile.');
+    if(p.tipo && p.tipo !== 'gruppo') throw new Error('Questo non è un Piano di Gruppo.');
+    if((p.stato || 'bozza') !== 'bozza') throw new Error('Il Piano è già ' + (CG_STATI_P[p.stato] || p.stato) + ': le azioni nuove vanno proposte al Consiglio di Gruppo.');
+    if(!(p.ruolo === 'titolare' || p.ruolo === 'cotitolare')) throw new Error('Non hai il permesso di modificare questo Piano: proponi l’azione al titolare.');
+    const data = JSON.parse(JSON.stringify(p.data || {})); if(!Array.isArray(data.azioni)) data.azioni = [];
+    if(!(data.obiettivi || []).some(x => x.id === o.pdg)) throw new Error('Questo Obiettivo non c’è più nel Piano: aggiorna dal Piano e ricollegalo.');
+    const br = cgBrOrd(a.rivolta); const chi = a.chi.slice(); if(br.length && !chi.includes('unita')) chi.push('unita');
+    const ind = a.ind.map(x => cgStr(x).trim()).filter(Boolean).slice(0, 6);
+    const m = /^(\d{4}-\d{2})/.exec(a.dal || ''); const mm = m ? pnMesi(p).find(x => x.k === m[1]) : null;
+    const nuova = {id:cgPnUid(), ob:o.pdg, testo:CG_PORTA.testo.trim().slice(0, 300), inizio:mm ? mm.anno : 1, verifica:'ogni', indicatore:ind[0], indicatori:ind.map(t => ({id:cgPnUid(), testo:t.slice(0, 200)})), chi:PN_CHI.map(x => x[0]).filter(x => chi.includes(x)), branche:br, ref:cgStr(a.ref).trim().slice(0, 80), stato:'da_iniziare', genitori:false};
+    if(mm) nuova.mese = mm.k;
+    data.azioni.push(nuova);
+    const r = await PIANI.salva(p, {data});
+    P.azioni = ((r.data && r.data.azioni) || []).map(cgPnAzSnap); P.stato = r.stato || P.stato; P.letto = new Date().toISOString();
+    a.pdgAz = nuova.id; CG_PORTA.id = ''; CG_PORTA.msg = '';
+    saveDataDebounced(); cgPnMsg('Azione portata nel Piano.');
+  }catch(e){ CG_PORTA.msg = e && e.conflitto ? 'Qualcun altro ha appena salvato il Piano. Premi «Aggiorna dal Piano» (Sezione 2) e riprova: nulla è stato perso.' : (e && e.message && /^(Il Piano|Non hai|Questo|Nulla)/.test(e.message) ? e.message : typeof pianoErr === 'function' ? pianoErr(e) : (e.message || 'Non riesco a salvare il Piano.')); }
+  CG_PORTA.busy = false; CG_PN.busy = false; cgRe('3');
+};
+window.cgAttChi = function(id, k, on){ const a = cgAttDi(id); if(!a) return; const s = new Set(a.chi); on ? s.add(k) : s.delete(k); a.chi = PN_CHI.map(x => x[0]).filter(x => s.has(x)); saveDataDebounced(); };
+window.cgAttRef = function(id, v){ const a = cgAttDi(id); if(!a) return; a.ref = cgStr(v).slice(0, 80); saveDataDebounced(); };
+window.cgAttInd = function(id, i, v){ const a = cgAttDi(id); if(!a) return; while(a.ind.length <= i) a.ind.push(''); a.ind[i] = cgStr(v).slice(0, 200); saveDataDebounced(); };
+window.cgAttIndAdd = function(id){ const a = cgAttDi(id); if(!a || a.ind.length >= 6) return; if(!a.ind.length) a.ind.push(''); a.ind.push(''); cgSv(true); };
+window.cgAttIndDel = function(id, i){ const a = cgAttDi(id); if(!a) return; a.ind.splice(i, 1); cgSv(true); };
+window.cgAttScolla = function(id){ const a = cgAttDi(id); if(!a) return; a.pdgAz = ''; cgSv(true); };
 function cgObBox(p){
   const c = cg2(); const o = cgPercObj(p); const E = p.tipo === 'E';
   const L = c.obiettivi.filter(x => cgT(x.testo) && (E ? x.ent === 'E' : x.ent !== 'E'));
@@ -24867,6 +24960,7 @@ function cgPercEHTML(p){
   return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso 1 · Educativo</h3><span class="sh-pill sh-pill-${cgPercOk(p) ? 'ok' : cgPercAny(p) ? 'wait' : 'no'}">${cgPercOk(p) ? 'Pronto' : cgPercAny(p) ? 'In corso' : 'Da iniziare'}</span></div>
     <div class="sub" style="font-size:12.5px;color:#3D3D38;line-height:1.5;margin-top:4px">Un percorso di attività per un Obiettivo educativo. Le Linee Guida indicano 3-4 attività con rielaborazione, rivolte a tutti i ragazzi e le ragazze del Gruppo e non solo alle loro Unità: le attività possono essere le stesse per tutte le Unità, oppure diverse, legate allo stesso Obiettivo. Sei libero di organizzarle come serve al tuo Gruppo.</div>
     ${cgObBox(p)}
+    ${cgAzPianoBoxHTML(p)}
     <div style="font-size:12.5px;line-height:1.5;margin-top:12px;color:#3D3D38;background:#F4F4EE;border-radius:8px;padding:8px 10px"><b>${A.length} ${A.length === 1 ? 'attività' : 'attività'}</b> (le LG ne indicano 3-4) · rielaborazione scritta in ${nr} · rivolte a: ${br.length ? esc(br.map(cgBrN).join(', ')) : 'nessuna Unità ancora'}${br.length && manca.length ? ` · non ancora: ${esc(manca.map(cgBrN).join(', '))}` : ''}<br><span style="color:#5f5f58">In un Piano di Gruppo è auspicabile che almeno un Obiettivo educativo sia comune a tutte le Branche.</span></div>
     ${A.map((a, i) => cgAttHTML(a, i + 1)).join('')}
     <div style="margin-top:10px"><button type="button" class="btn-primary" style="min-height:42px" onclick="cgAttNew()">+ Aggiungi un’attività</button></div>
@@ -24887,16 +24981,23 @@ function cgAzPianoBoxHTML(p){
   if(!P.id) return nota('Collega il Piano di Gruppo nella Sezione 2 per prendere le sue azioni.');
   if(!o.pdg || !cgPdgDi(o)) return nota('Questo Obiettivo non è collegato a un Obiettivo del Piano: collegalo nella Sezione 2 per prendere le azioni del Piano.');
   if(!Array.isArray(P.azioni)) return `${nota('Per vedere le azioni del Piano, aggiorna dal Piano.')}<div style="margin-top:6px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgPianoAgg()">Aggiorna dal Piano</button></div>`;
-  const prese = new Set(p.azioni.map(z => z.pdgAz).filter(Boolean)); const tutte = P.azioni.filter(a => a.ob === o.pdg && cgT(a.testo)); const libere = tutte.filter(a => !prese.has(a.id));
+  const E_ = p.tipo === 'E'; const prese = new Set((E_ ? p.attivita : p.azioni).map(z => z.pdgAz).filter(Boolean)); const tutte = P.azioni.filter(a => a.ob === o.pdg && cgT(a.testo)); const libere = tutte.filter(a => !prese.has(a.id));
   if(!tutte.length) return nota('Nel Piano questo Obiettivo non ha ancora azioni: puoi scriverne qui, da portare al Consiglio di Gruppo.');
   if(!libere.length) return nota('Hai già preso tutte le azioni che il Piano ha per questo Obiettivo.');
-  return `<div id="cg-azpn" style="border:1px dashed #B9B9AE;border-radius:10px;padding:8px 10px;margin-top:10px;background:#fff"><div style="font-weight:800;font-size:12.5px">Azioni del Piano per questo Obiettivo</div><div style="font-size:12px;color:#5f5f58;margin-top:2px">Prendile: il testo e gli indicatori restano quelli del Piano, tu aggiungi tempistica e persone.</div>${libere.map(a => `<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid #EEE"><div style="flex:1 1 220px;min-width:0;font-size:13px;line-height:1.4">${esc(a.testo)}${a.ind.length ? `<div style="font-size:12px;color:#5f5f58">Indicatori: ${a.ind.map(esc).join(' · ')}</div>` : ''}${a.mese ? `<div style="font-size:11.5px;color:#5f5f58">Nel Piano: ${esc(cgPnMese(a.mese))}</div>` : ''}</div><button type="button" class="btn-ghost" style="min-height:38px" onclick="cgAzDalPiano('${esc(a.id)}')">Prendi dal Piano</button></div>`).join('')}${libere.length > 1 ? `<div style="margin-top:8px"><button type="button" class="btn-ghost" style="min-height:38px" onclick="cgAzDalPiano('')">Prendi tutte (${libere.length})</button></div>` : ''}</div>`;
+  return `<div id="cg-azpn" style="border:1px dashed #B9B9AE;border-radius:10px;padding:8px 10px;margin-top:10px;background:#fff"><div style="font-weight:800;font-size:12.5px">Azioni del Piano per questo Obiettivo</div><div style="font-size:12px;color:#5f5f58;margin-top:2px">${E_ ? 'Crea un’attività da un’azione: il titolo parte dal testo dell’azione e lo puoi cambiare; chi, referente e indicatori restano quelli del Piano.' : 'Prendile: il testo e gli indicatori restano quelli del Piano, tu aggiungi tempistica e persone.'}</div>${libere.map(a => `<div style="display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid #EEE"><div style="flex:1 1 220px;min-width:0;font-size:13px;line-height:1.4">${esc(a.testo)}${a.ind.length ? `<div style="font-size:12px;color:#5f5f58">Indicatori: ${a.ind.map(esc).join(' · ')}</div>` : ''}${a.mese ? `<div style="font-size:11.5px;color:#5f5f58">Nel Piano: ${esc(cgPnMese(a.mese))}</div>` : ''}</div><button type="button" class="btn-ghost" style="min-height:38px" onclick="${E_ ? 'cgAttDalPiano' : 'cgAzDalPiano'}('${esc(a.id)}')">${E_ ? 'Crea attività' : 'Prendi dal Piano'}</button></div>`).join('')}${libere.length > 1 ? `<div style="margin-top:8px"><button type="button" class="btn-ghost" style="min-height:38px" onclick="${E_ ? 'cgAttDalPiano' : 'cgAzDalPiano'}('')">${E_ ? 'Crea tutte' : 'Prendi tutte'} (${libere.length})</button></div>` : ''}</div>`;
 }
 window.cgAzDalPiano = function(aid){
   const p = cgPerc()[1]; const o = cgPercObj(p); const P = cgPiano(); if(!o || !o.pdg || !Array.isArray(P.azioni)) return;
   const prese = new Set(p.azioni.map(z => z.pdgAz).filter(Boolean));
   const L = P.azioni.filter(a => a.ob === o.pdg && cgT(a.testo) && !prese.has(a.id) && (!aid || a.id === aid)); if(!L.length) return;
   L.forEach(a => { const z = cgAzNuova(); z.pdgAz = a.id; z.testo = a.testo; p.azioni.push(z); CG_OPEN[z.id] = true; });
+  cgSv(true);
+};
+window.cgAttDalPiano = function(aid){
+  const p = cgPerc()[0]; const o = cgPercObj(p); const P = cgPiano(); if(!o || !o.pdg || !Array.isArray(P.azioni)) return;
+  const prese = new Set(p.attivita.map(z => z.pdgAz).filter(Boolean));
+  const L = P.azioni.filter(a => a.ob === o.pdg && cgT(a.testo) && !prese.has(a.id) && (!aid || a.id === aid)); if(!L.length) return;
+  L.forEach(x => { const a = cgAttNuova(); a.pdgAz = x.id; a.titolo = x.testo.trim().slice(0, 120); a.rivolta = cgBrOrd(x.br); a.sinc = a.rivolta.length > 1; p.attivita.push(a); CG_OPEN[a.id] = true; });
   cgSv(true);
 };
 window.cgAzScolla = function(id){ const z = cgPerc()[1].azioni.find(x => x.id === id); if(!z) return; z.pdgAz = ''; cgSv(true); };
@@ -24921,7 +25022,7 @@ function cgPercSnap(){
   const br = {L:1, E:1, R:1}; const tt = o => { const r = {}; Object.keys(br).forEach(b => { r[b] = cgStr(o && o[b]); }); return r; };
   const st = o => { const r = {}; Object.keys(br).forEach(b => { r[b] = ((o && o[b]) || []).filter(x => typeof x === 'string'); }); return r; };
   return {v:1, anno:cgStr(scheda.annoScout), da:cgStr((typeof clMyName === 'function' && clMyName()) || (scheda.pp && scheda.pp.nome)), autoreId:cgStr(typeof CL !== 'undefined' && CL.user ? CL.user.id : ''),
-    e:{ob:ob(pE), attivita:pE.attivita.map(a => ({titolo:cgStr(a.titolo), rivolta:cgBrOrd(a.rivolta), sinc:!!a.sinc, dal:iso(a.dal), persone:cgStr(a.persone), strum:st(a.strum), lancio:cgStr(a.lancio), sviluppo:cgStr(a.sviluppo), conclusione:cgStr(a.conclusione), rielTipo:(a.rielTipo || []).filter(x => typeof x === 'string'), riel:tt(a.riel), obU:tt(a.obU)}))},
+    e:{ob:ob(pE), attivita:pE.attivita.map(a => ({titolo:cgStr(a.titolo), rivolta:cgBrOrd(a.rivolta), sinc:!!a.sinc, dal:iso(a.dal), persone:cgStr(a.persone), strum:st(a.strum), lancio:cgStr(a.lancio), sviluppo:cgStr(a.sviluppo), conclusione:cgStr(a.conclusione), rielTipo:(a.rielTipo || []).filter(x => typeof x === 'string'), riel:tt(a.riel), obU:tt(a.obU), chi:(a.chi || []).filter(x => typeof x === 'string'), ref:cgStr(a.ref), ind:(a.ind || []).map(cgStr).filter(x => x.trim())}))},
     a:{ob:ob(pA), azioni:pA.azioni.map(z => ({testo:cgStr(z.testo), kind:cgStr(z.kind), dal:iso(z.dal), al:iso(z.al), persone:cgStr(z.persone), rivolta:cgBrOrd(z.rivolta), tr:{lancio:cgStr(z.tr.lancio), sviluppo:cgStr(z.tr.sviluppo), conclusione:cgStr(z.tr.conclusione)}, f:{scopo:cgStr(z.f.scopo), gruppo:cgStr(z.f.gruppo), dur:cgStr(z.f.dur), mat:cgStr(z.f.mat), att:cgStr(z.f.att)}}))}};
 }
 // la copia del percorso nel Piano: esiste ancora? è la mia?
@@ -25148,7 +25249,7 @@ async function exportCgDocx(mode){
       const ou = a.rivolta.map(b => T_(a.obU[b]) ? cgBrN(b) + ': ' + plain(a.obU[b]) : '').filter(Boolean).join('\n');
       const rt = (a.rielTipo || []).map(x => x === 'cogn' ? 'cognitiva' : 'emotiva').join(' ed ');
       ch.push(dPara('Attività ' + (n + 1) + (T_(a.titolo) ? ' — ' + plain(a.titolo) : ''), {size:19, bold:true, before:100, after:40, keepNext:true}));
-      ch.push(dTable([kv('A chi si rivolge', (a.rivolta.length ? brs(a.rivolta) : '—') + (a.sinc && a.rivolta.length > 1 ? ' · nello stesso momento (momento di Gruppo)' : '')), kv('Quando', a.dal ? dmy(a.dal) : '—'), kv('Persone coinvolte', a.persone || '—')].concat(ou ? [kv('Obiettivo specifico per Unità', ou)] : []).concat([kv('Strumenti del Metodo', str || '—'),
+      ch.push(dTable([kv('A chi si rivolge', (a.rivolta.length ? brs(a.rivolta) : '—') + (a.sinc && a.rivolta.length > 1 ? ' · nello stesso momento (momento di Gruppo)' : '')), kv('Quando', a.dal ? dmy(a.dal) : '—'), kv('Persone coinvolte', a.persone || '—')].concat((() => { const pz = cgPnAzDi(a), ch = pz ? pz.chi : a.chi, br = pz ? pz.br : cgBrOrd(a.rivolta), rf = pz ? pz.ref : a.ref, iN = pz ? pz.ind : a.ind.filter(cgT); return (ch.length || cgT(rf) || iN.length) ? [kv('Chi (nel Piano)', ch.length ? cgChiTxt(ch, br) : '—'), kv('Referente', rf || '—'), kv('Indicatori', iN.length ? iN.join(' · ') : '—')] : []; })()).concat(ou ? [kv('Obiettivo specifico per Unità', ou)] : []).concat([kv('Strumenti del Metodo', str || '—'),
         kv('Lancio', a.lancio), kv('Sviluppo', a.sviluppo), kv('Conclusione', a.conclusione), kv('Rielaborazione' + (rt ? ' (' + rt + ')' : ''), rl || '—'), kv('Come capirò che ha funzionato', a.verifica || '—')]), w3, true));
     });
     const lab = {nuova:'Nuova', stimolante:'Stimolante', progressiva:'Progressiva', costruita:'Co-costruita', rielaborativa:'Rielaborativa', esperienziale:'Esperienziale', educativa:'Educativa'};
