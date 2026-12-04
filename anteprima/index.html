@@ -9189,7 +9189,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612041510'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612041608'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -18980,6 +18980,15 @@ const PN_MAX_AZIONI = 3;
 const PN_TITOLI = ['Punti di forza e di debolezza', 'Le Unità e i ragazzi e le ragazze', 'Gli adulti del Gruppo', 'Le famiglie', 'Sede, materiali e risorse economiche', 'Il territorio'];
 const PN_ETICHETTE = [['Commissario di Sezione', 'lettore'], ['Vice Capo Gruppo', 'collaboratore'], ['Capo Unità', 'lettore'], ['Senior in Servizio', 'lettore'], ['Coordinatore Senior', 'lettore'], ['Presidente', 'lettore'], ['Altro', 'lettore']];
 const pnUid = () => 'x' + Math.random().toString(36).slice(2, 9);
+// Indicatori d'azione (4/12): più di uno per azione. «indicatore» (stringa) resta sempre uguale al primo della lista, così il sito principale e ciò che legge il vecchio campo funzionano come prima; se da una versione vecchia qualcuno cambia la stringa, quella vince sul primo della lista. Nessun testo già scritto va perso.
+const PN_IND_MAX = 6;
+function pnIndList(a){
+  let L = Array.isArray(a.indicatori) ? a.indicatori.filter(x => x && typeof x === 'object').map((x, k) => ({id:String(x.id || ((a.id || '') + '_i' + k)), testo:String(x.testo == null ? '' : x.testo)})) : [];
+  const s = String(a.indicatore == null ? '' : a.indicatore);
+  if(!L.length) L = [{id:(a.id || '') + '_i0', testo:s}]; else if(s !== L[0].testo) L[0] = {id:L[0].id, testo:s};
+  return L;
+}
+const pnIndTxt = a => pnIndList(a).map(x => x.testo.trim()).filter(Boolean);
 const pnClone = o => JSON.parse(JSON.stringify(o == null ? null : o));
 const pnVuoto = () => ({v:1, analisi:[], swot:null, obiettivi:[], azioni:[], uniti:[], spunti:[], disp:[], spg:[], tappe:[], cal:[], persone:{}, delibera:{data:'', luogo:''}, sezione:'', gruppo:''});
 // la Sezione del piano (carta intestata del Word): quella scritta nel piano, altrimenti quella del profilo di chi lo guarda
@@ -20422,7 +20431,7 @@ function pnVerHTML(){
         <div class="sh-hint" style="margin:0">${E((PN_TAPPE.find(x => x[0] === t.tipo) || [0, 0, ''])[2])}</div>
         <div class="sh-g2"><div><label class="sh-lb" for="pn-vd-${E(t.id)}">Data</label><input class="sh-in" type="date" id="pn-vd-${E(t.id)}" value="${E(t.data || '')}" oninput="pnTappa('${E(t.id)}','data',this.value)"${dis}></div>
         <label class="pn-chip${t.fatta ? ' on' : ''}" style="align-self:end"><input type="checkbox" ${t.fatta ? 'checked' : ''} onchange="pnTappa('${E(t.id)}','fatta',this.checked);this.parentNode.classList.toggle('on',this.checked);this.closest('.pn-ve').classList.toggle('ok',this.checked)"${dis}>Fatta</label></div>
-        ${lista.length ? `<details class="pn-det" id="pn-vl-${E(t.id)}"><summary>Azioni da guardare · ${lista.length}${nEs ? ` · ${nEs} con esito` : ''}</summary><ul class="pn-ul">${lista.map(a => { const i = d.obiettivi.findIndex(o => o.id === a.ob), x = pnEsito(t, a) || {e:'', n:''}; return `<li class="pn-es"><div>${i >= 0 ? `<b>Ob. ${i + 1}</b> · ` : ''}${E(a.testo || '(senza testo)')}${a.indicatore ? `<span class="sh-hint" style="display:block;margin:0">Indicatore: ${E(a.indicatore)}</span>` : ''}</div>
+        ${lista.length ? `<details class="pn-det" id="pn-vl-${E(t.id)}"><summary>Azioni da guardare · ${lista.length}${nEs ? ` · ${nEs} con esito` : ''}</summary><ul class="pn-ul">${lista.map(a => { const i = d.obiettivi.findIndex(o => o.id === a.ob), x = pnEsito(t, a) || {e:'', n:''}; return `<li class="pn-es"><div>${i >= 0 ? `<b>Ob. ${i + 1}</b> · ` : ''}${E(a.testo || '(senza testo)')}${pnIndTxt(a).map((t, k, L) => `<span class="sh-hint" style="display:block;margin:0">${L.length > 1 ? 'Indicatore ' + (k + 1) : 'Indicatore'}: ${E(t)}</span>`).join('')}</div>
           <div class="pn-es-c"><label class="sh-lb" for="pn-es-${E(t.id)}-${E(a.id)}">Esito</label><select class="sh-in" id="pn-es-${E(t.id)}-${E(a.id)}" onchange="pnEsitoSet('${E(t.id)}','${E(a.id)}','e',this.value)"${dis}><option value="">— da dire</option>${PN_ESITI.map(([k, tt]) => `<option value="${k}"${x.e === k ? ' selected' : ''}>${tt}</option>`).join('')}</select>
           <label class="sh-lb" for="pn-esn-${E(t.id)}-${E(a.id)}">Nota</label><textarea class="sh-in pn-ta" id="pn-esn-${E(t.id)}-${E(a.id)}" rows="1" maxlength="400" placeholder="Facoltativa" oninput="pnEsitoSet('${E(t.id)}','${E(a.id)}','n',this.value);pnGrow(this)"${dis}>${E(x.n || '')}</textarea></div></li>`; }).join('')}</ul></details>` : (t.tipo === 'meta' ? '<p class="sh-hint" style="margin:0">Per far comparire qui le azioni, in «Obiettivi e azioni» scegli «Anche a metà anno» nel controllo intermedio.</p>' : '')}
         <div><label class="sh-lb" for="pn-vn-${E(t.id)}">${t.tipo === 'cdg' ? 'Cosa si è detto del Piano' : 'Cosa è emerso e cosa cambiamo'}</label><textarea class="sh-in pn-ta" id="pn-vn-${E(t.id)}" rows="3" placeholder="${t.tipo === 'cdg' ? 'Anche poche righe: a che punto siamo, cosa si decide.' : 'Anche poche righe: cosa va, cosa no, cosa si cambia nel Piano.'}" oninput="pnTappa('${E(t.id)}','note',this.value);pnGrow(this)"${dis}>${E(t.note || '')}</textarea></div></div>`;
@@ -20635,7 +20644,7 @@ async function pnQExcel(){
     let r = 5; const MD = k => k ? new Date(Date.UTC(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, 1)) : null;
     R.forEach(({o, i, az}) => { const c = pnColOb(o), dk = pnHx(c[0]), pl = pnHx(c[1]), aree = (o.aree || []).map(k => pnLab(PN_AREE, k)).join(', ') + (o.ricadute ? '' : '');
       (az.length ? az : [null]).forEach(a => { const st = a ? (a.stato || 'da_iniziare') : '', fine = a && a.tipo === 'cont' ? (a.fine === 'piano' ? 'fine piano' : (a.fine && pnMeseLab(p, a.fine) ? MD(a.fine) : '')) : '';
-        const v = [i + 1, o.testo || '(senza testo)', aree + (o.ricadute ? ' · con ricadute educative' : ''), a ? (a.testo || '(senza testo)') + (a.urgente ? '  ★ Urgente' : '') : 'Nessuna azione ancora', a ? (a.ref || '').trim() : '', a ? pnQOrgano(a) : '', a ? pnQuando(a, p) : '', a && a.mese && pnMeseLab(p, a.mese) ? MD(a.mese) : '', fine, a ? pnVerTxt(a) : '', a ? pnLab(PN_STATI_AZ, st) : '', a ? (a.indicatore || '') : '', (o.indirizzi || []).map(pnNazTxt).join('; ')];
+        const v = [i + 1, o.testo || '(senza testo)', aree + (o.ricadute ? ' · con ricadute educative' : ''), a ? (a.testo || '(senza testo)') + (a.urgente ? '  ★ Urgente' : '') : 'Nessuna azione ancora', a ? (a.ref || '').trim() : '', a ? pnQOrgano(a) : '', a ? pnQuando(a, p) : '', a && a.mese && pnMeseLab(p, a.mese) ? MD(a.mese) : '', fine, a ? pnVerTxt(a) : '', a ? pnLab(PN_STATI_AZ, st) : '', a ? pnIndTxt(a).join('; ') : '', (o.indirizzi || []).map(pnNazTxt).join('; ')];
         v.forEach((x, k) => { const cell = ws.getCell(r, k + 1); cell.value = x === '' ? null : x; cell.font = F(k === 10 && a ? {bold:true, color:{argb:'FF' + dk}} : {}); cell.border = box; cell.alignment = {vertical:'top', wrapText:true, horizontal:k === 0 ? 'center' : undefined}; if(x instanceof Date) cell.numFmt = 'mmm yyyy'; if(k < 3) cell.fill = fill(k === 3 ? pnMix(dk, .9) : pl); });
         ws.getCell(r, 4).fill = fill(pnMix(dk, .9)); r++; }); });
     ws.autoFilter = {from:{row:4, column:1}, to:{row:Math.max(4, r - 1), column:13}}; ws.views = [{state:'frozen', ySplit:4, xSplit:4, showGridLines:false}];
@@ -20708,7 +20717,7 @@ window.pnScarica = async function(){
         const W = [2300, 1250, 1150, 1750, 900, 2288];
         ch.push(dGridTable(['Azione', 'Quando', 'Si verifica', 'Chi e referente', 'Stato', 'Indicatore'], az.map(a => [
           X(a.testo), pnQuando(a, PN.p) + (a.urgente ? '\nUrgente' : ''), (a.verifica === 'ogni' || !a.verifica ? 'Ogni anno' : 'Fine anno ' + a.verifica) + (a.step ? '\n' + (a.step === 'meta' ? 'Anche a metà anno' : 'A ogni Consiglio di Gruppo') : ''),
-          [(a.chi || []).map(k => pnLab(PN_CHI, k)).join(', '), a.genitori ? 'Con i genitori' : '', a.ref ? 'Referente: ' + X(a.ref) : ''].filter(Boolean).join('\n'), pnLab(PN_STATI_AZ, a.stato || 'da_iniziare'), X(a.indicatore)]), W, 16, true));
+          [(a.chi || []).map(k => pnLab(PN_CHI, k)).join(', '), a.genitori ? 'Con i genitori' : '', a.ref ? 'Referente: ' + X(a.ref) : ''].filter(Boolean).join('\n'), pnLab(PN_STATI_AZ, a.stato || 'da_iniziare'), X(pnIndTxt(a).join('\n'))]), W, 16, true));
       }
     });
     if(d.obiettivi.length){
@@ -20853,7 +20862,7 @@ function pnAzHTML(a, j, p){
     <div><label class="sh-lb" for="pn-azv-${E(a.id)}">Si verifica</label><select class="sh-in" id="pn-azv-${E(a.id)}" onchange="pnAz('${E(a.id)}','verifica',this.value)"${dis}><option value="ogni"${a.verifica === 'ogni' || !a.verifica ? ' selected' : ''}>Ogni anno</option>${anni.map(k => `<option value="${k}"${String(a.verifica) === String(k) ? ' selected' : ''}>Alla fine dell’anno ${k}</option>`).join('')}</select></div>
     <div><label class="sh-lb" for="pn-azs-${E(a.id)}">Stato</label><select class="sh-in" id="pn-azs-${E(a.id)}" onchange="pnAz('${E(a.id)}','stato',this.value)"${dis}>${PN_STATI_AZ.map(([k, t]) => `<option value="${k}"${(a.stato || 'da_iniziare') === k ? ' selected' : ''}>${E(t)}</option>`).join('')}</select></div></div>
     <div><label class="sh-lb" for="pn-azk-${E(a.id)}">Controllo intermedio</label><select class="sh-in" id="pn-azk-${E(a.id)}" onchange="pnAz('${E(a.id)}','step',this.value)"${dis}>${PN_STEP.map(([k, t]) => `<option value="${k}"${(a.step || '') === k ? ' selected' : ''}>${E(t)}</option>`).join('')}</select></div>
-    <div><label class="sh-lb" for="pn-azd-${E(a.id)}">Indicatore: una domanda a cui si risponde sì o no</label><input class="sh-in" id="pn-azd-${E(a.id)}" maxlength="200" placeholder="Es. Abbiamo fatto almeno due incontri con le famiglie?" value="${E(a.indicatore)}" oninput="pnAz('${E(a.id)}','indicatore',this.value)"${dis}></div>
+    <div id="pn-azind-${E(a.id)}"><label class="sh-lb" for="pn-azd-${E(a.id)}">Indicatori: domande a cui si risponde sì o no</label>${pnIndList(a).map((x, k, L) => `<div style="display:flex;gap:6px;align-items:center;margin-top:${k ? 6 : 0}px"><input class="sh-in" id="pn-azd${k ? 'x' : ''}-${E(a.id)}${k ? '-' + k : ''}" maxlength="200" aria-label="Indicatore ${k + 1}" placeholder="${k ? 'Un altro indicatore' : 'Es. Abbiamo fatto almeno due incontri con le famiglie?'}" value="${E(x.testo)}" oninput="pnIndSet('${E(a.id)}',${k},this.value)"${dis}>${ok && L.length > 1 ? `<button class="pn-ib" type="button" aria-label="Togli l’indicatore ${k + 1}" onclick="pnIndDel('${E(a.id)}',${k})">✕</button>` : ''}</div>`).join('')}${ok && pnIndList(a).length < PN_IND_MAX ? `<div style="margin-top:6px"><button class="btn-ghost" type="button" style="min-height:36px" onclick="pnIndAdd('${E(a.id)}')">+ Aggiungi un indicatore</button></div>` : ''}</div>
     <fieldset class="pn-fs"><legend class="sh-lb">Chi</legend><div class="pn-chips">${PN_CHI.map(([k, t]) => `<label class="pn-chip sm${(a.chi || []).includes(k) ? ' on' : ''}"><input type="checkbox" ${(a.chi || []).includes(k) ? 'checked' : ''} onchange="pnChi('${E(a.id)}','${k}',this.checked);this.parentNode.classList.toggle('on',this.checked)"${disT}>${E(t)}</label>`).join('')}<label class="pn-chip sm${a.genitori ? ' on' : ''}"><input type="checkbox" ${a.genitori ? 'checked' : ''} onchange="pnAz('${E(a.id)}','genitori',this.checked);this.parentNode.classList.toggle('on',this.checked)"${disT}>Con i genitori</label></div></fieldset>
     ${pnRefHTML(a, tutto)}</div>`;
 }
@@ -21091,7 +21100,7 @@ function pnAvvisi(){
   const tante = d.obiettivi.map((o, i) => [d.azioni.filter(a => a.ob === o.id).length, i + 1]).filter(([n]) => n > PN_MAX_AZIONI).map(([, i]) => i);
   if(tante.length) w.push(`L’obiettivo ${tante.join(', ')} ha più di ${PN_MAX_AZIONI} azioni: sono tante da seguire.`);
   const senzaMese = d.azioni.filter(a => !a.mese).length; if(senzaMese) w.push(`Manca il mese di inizio in ${senzaMese} ${senzaMese === 1 ? 'azione' : 'azioni'}: serve per metterle nel calendario e nel quadro del Piano.`);
-  const senzaInd = d.azioni.filter(a => !(a.indicatore || '').trim()).length; if(senzaInd) w.push(`Manca l’indicatore in ${senzaInd} ${senzaInd === 1 ? 'azione' : 'azioni'}: come capirete a fine anno se è andata bene?`);
+  const senzaInd = d.azioni.filter(a => !pnIndTxt(a).length).length; if(senzaInd) w.push(`Manca l’indicatore in ${senzaInd} ${senzaInd === 1 ? 'azione' : 'azioni'}: come capirete a fine anno se è andata bene?`);
   const senzaAr = d.obiettivi.map((o, i) => [o, i + 1]).filter(([o]) => !(o.aree || []).length).map(([, n]) => n);
   if(senzaAr.length) w.push(`Senza etichetta di area: obiettivo ${senzaAr.join(', ')}.`);
   return w.slice(0, 5);
@@ -21621,6 +21630,10 @@ window.pnAzQuando = function(id, k, v){
   pnRefresh();
 };
 window.pnAz = function(id, k, v){ const a = PN.d.azioni.find(x => x.id === id); if(!a || !pnCanAz(a)) return; a[k] = v; pnTouch(); pnRefresh(); };
+window.pnIndSet = function(id, k, v){ const a = PN.d.azioni.find(x => x.id === id); if(!a || !pnCanAz(a)) return; const L = pnIndList(a); if(!L[k]) return; L[k].testo = String(v).slice(0, 200); a.indicatori = L; a.indicatore = L[0].testo; pnTouch(); pnRefresh(); };
+function pnIndRender(a){ const el = $('pn-az-' + a.id); if(!el) return; const lista = PN.d.azioni.filter(x => x.ob === a.ob); el.outerHTML = pnAzHTML(a, Math.max(0, lista.indexOf(a)), PN.p); }
+window.pnIndAdd = function(id){ const a = PN.d.azioni.find(x => x.id === id); if(!a || !pnCanAz(a) || !PN.p) return; const L = pnIndList(a); if(L.length >= PN_IND_MAX) return; L.push({id:pnUid(), testo:''}); a.indicatori = L; a.indicatore = L[0].testo; pnTouch(); pnIndRender(a); const f = $('pn-azdx-' + id + '-' + (L.length - 1)); if(f) try{ f.focus({preventScroll:false}); }catch(e){} pnRefresh(); };
+window.pnIndDel = function(id, k){ const a = PN.d.azioni.find(x => x.id === id); if(!a || !pnCanAz(a) || !PN.p) return; const L = pnIndList(a); if(L.length < 2 || !L[k]) return; if((L[k].testo || '').trim() && !confirm('Togliere questo indicatore?')) return; L.splice(k, 1); a.indicatori = L; a.indicatore = L[0].testo; pnTouch(); pnIndRender(a); pnRefresh(); };
 window.pnChi = function(id, k, on){ const a = PN.d.azioni.find(x => x.id === id); if(!a || !pnTutto()) return; const s = new Set(a.chi || []); on ? s.add(k) : s.delete(k); a.chi = PN_CHI.map(x => x[0]).filter(x => s.has(x)); pnTouch(); };
 window.pnAzDel = function(id){ if(!pnTutto()) return; const a = PN.d.azioni.find(x => x.id === id); if(a && (a.testo || '').trim() && !confirm('Eliminare questa azione?')) return; PN.d.azioni = PN.d.azioni.filter(x => x.id !== id); pnTouch(); pnRender(); };
 window.pnSpAdd = function(){ if(!pnTutto()) return; const s = {id:pnUid(), da:'', testo:''}; PN.d.spunti.push(s); pnTouch(); pnRender(); const f = $('pn-spd-' + s.id); if(f) f.focus(); };
