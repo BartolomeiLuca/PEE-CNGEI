@@ -59,6 +59,12 @@ ok(/1 scelti/.test(await txt()), 'conteggio strumenti aggiornato senza ridisegna
 for(const [f, v] of [['lancio', 'Il Consiglio di Gruppo presenta la mappa'], ['sviluppo', 'Squadre miste cercano gli indizi'], ['conclusione', 'Cerchio finale con le tre Unità']]) await P.locator('textarea[aria-label="' + f[0].toUpperCase() + f.slice(1) + '"]').first().fill(v);
 await P.locator('textarea[aria-label="Rielaborazione Lupetti e Lupette"]').fill('Disegniamo il momento più bello');
 await P.getByLabel('Emotiva').check(); await sleep(200);
+// obiettivo specifico per Unità (facoltativo): una sola Branca scritta, l'altra vuota
+await P.locator('textarea[aria-label="Obiettivo specifico Lupetti e Lupette"]').fill('Imparare a cercare indizi insieme'); await sleep(300);
+ok(await ev(() => { const a = __cg.cgPerc()[0].attivita[0]; return a.obU.L === 'Imparare a cercare indizi insieme' && a.obU.R === '' && a.obU.E === ''; }), 'obiettivo specifico per Unità: salvato solo per la Branca scritta');
+ok(await ev(() => __cg.cgPercOk(__cg.cgPerc()[0])), 'obiettivo specifico facoltativo: il percorso resta pronto anche se Rover vuoto');
+// dati vecchi: attività senza il campo si aprono
+ok(await ev(() => { const a = scheda.cg2.percorsi[0].attivita[0]; const keep = a.obU; delete a.obU; const r = __cg.cgPerc()[0].attivita[0].obU; const okk = !!r && JSON.stringify(Object.keys(r)) === '["L","E","R"]'; __cg.cgPerc()[0].attivita[0].obU = keep; return okk; }), 'dati vecchi: attività senza obU normalizzata');
 await ev(() => { const a = __cg.cgPerc()[0].attivita[0]; cgAttSet(a.id, 'dal', '2027-02-10'); cgAttSet(a.id, 'persone', 'Anna e i Capi Unità'); }); await sleep(200);
 ok(await ev(() => { const a = __cg.cgPerc()[0].attivita[0]; return a.lancio.includes('mappa') && a.conclusione.includes('Cerchio') && a.riel.L.includes('Disegniamo') && a.rielTipo.includes('emo'); }), 'Lancio, Sviluppo, Conclusione e rielaborazione di Branca nei dati');
 // tre attività in tutto: nessun blocco, nessun avviso rosso con 1 sola
@@ -109,6 +115,7 @@ const z = await JSZip.loadAsync(fs.readFileSync(await dl.path())); const wt = (a
 ok(/Percorso 1 — Educativo/.test(wt) && /Caccia al tesoro di Gruppo/.test(wt) && /Cerchio finale con le tre Unità/.test(wt), 'Word: Percorso 1 con l’attività scritta');
 ok(/Lupetti e Lupette: Disegniamo il momento più bello/.test(wt) && /Strumenti del Metodo/.test(wt), 'Word: rielaborazione e Strumenti per Branca');
 ok(/nello stesso momento \(momento di Gruppo\)/.test(wt), 'Word: momento di Gruppo');
+ok(/Obiettivo specifico per Unità/.test(wt) && /Lupetti e Lupette: Imparare a cercare indizi insieme/.test(wt), 'Word: obiettivo specifico per Unità');
 ok(/Percorso 2 — Obiettivo a scelta/.test(wt) && /Tinteggiare la sede/.test(wt) && /Genitori e Capi/.test(wt), 'Word: Percorso 2 con l’azione');
 ok(/Le 7 caratteristiche/.test(wt) && /Nuova/.test(wt), 'Word: 7 caratteristiche');
 ok(!/Sezione in preparazione nell’app: si compila/.test(wt), 'Word: niente più segnaposto per la Sezione 3');

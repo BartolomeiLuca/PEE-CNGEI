@@ -24625,14 +24625,15 @@ const CG_CAR_L = {nuova:'Nuova', stimolante:'Stimolante', progressiva:'Progressi
 const CG_OPEN = window.CG_OPEN = {};
 function cgBrN(b){ return (CG_BR.find(x => x[0] === b) || [b, b])[1]; }
 function cgBrOrd(a){ return CG_BR.map(x => x[0]).filter(b => (a || []).includes(b)); }
-function cgAttNuova(){ return {id:cgId(), titolo:'', rivolta:[], sinc:false, dal:'', persone:'', strum:{L:[], E:[], R:[]}, lancio:'', sviluppo:'', conclusione:'', rielTipo:[], riel:{L:'', E:'', R:''}, verifica:''}; }
+function cgAttNuova(){ return {id:cgId(), titolo:'', rivolta:[], sinc:false, dal:'', persone:'', strum:{L:[], E:[], R:[]}, lancio:'', sviluppo:'', conclusione:'', rielTipo:[], riel:{L:'', E:'', R:''}, obU:{L:'', E:'', R:''}, verifica:''}; }
 function cgAzNuova(){ return {id:cgId(), testo:'', kind:'', dal:'', al:'', persone:'', rivolta:[], tr:{lancio:'', sviluppo:'', conclusione:''}, f:{scopo:'', gruppo:'', dur:'', mat:'', att:''}}; }
 function cgStr(x){ return typeof x === 'string' ? x : (x == null ? '' : String(x)); }
 function cgNormAtt(a){ const n = cgAttNuova(); Object.keys(n).forEach(k => { if(a[k] === undefined || a[k] === null) a[k] = n[k]; });
   ['titolo', 'dal', 'persone', 'lancio', 'sviluppo', 'conclusione', 'verifica'].forEach(k => { a[k] = cgStr(a[k]); });
   if(!Array.isArray(a.rivolta)) a.rivolta = []; if(!Array.isArray(a.rielTipo)) a.rielTipo = [];
   if(!a.strum || typeof a.strum !== 'object') a.strum = {}; ['L', 'E', 'R'].forEach(b => { if(!Array.isArray(a.strum[b])) a.strum[b] = []; });
-  if(!a.riel || typeof a.riel !== 'object') a.riel = {}; ['L', 'E', 'R'].forEach(b => { a.riel[b] = cgStr(a.riel[b]); }); a.sinc = !!a.sinc; return a; }
+  if(!a.riel || typeof a.riel !== 'object') a.riel = {}; ['L', 'E', 'R'].forEach(b => { a.riel[b] = cgStr(a.riel[b]); });
+  if(!a.obU || typeof a.obU !== 'object') a.obU = {}; ['L', 'E', 'R'].forEach(b => { a.obU[b] = cgStr(a.obU[b]); }); a.sinc = !!a.sinc; return a; }
 function cgNormAz(z){ const n = cgAzNuova(); Object.keys(n).forEach(k => { if(z[k] === undefined || z[k] === null) z[k] = n[k]; });
   ['testo', 'kind', 'dal', 'al', 'persone'].forEach(k => { z[k] = cgStr(z[k]); }); if(!Array.isArray(z.rivolta)) z.rivolta = [];
   if(!z.tr || typeof z.tr !== 'object') z.tr = {}; ['lancio', 'sviluppo', 'conclusione'].forEach(k => { z.tr[k] = cgStr(z.tr[k]); });
@@ -24668,6 +24669,7 @@ window.cgAttSinc = function(id, on){ const a = cgPerc()[0].attivita.find(x => x.
 window.cgAttStr = function(id, b, gi, ii, on){ const a = cgPerc()[0].attivita.find(x => x.id === id); const t = ((STRUM_BRANCA[b] || [])[gi] || [])[ii]; if(!a || !t) return;
   a.strum[b] = (a.strum[b] || []).filter(x => x !== t); if(on) a.strum[b].push(t); saveDataDebounced(); const e = document.getElementById('cg-str-n-' + id + b); if(e) e.textContent = a.strum[b].length ? a.strum[b].length + ' scelti' : 'nessuno scelto'; };
 window.cgAttRielT = function(id, t, on){ const a = cgPerc()[0].attivita.find(x => x.id === id); if(!a) return; a.rielTipo = (a.rielTipo || []).filter(x => x !== t); if(on) a.rielTipo.push(t); cgSv(false); };
+window.cgAttObU = function(id, b, v){ const a = cgPerc()[0].attivita.find(x => x.id === id); if(!a) return; a.obU[b] = v; saveDataDebounced(); };
 window.cgAttRiel = function(id, b, v){ const a = cgPerc()[0].attivita.find(x => x.id === id); if(!a) return; a.riel[b] = v; saveDataDebounced(); };
 window.cgCarV = function(k, v){ const p = cgPerc()[0]; const x = p.car[k] = p.car[k] || {val:'', note:''}; x.val = x.val === v ? '' : v; cgSv(true); };
 window.cgCarN = function(k, v){ const p = cgPerc()[0]; const x = p.car[k] = p.car[k] || {val:'', note:''}; x.note = v; saveDataDebounced(); };
@@ -24699,6 +24701,7 @@ function cgAttHTML(a, n){
     <label class="cl-lb">A chi si rivolge</label>${cgBrChecks(a, 'cgAttBr', 'cgAttTutte')}
     ${sel.length > 1 ? `<label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin-top:8px;line-height:1.4"><input type="checkbox" ${a.sinc ? 'checked' : ''} onchange="cgAttSinc('${a.id}',this.checked)" style="margin-top:2px"><span>Si svolge nello stesso momento per tutte le Unità scelte (momento di Gruppo). Se non lo spunti, ogni Unità la vive per conto suo, legata allo stesso Obiettivo.</span></label>` : ''}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px"><div><label class="cl-lb">Quando</label><input type="date" class="cl-in" value="${esc(a.dal)}" aria-label="Quando" onchange="cgAttSet('${a.id}','dal',this.value)"></div><div><label class="cl-lb">Persone coinvolte</label><input class="cl-in" maxlength="200" value="${esc(a.persone)}" aria-label="Persone coinvolte" placeholder="Chi la prepara e chi la conduce" oninput="cgAttSet('${a.id}','persone',this.value)"></div></div>
+    ${sel.length ? `<div style="font-size:12px;color:#5f5f58;margin-top:10px;line-height:1.45">Facoltativo: se vuoi, per ogni Unità scrivi l’obiettivo specifico che questa attività persegue, in coerenza con l’Obiettivo generale di Gruppo.</div>` + sel.map(b => `<label class="cl-lb">Obiettivo specifico dell’Unità · ${esc(cgBrN(b))} (facoltativo)</label><textarea class="cl-in" rows="2" aria-label="Obiettivo specifico ${esc(cgBrN(b))}" oninput="cgAttObU('${a.id}','${b}',this.value)">${esc(a.obU[b] || '')}</textarea>`).join('') : ''}
     ${sel.map(b => cgStrBox(a, b)).join('')}
     ${cgTa('Lancio', a.lancio, `cgAttSet.bind(null,'${a.id}','lancio')`, 3, 'Come si apre l’attività: cosa dici o proponi per partire')}
     ${cgTa('Sviluppo', a.sviluppo, `cgAttSet.bind(null,'${a.id}','sviluppo')`, 4, 'Cosa fanno i ragazzi e le ragazze, passo per passo')}
@@ -24910,10 +24913,11 @@ async function exportCgDocx(mode){
     pE.attivita.forEach((a, n) => {
       const str = a.rivolta.map(b => (a.strum[b] || []).length ? cgBrN(b) + ': ' + a.strum[b].join(', ') : '').filter(Boolean).join('\n');
       const rl = a.rivolta.map(b => T_(a.riel[b]) ? cgBrN(b) + ': ' + plain(a.riel[b]) : '').filter(Boolean).join('\n');
+      const ou = a.rivolta.map(b => T_(a.obU[b]) ? cgBrN(b) + ': ' + plain(a.obU[b]) : '').filter(Boolean).join('\n');
       const rt = (a.rielTipo || []).map(x => x === 'cogn' ? 'cognitiva' : 'emotiva').join(' ed ');
       ch.push(dPara('Attività ' + (n + 1) + (T_(a.titolo) ? ' — ' + plain(a.titolo) : ''), {size:19, bold:true, before:100, after:40, keepNext:true}));
-      ch.push(dTable([kv('A chi si rivolge', (a.rivolta.length ? brs(a.rivolta) : '—') + (a.sinc && a.rivolta.length > 1 ? ' · nello stesso momento (momento di Gruppo)' : '')), kv('Quando', a.dal ? dmy(a.dal) : '—'), kv('Persone coinvolte', a.persone || '—'), kv('Strumenti del Metodo', str || '—'),
-        kv('Lancio', a.lancio), kv('Sviluppo', a.sviluppo), kv('Conclusione', a.conclusione), kv('Rielaborazione' + (rt ? ' (' + rt + ')' : ''), rl || '—'), kv('Come capirò che ha funzionato', a.verifica || '—')], w3, true));
+      ch.push(dTable([kv('A chi si rivolge', (a.rivolta.length ? brs(a.rivolta) : '—') + (a.sinc && a.rivolta.length > 1 ? ' · nello stesso momento (momento di Gruppo)' : '')), kv('Quando', a.dal ? dmy(a.dal) : '—'), kv('Persone coinvolte', a.persone || '—')].concat(ou ? [kv('Obiettivo specifico per Unità', ou)] : []).concat([kv('Strumenti del Metodo', str || '—'),
+        kv('Lancio', a.lancio), kv('Sviluppo', a.sviluppo), kv('Conclusione', a.conclusione), kv('Rielaborazione' + (rt ? ' (' + rt + ')' : ''), rl || '—'), kv('Come capirò che ha funzionato', a.verifica || '—')]), w3, true));
     });
     const lab = {nuova:'Nuova', stimolante:'Stimolante', progressiva:'Progressiva', costruita:'Co-costruita', rielaborativa:'Rielaborativa', esperienziale:'Esperienziale', educativa:'Educativa'};
     const car = CG_CAR.filter(k => cl3Val(pE.car[k]) || T_((pE.car[k] || {}).note));
