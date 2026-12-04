@@ -20,7 +20,7 @@ const ob = (id, t, aree) => ({id, testo:t, aree, origine:'', rif:'', ricadute:fa
 const dati = x => Object.assign({v:1, titolareNome:'x', analisi:[], swot:null, obiettivi:[], azioni:[], uniti:[], spunti:[], spg:[], tappe:[], delibera:{data:'', luogo:''}, sezione:'Pesaro'}, x || {});
 db.t.pee_piani.push({id:'g1', owner_id:A.id, owner_email:'anna@x.it', tipo:'gruppo', titolo:'Piano di Gruppo Pesaro 2', anno_inizio:2026, durata:3, stato:'bozza', archivio_id:null, rev:1, updated_at:new Date().toISOString(), created_at:new Date().toISOString(), data:dati({obiettivi:[ob('a1', 'Più famiglie nel Gruppo', ['educativa']), ob('a2', 'Rinnovare la sede', ['gestionale']), ob('a3', 'Formare i Capi Unità', ['formativa'])]})});
 const data = {v:1, MODE:'staff', STAFF_TYPE:'misto', STAFF_RUOLO:'CG', UNIT_NAME:'', obs:{}, pris:{}, scheda:{tipoProgetto:'PP', ppModello:'cg2', annoScout:'2026-27', pp:{sezione:'Pesaro', gruppo:'2'}, veste:{ruolo:'cg', branca:''},
-  cg2:{analisi:{}, scelte:{}, percorsi:[], obiettivi:[{id:'oE', ent:'E', nec:'', testo:'Più collaborazione tra le Unità', idr:[{id:'e1', testo:'Una attività insieme per Branca', data:'2027-03-01'}, {id:'e2', testo:'Questionario finale', data:'2027-05-01'}]}, {id:'vecchio1', ent:'G', nec:'', testo:'Sede più accogliente', idr:[{id:'i1', testo:'Due lavori fatti', data:'2027-03-01'}, {id:'i2', testo:'Verbale di collaudo', data:'2027-05-01'}]}]}}};
+  cg2:{analisi:{}, scelte:{}, percorsi:[], obiettivi:[{id:'oE', ent:'E', nec:'', testo:'Più collaborazione tra le Unità', idr:[{id:'e1', testo:'Una attività insieme per Branca', data:'2027-03-01'}, {id:'e2', testo:'Questionario finale', data:'2027-05-01'}]}, {id:'vecchio1', ent:'G', nec:'', testo:'Sede più accogliente', anni:['2026-27'], idr:[{id:'i1', testo:'Due lavori fatti', data:'2027-03-01'}, {id:'i2', testo:'Verbale di collaudo', data:'2027-05-01'}]}]}}};
 db.t.pee_archivi.push({id:'c1', user_id:A.id, anno:2026, titolo:'PP CG prova', meta:{mode:'staff', tipo:'PP', ppr:'cg2'}, data, created_at:'2026-10-20T10:00:00Z', updated_at:'2026-10-26T10:00:00Z'});
 const br = await launch(eng);
 const pa = await person(br, db, {ctx:_prof ? DEV : {viewport:{width:1280, height:900}}}), P = pa.page, ev = (f, a) => P.evaluate(f, a);
@@ -87,6 +87,16 @@ await ev(() => cgPercOb('A', 'vecchio1')); await sleep(300);
 await P.locator('button', {hasText: '+ Aggiungi un’azione'}).click(); await sleep(300);
 await P.locator('textarea[aria-label="Azione"]').fill('Tinteggiare la sede');
 await ev(() => { const z = __cg.cgPerc()[1].azioni[0]; cgAzSet(z.id, 'dal', '2027-04-01'); cgAzSet(z.id, 'persone', 'Genitori e Capi'); }); await sleep(200);
+// avvisi sulle date degli Indicatori (solo avvisi)
+await ev(() => shPP('2')); await sleep(600);
+let t2 = await txt();
+ok(/prima dell’ultima azione del percorso \(01\/04\/2027\)/.test(t2), 'IdR: avviso se la verifica cade prima dell’ultima azione del percorso');
+ok((t2.match(/prima dell’ultima azione/g) || []).length === 1, 'IdR: l’avviso compare solo sull’Indicatore anticipato (2027-03-01), non su quello del 2027-05-01');
+ok(!/fuori dall’anno scout/.test(t2), 'IdR: date dentro l’anno scout 2026-27, nessun avviso di anno');
+await ev(() => { cgIdrSet('vecchio1', 'i2', 'data', '2028-01-10'); shPP('2'); }); await sleep(500); t2 = await txt();
+ok(/fuori dall’anno scout 2026-27/.test(t2), 'IdR: data nell’anno dopo → avviso di anno');
+ok(await ev(() => scheda.cg2.obiettivi.find(o => o.id === 'vecchio1').idr.find(i => i.id === 'i2').data === '2028-01-10'), 'IdR: la data fuori anno resta salvata (solo avviso, nessun blocco)');
+await ev(() => { cgIdrSet('vecchio1', 'i2', 'data', '2027-05-01'); }); await sleep(300);
 ok(await ev(() => __cg.cgPercOk(__cg.cgPerc()[1])), 'percorso 2 pronto con un’azione semplice');
 ok(await ev(() => __cg.cgStato(3) === 'Completata'), 'Sezione 3 completata');
 // azione formativa: serve la traccia
