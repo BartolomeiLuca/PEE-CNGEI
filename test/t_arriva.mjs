@@ -39,7 +39,7 @@ ok(!/Manca/.test(T) || /Manca · si compila in/.test(T), 'se qualcosa manca, c�
 await ev(() => { scheda.pp.numTot = ''; scheda.pp.numM = ''; scheda.pp.numF = ''; scheda.pp.numAnn = ['', '', '', '']; saveDataDebounced(); shCdU(); }); await sleep(1200);
 const T2 = (await ev(() => document.getElementById('cdu-ar-h').closest('section').innerText)).replace(/\s+/g, ' ');
 ok(/Quanti siete Manca · si compila in «La mia unità»/.test(T2) && /Quanti per anno Manca · si compila in «La mia unità»/.test(T2), 'numeri tolti: Manca + rimando a «La mia unità»: ' + T2.slice(0, 260));
-ok(/dati su 15 sono presenti/.test(T2), 'il conteggio dei dati presenti si aggiorna: ' + (T2.match(/\d+ dati su 15/) || [''])[0]);
+ok(/dati su 17 sono presenti/.test(T2), 'il conteggio dei dati presenti si aggiorna: ' + (T2.match(/\d+ dati su 17/) || [''])[0]);
 // sola lettura: nessun campo nel riquadro
 const nin = await ev(() => document.getElementById('cdu-ar-h').closest('section').querySelectorAll('input,textarea,select,button').length);
 ok(nin === 0, 'è in sola lettura: nessun campo né pulsante');

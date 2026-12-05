@@ -128,6 +128,7 @@ const c2 = (id, u, nome, brn, d) => ({id, giro_id:'gi1', piano_id:'g1', autore_i
 db.t.pee_piani_contributi.push(c2('n-el', EL, 'Elena Verdi', 'E', {unita:'Reparto Aquile', s:{gr:'r', fi:'g', cp:'v'}, n:{tot:24, m:12, f:12, ann:[7,6,6,5], staff:5},
   r:{gr:{p:'Staff affiatato', n:'Serve formare due persone'}, cp:{p:'', n:'Un caso BES: bisogno di un’educatrice di supporto'}, pp:{p:'Collaborano bene', n:'Ascoltarsi di più', src:'pee'}},
   form:{tot:5, dic:5, c:{for_in:4, for_m:2, for_a:1, for_g:0}},
+  appPdg:'Dal Progetto di Sezione: lavorare sull’inclusione',
   edu:[{amb:'Personale', id:'P1', pri:'P1 - Autonomia', nec:'', ob:['Ob A', 'Ob B']}, {amb:'Comunitario', id:'C2', pri:'C2 - Squadriglia', nec:'', ob:[]}]}));
 db.t.pee_piani_contributi.push(c2('n-ro', RO, 'Rocco Neri', 'R', {unita:'Compagnia Alfa', s:{gr:'v'}, n:{tot:12, m:6, f:6, ann:[4,4,4], staff:3}, r:{gr:{p:'Pochi ma validi', n:''}},
   form:{tot:3, dic:2, c:{for_in:2, for_m:0, for_a:0, for_g:0}}, edu:[{amb:'Personale', id:'P1', pri:'P1 - Autonomia', nec:'', ob:['Ob A']}]}));
@@ -154,6 +155,7 @@ const fi8 = await ev(() => document.getElementById('cg-cdu-fi').textContent.repl
 ok(/Formazione degli staff/.test(fi8) && /4 su 5/.test(fi8) && /Tutto il Gruppo/.test(fi8) && /6 su 8/.test(fi8) && /2 su 3 hanno indicato la formazione: dato incompleto/.test(fi8) && !/Anna|Marco/.test(fi8), 'Formazione istituzionale: barre per Unità e per il Gruppo, dato incompleto dichiarato, nessun nome (' + fi8.slice(0, 200) + ')');
 const pe8 = await ev(() => document.getElementById('cg-cdu-pee').textContent.replace(/\s+/g, ' '));
 ok(/Obiettivi educativi comuni/.test(pe8) && /P1 - Autonomia · in comune \(2 Unità su 2\)/.test(pe8) && /Ob A · in comune/.test(pe8) && !/C2 - Squadriglia · in comune/.test(pe8) && /Ob B/.test(pe8), 'Programmazione Educativa: percorsi e obiettivi in comune incrociati (' + pe8.slice(0, 220) + ')');
+ok(/Appunti dal Piano di Gruppo e dal Progetto di Sezione/.test(pe8) && /lavorare sull’inclusione/.test(pe8) && /Reparto Aquile/.test(pe8), 'Gli Appunti dal Piano di Gruppo e dal Progetto di Sezione dell’Unità arrivano alla riga PEE del Capo Gruppo');
 await P.locator('#cg-cdu-pee button', {hasText:'Porta tra le necessità'}).first().click(); await sleep(250);
 ok(/Obiettivo educativo comune: P1 - Autonomia \(Reparto Aquile, Compagnia Alfa\)/.test(await val('pee', 'nec')), 'Porta l’obiettivo comune tra le necessità');
 const pbx = await ev(() => document.getElementById('cg-cdu-pb').innerText.replace(/\s+/g, ' '));

@@ -39,7 +39,7 @@ ok(r && /^32/.test(r[1]) && /^24/.test(r[2]) && /^12/.test(r[3]) && r[4] === '68
 ok(/era 20/.test(r[2]) && /era 30/.test(r[1]) && !/era/.test(r[3]), 'accanto a ogni Unità «era N» dell’anno scorso, nessuno dove non c’è');
 r = await row('Dimensione rispetto al Regolamento');
 ok(r && /^32 · nell’intervallo 10-36/.test(r[1]) && /^24 · nell’intervallo 10-36/.test(r[2]) && /^12 · nell’intervallo 6-18/.test(r[3]) && r[4] === '3 Unità su 3 nell’intervallo', 'dimensione sugli intervalli del Regolamento (10-36, 10-36, 6-18): ' + JSON.stringify(r));
-r = await row('Passano alla Branca');
+r = await row('All’ultimo anno di Branco e Reparto');
 ok(r && r[1].startsWith('4') && r[2].startsWith('3') && r[3] === '—' && r[4] === '7', 'passano a fine anno: 4 + 3 = 7, Compagnia nessuno: ' + JSON.stringify(r));
 r = await row('Servizio in Unità (RIS');
 ok(r && r[1] === '—' && r[3].startsWith('3') && r[4] === '3', 'rover del terzo anno: 3');
