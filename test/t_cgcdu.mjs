@@ -158,8 +158,9 @@ await P.locator('#cg-cdu-pee button', {hasText:'Porta tra le necessità'}).first
 ok(/Obiettivo educativo comune: P1 - Autonomia \(Reparto Aquile, Compagnia Alfa\)/.test(await val('pee', 'nec')), 'Porta l’obiettivo comune tra le necessità');
 const pbx = await ev(() => document.getElementById('cg-cdu-pb').innerText.replace(/\s+/g, ' '));
 ok(/Chi passa alla Branca successiva/.test(pbx) && /dal Reparto alla Compagnia: 5/.test(pbx) && !/dal Branco al Reparto/.test(pbx) && /Reparto Aquile: 5 passano in Compagnia/.test(pbx), 'Passaggi di Branca: chi è all’ultimo anno del Reparto passa in Compagnia (' + pbx.slice(0, 140) + ')');
-const cpx = await ev(() => document.getElementById('cg-cdu-cp').innerText.replace(/\s+/g, ' '));
-ok(/Rover che potrebbero fare Servizio in Unità \(RIS\)/.test(cpx) && /4 rover al terzo anno in Compagnia Alfa/.test(cpx) && /non è obbligatorio/.test(cpx), 'Casi particolari: RIS = rover del terzo anno (' + cpx.slice(0, 160) + ')');
+const cpx = await ev(() => document.getElementById('cg-cdu-pee').innerText.replace(/\s+/g, ' ')), cpy = await ev(() => document.getElementById('cg-cdu-cp').innerText.replace(/\s+/g, ' '));
+ok(/Rover che potrebbero fare Servizio in Unità \(RIS\)/.test(cpx) && /4 rover al terzo anno in Compagnia Alfa/.test(cpx) && /non è obbligatorio/.test(cpx) && /da due a tre mesi/.test(cpx) && /entro aprile/.test(cpx), 'Programmazione Educativa: RIS = rover del terzo anno, 2-3 mesi, entro aprile (' + cpx.slice(0, 160) + ')');
+ok(!/Servizio in Unità/.test(cpy), 'Il RIS non sta più sotto i Casi particolari');
 await fuori('formato 2');
 ok(errs.length === 0, 'nessun errore di pagina' + (errs.length ? ': ' + errs.join(' | ') : ''));
 await br.close(); process.exit(summary() ? 1 : 0);

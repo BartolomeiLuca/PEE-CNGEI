@@ -37,11 +37,11 @@ ok(heads.length === 7 && /Branco\s?Fiore Rosso/.test(heads[1]) && /Reparto\s?Aqu
 let r = await row('Ragazzi e ragazze');
 ok(r && /^32/.test(r[1]) && /^24/.test(r[2]) && /^12/.test(r[3]) && r[4] === '68' && r[5] === '50' && /↑ \+6 in più/.test(r[6]) && /a parità di Unità \(2 su 3\)/.test(r[6]), 'ragazzi: 68 oggi; confronto solo sulle 2 Unità presenti anche l’anno scorso: 50 → 56, +6 (non +18): ' + JSON.stringify(r));
 ok(/era 20/.test(r[2]) && /era 30/.test(r[1]) && !/era/.test(r[3]), 'accanto a ogni Unità «era N» dell’anno scorso, nessuno dove non c’è');
-r = await row('Posti occupati');
-ok(r && /^32 su 32/.test(r[1]) && /^24 su 30/.test(r[2]) && /^12 su 15/.test(r[3]) && r[4] === '68 su 77', 'posti occupati sul riferimento 32/30/15: ' + JSON.stringify(r));
+r = await row('Dimensione rispetto al Regolamento');
+ok(r && /^32 · nell’intervallo 10-36/.test(r[1]) && /^24 · nell’intervallo 10-36/.test(r[2]) && /^12 · nell’intervallo 6-18/.test(r[3]) && r[4] === '3 Unità su 3 nell’intervallo', 'dimensione sugli intervalli del Regolamento (10-36, 10-36, 6-18): ' + JSON.stringify(r));
 r = await row('Passano alla Branca');
 ok(r && r[1].startsWith('4') && r[2].startsWith('3') && r[3] === '—' && r[4] === '7', 'passano a fine anno: 4 + 3 = 7, Compagnia nessuno: ' + JSON.stringify(r));
-r = await row('possibili RIS');
+r = await row('Servizio in Unità (RIS');
 ok(r && r[1] === '—' && r[3].startsWith('3') && r[4] === '3', 'rover del terzo anno: 3');
 r = await row('Livello medio osservato · Personale');
 ok(r && r[1].startsWith('8,0') && r[2].startsWith('6,0') && /non si somma/.test(r[4]) && r[3] === '—', 'livello medio Personale per Unità, mai una media di Gruppo: ' + JSON.stringify(r));

@@ -51,7 +51,7 @@ await P.locator('#cg-cdu-pb div[style*="border-left"]', {hasText: 'Reparto Aquil
 ok(await ev(() => /«Reparto Aquile \(prova\)»: Il passaggio in Compagnia preoccupa/.test(scheda.cg2.analisi.pb.nec) && /Perdiamo due persone/.test(scheda.cg2.analisi.pb.nec)), 'PP Sez.1: «porta» aggiunge senza cancellare il testo già scritto');
 const pb9 = await ev(() => document.getElementById('cg-cdu-pb').innerText.replace(/\s+/g, ' '));
 ok(/dal Branco al Reparto: 4/.test(pb9) && /dal Reparto alla Compagnia: 3/.test(pb9), 'PP Sez.1: conteggio di chi passa a fine anno (Branco 4, Reparto 3): ' + pb9.slice(0, 160));
-const cp9 = await ev(() => document.getElementById('cg-cdu-cp').innerText.replace(/\s+/g, ' '));
+const cp9 = await ev(() => document.getElementById('cg-cdu-pee').innerText.replace(/\s+/g, ' '));
 ok(/3 rover al terzo anno/.test(cp9) && /non è obbligatorio/.test(cp9), 'PP Sez.1: conteggio RIS (rover del terzo anno): ' + cp9.slice(0, 160));
 ok(errs.length === 0, 'nessun errore di pagina' + (errs.length ? ': ' + errs.join(' | ') : ''));
 await br.close(); process.exit(summary() ? 1 : 0);

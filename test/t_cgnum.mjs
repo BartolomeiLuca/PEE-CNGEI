@@ -45,7 +45,7 @@ const T1 = await num('sc');
 ok(T1 && /Dati dal Gruppo \(\d+\) · Ascolto 2026-27, chiuso il 01\/12\/2026/.test(T1), 'sotto «Crescita equilibrata» c’è «Dati dal Gruppo» con la fonte e la data: ' + (T1 || '').slice(0, 90));
 ok(/Ragazzi e ragazze[^|]*Reparto Aquile 24 \(era 20\)/.test(T1) && /Compagnia Alfa 12/.test(T1) && /36/.test(T1), 'numeri per Unità, «era» dell’anno scorso, totale 36');
 ok(/↑ \+4 in più/.test(T1) && /a parità di Unità \(1 su 2\)/.test(T1), 'confronto con l’anno scorso solo a parità di Unità, dichiarato: ' + (T1.match(/↑[^↓]*parità[^)]*\)/) || [''])[0]);
-ok(/Posti occupati/.test(T1) && /24 su 30/.test(T1) && /12 su 15/.test(T1), 'riferimento 30 Reparto, 15 Compagnia');
+ok(/Dimensione rispetto al Regolamento/.test(T1) && /24 · nell’intervallo 10-36/.test(T1) && /12 · nell’intervallo 6-18/.test(T1), 'intervalli del Regolamento: Reparto 10-36, Compagnia 6-18');
 const T2 = await num('pp');
 ok(T2 && /Livello medio osservato · Personale/.test(T2) && /Reparto Aquile 6,0/.test(T2), 'sotto «Sviluppo Personale» il livello medio per Unità: ' + (T2 || '').slice(0, 120));
 ok(!/Livello medio osservato · Comunitario/.test(T2 || ''), 'ogni ambito sotto la sua riga');
