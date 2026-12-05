@@ -51,7 +51,7 @@ const ap = wt.slice(wt.indexOf('Appendice — Il Gruppo in numeri'));
 ok(/Ragazzi e ragazze[\s\S]{0,120}Reparto Aquile: 24 \(era 20\)/.test(ap) && /Compagnia Alfa: 12/.test(ap) && /\b36\b/.test(ap), 'Word: ragazzi per Unità con «era», totale 36');
 ok(/Anno scorso/.test(ap) && /a parità di Unità: 1 su 2/.test(ap) && /↑ \+4 in più/.test(ap), 'Word: colonna «Anno scorso» a parità di Unità (1 su 2), ↑ +4');
 ok(/Dimensione rispetto al Regolamento[\s\S]{0,200}nell’intervallo 10-36/.test(ap) && /nell’intervallo 6-18/.test(ap), 'Word: dimensioni sugli intervalli del Regolamento');
-ok(/non si somma/.test(ap) && /Livello medio osservato/.test(ap), 'Word: i livelli osservati non si sommano');
+ok(/non c’è una media del Gruppo/.test(ap) && !/Livello medio osservato · /.test(ap), 'Word: i livelli osservati si leggono per Unità, senza media del Gruppo (nota sul grafico)');
 ok(!/Anna Rossi|Rocco|Elena/.test(ap), 'Word: nessun nome di persona nell’appendice');
 ok(!/Professioni|disponibilit/i.test(ap), 'Word: niente professioni né disponibilità degli adulti');
 // senza Piano collegato: il Word esce lo stesso, senza appendice

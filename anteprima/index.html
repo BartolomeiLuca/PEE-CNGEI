@@ -20561,6 +20561,42 @@ const NUM_AG = [['tot', 'Ragazzi e ragazze'], ['m', 'Maschi'], ['f', 'Femmine'],
 window.numAgLista = function(){ return NUM_AG.map(([id, lab]) => { const ind = NUM_IND.find(x => x.id === id); return ind ? {id, lab, e:ind.e, ent:NUM_ENT_NOME[ind.e] || ''} : null; }).filter(Boolean); };
 window.numAgLab = id => (NUM_AG.find(x => x[0] === id) || [id, ''])[1];
 // valore del Gruppo ora: {v, n, tot} (v = null se nessuna Unità ha il dato)
+// Grafici dell'appendice del Word del Capo Gruppo: dati grezzi per Unità (stessi indicatori e stesse regole della pagina Numeri del Gruppo).
+// Livelli osservati: per Unità e per ambito, mai una media del Gruppo. Anno scorso solo sulle stesse Unità. `ids` = righe della tabella che il grafico sostituisce.
+window.numGrafici = function(cur, prev, lab){
+  if(!cur || !cur.length) return [];
+  const pk = new Map((prev || []).map(c => [numChiave(c), c]));
+  const U = cur.map(c => ({c, p:pk.get(numChiave(c)) || null, l:lab ? lab(c) : String(c.data.unita || c.autore_nome || '')}));
+  const ind = id => NUM_IND.find(x => x.id === id);
+  const val = (id, c) => c ? numVal(ind(id), c) : null;
+  const ser = (id, nome, col) => ({nome, col, vals:U.map(u => val(id, u.c)), prev:U.map(u => val(id, u.p))});
+  const conGruppo = (x, somma) => Object.assign({}, x, {vals:x.vals.concat([somma === false ? null : numSum(x.vals)]), prev:x.prev.concat([null])});
+  const ha = a => a.some(x => x.vals.some(v => v != null));
+  const cats = U.map(u => u.l), catsG = cats.concat(['Gruppo']), out = [];
+  // 1) ragazzi e ragazze per annata
+  { const tot = U.map(u => val('tot', u.c)); let S = [ser('a0', '1° anno', '#D6E4F0'), ser('a1', '2° anno', '#9DBFDD'), ser('a2', '3° anno', '#5B8DB8'), ser('a3', '4° anno', '#27506F')];
+    if(tot.some(v => v != null)){
+      if(!ha(S)) S = [{nome:'Ragazzi e ragazze', col:'#5B8DB8', vals:tot, prev:U.map(u => val('tot', u.p))}];
+      out.push({id:'ragazzi', titolo:'Ragazzi e ragazze, per Unità e per annata', tipo:'impilato', cats:catsG, serie:S.map(x => conGruppo(x)), totali:tot.concat([numSum(tot)]), prevTot:U.map(u => val('tot', u.p)).concat([null]), ids:['a0', 'a1', 'a2', 'a3'], nota:'Il segno «era N» è il totale dell’anno scorso, solo per le Unità presenti in entrambi gli anni.'}); } }
+  // 2) livelli osservati: per Unità e per ambito
+  { const S = [ser('livP', 'Personale', '#E2C35C'), ser('livC', 'Comunitario', '#D98A8A'), ser('livS', 'Spirituale', '#86A9E8')];
+    if(ha(S)) out.push({id:'livelli', titolo:'Livello medio osservato per ambito (da 1 a 10)', tipo:'gruppi', cats, serie:S, ymax:10, ids:['livP', 'livC', 'livS'], nota:'Ogni Unità si legge per conto suo: i livelli di Lupetti e Lupette, Esploratori ed Esploratrici e Rover non sono confrontabili, quindi non c’è una media del Gruppo.'}); }
+  // 3) staff: età e formazione
+  { const S = [ser('e30', 'Sotto i 30 anni', '#B9D8C2'), ser('e50', '30-49 anni', '#4F9A72'), ser('eo', '50 anni e oltre', '#14452C')];
+    if(ha(S)) out.push({id:'eta', titolo:'Adulti dello staff per fascia d’età', tipo:'impilato', cats:catsG, serie:S.map(x => conGruppo(x)), ids:['e30', 'e50', 'eo']}); }
+  { const S = [ser('fin', 'For.In', '#F2D492'), ser('fm', 'For.M', '#E0A83F'), ser('fa', 'For.A', '#B87A1B'), ser('fg', 'For.G', '#7A4B0A'), ser('fnes', 'Senza formazione', '#BDBDBD')];
+    if(ha(S)){ const dic = U.map(u => u.c.data.form ? Number(u.c.data.form.dic) || 0 : null), tt = U.map(u => u.c.data.form ? Number(u.c.data.form.tot) || 0 : null);
+      out.push({id:'formazione', titolo:'Formazione indicata dallo staff', tipo:'gruppi', cats:catsG, serie:S.map(x => conGruppo(x)), ids:['fin', 'fm', 'fa', 'fg', 'fnes'], nota:numSum(dic) != null ? 'La formazione l’hanno indicata ' + numSum(dic) + ' persone su ' + numSum(tt) + ': il dato è completo solo se è tutto lo staff.' : ''}); } }
+  // 4) uscite
+  { const S = [ser('ugi', 'In giornata', '#C9DAF0'), ser('ubi', 'Bivacchi', '#7EA6D6'), ser('uca', 'Campi', '#3F6FAE'), ser('unn', 'Notti fuori sede', '#1F3F73')];
+    if(ha(S)) out.push({id:'uscite', titolo:'Uscite programmate', tipo:'gruppi', cats:catsG, serie:S.map(x => conGruppo(x)), ids:['ugi', 'ubi', 'uca', 'unn'], nota:'Il contorno tratteggiato è l’anno scorso, solo per le Unità presenti in entrambi gli anni.'}); }
+  // 5) percorsi: le sette caratteristiche, tutte le Unità insieme
+  { const K = NUM_CAR.map(([k]) => k), nome = {costruita:'Co-costruita', nuova:'Nuova', stimolante:'Stimolante', progressiva:'Progressiva', rielaborativa:'Rielaborativa', esperienziale:'Esperienziale', educativa:'Educativa'};
+    const v = i => K.map(k => numSum(cur.map(c => numCl(c.data, k, i))));
+    const S = [{nome:'Sì', col:'#2F7F57', vals:v(0)}, {nome:'In parte', col:'#E0B84A', vals:v(1)}, {nome:'Non ancora', col:'#C4C4BC', vals:v(2)}].map(x => Object.assign(x, {prev:x.vals.map(() => null)}));
+    if(ha(S)) out.push({id:'percorsi', titolo:'Percorsi delle Unità: le sette caratteristiche', tipo:'impilato', cats:K.map(k => nome[k] || k), serie:S, ids:NUM_CAR.map(([k]) => 'cl' + k), nota:'Ogni barra conta i percorsi di tutte le Unità che hanno consegnato la Carta.'}); }
+  return out;
+};
 window.numAgRaw = function(id, cur){
   const ind = NUM_AG.some(x => x[0] === id) && NUM_IND.find(x => x.id === id); if(!ind || !cur || !cur.length) return null;
   const n = cur.filter(c => numVal(ind, c) != null).length, g = numGruppo(ind, cur);
@@ -25881,6 +25917,61 @@ async function cgNumPronti(){
   for(let i = 0; i < 50 && CGCDU.st === 'carica'; i++) await new Promise(r => setTimeout(r, 200));
   return CGCDU.st;
 }
+// ── Grafici per il Word: si disegnano nel browser e si inseriscono come immagini (la libreria del Word non fa grafici nativi) ──
+// Ogni barra porta il suo numero scritto: in stampa in bianco e nero il colore da solo non basta.
+function cgChartPNG(sp){
+  const S = 1800, F = 'Arial, Helvetica, sans-serif', n = sp.cats.length, ns = sp.serie.length;
+  const cv = document.createElement('canvas'); cv.width = S;
+  const mi = document.createElement('canvas').getContext('2d');
+  const fmt = v => v == null ? '' : (Math.round(v * 10) / 10).toString().replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const lum = h => { const r = parseInt(h.slice(1, 3), 16), g = parseInt(h.slice(3, 5), 16), b = parseInt(h.slice(5, 7), 16); return 0.299 * r + 0.587 * g + 0.114 * b; };
+  const hasPrev = sp.tipo === 'gruppi' ? sp.serie.some(x => (x.prev || []).some(v => v != null)) : (sp.prevTot || []).some(v => v != null);
+  // legenda: va a capo se non c'è spazio
+  mi.font = '30px ' + F; const leg = sp.serie.map(x => [x.nome, x.col]).concat(hasPrev ? [['Anno scorso', null]] : []);
+  let lx = 40, ly = 92; const pos = leg.map(([t]) => { const w = mi.measureText(t).width + 26 + 14 + 38; if(lx + w > S - 40){ lx = 40; ly += 44; } const o = {x:lx, y:ly}; lx += w; return o; });
+  const top = ly + 44 + 30, bot = 150, L = 130, R = 50;
+  const H = 800; cv.height = H; const g = cv.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, S, H); g.textBaseline = 'top';
+  g.fillStyle = '#1b1b18'; g.font = 'bold 42px ' + F; g.fillText(sp.titolo, 40, 26);
+  g.font = '30px ' + F;
+  leg.forEach(([t, c], i) => { const o = pos[i];
+    if(c){ g.fillStyle = c; g.fillRect(o.x, o.y + 2, 26, 26); g.strokeStyle = '#555'; g.lineWidth = 1.5; g.strokeRect(o.x, o.y + 2, 26, 26); }
+    else if(sp.tipo === 'gruppi'){ g.setLineDash([6, 4]); g.strokeStyle = '#333'; g.lineWidth = 3; g.strokeRect(o.x, o.y + 2, 26, 26); g.setLineDash([]); }
+    else { g.fillStyle = '#111'; g.fillRect(o.x - 4, o.y + 13, 34, 5); }
+    g.fillStyle = '#1b1b18'; g.fillText(t, o.x + 38, o.y); });
+  // scala
+  const tot = sp.tipo === 'impilato' ? sp.cats.map((_, i) => { const a = sp.serie.map(x => x.vals[i]).filter(v => v != null); return a.length ? a.reduce((t, v) => t + v, 0) : 0; }) : [];
+  let m = sp.ymax || Math.max(1, ...(sp.tipo === 'impilato' ? tot.concat((sp.prevTot || []).map(v => v || 0)) : sp.serie.flatMap(x => x.vals.concat(x.prev || []).map(v => v || 0))));
+  let step = 1; if(!sp.ymax){ m *= 1.12; const t = m / 5, e = Math.pow(10, Math.floor(Math.log10(t))), f = t / e; step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; m = Math.ceil(m / step) * step; } else step = 2;
+  const pt = top + 40, pb = H - bot, ph = pb - pt, pw = S - L - R, band = pw / n, Y = v => pb - v / m * ph;
+  g.font = '28px ' + F; g.textAlign = 'right'; g.fillStyle = '#5f5f58';
+  for(let v = 0; v <= m + 1e-9; v += step){ g.strokeStyle = v === 0 ? '#333' : '#E3E3DC'; g.lineWidth = v === 0 ? 3 : 1.5; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(S - R, Y(v)); g.stroke(); g.fillText(fmt(v), L - 14, Y(v) - 14); }
+  g.textAlign = 'center';
+  const wrap = (t, w) => { const W = t.split(/\s+/), r = []; let c = ''; W.forEach(x => { const q = c ? c + ' ' + x : x; if(g.measureText(q).width > w && c){ r.push(c); c = x; } else c = q; }); if(c) r.push(c); return r.slice(0, 3); };
+  const txt = (t, x, y, col, px, b) => { g.font = (b ? 'bold ' : '') + px + 'px ' + F; g.fillStyle = col; g.fillText(t, x, y); };
+  sp.cats.forEach((c, i) => {
+    const cx = L + band * (i + .5); g.font = '30px ' + F; g.fillStyle = '#1b1b18'; wrap(c, band - 20).forEach((ln, k) => g.fillText(ln, cx, pb + 16 + k * 38));
+    if(!sp.serie.some(x => x.vals[i] != null && (sp.tipo !== 'impilato' || x.vals[i] > 0))) txt('nessun dato', cx, pb - 46, '#8a8a82', 28);
+    if(sp.tipo === 'impilato'){
+      const bw = Math.min(band * .6, 170); let acc = 0;
+      sp.serie.forEach(x => { const v = x.vals[i]; if(v == null || v <= 0) return; const y0 = Y(acc), y1 = Y(acc + v); g.fillStyle = x.col; g.fillRect(cx - bw / 2, y1, bw, y0 - y1); g.strokeStyle = '#fff'; g.lineWidth = 2; g.strokeRect(cx - bw / 2, y1, bw, y0 - y1); if(y0 - y1 >= 36) txt(fmt(v), cx, y1 + (y0 - y1) / 2 - 15, lum(x.col) < 140 ? '#fff' : '#1b1b18', 28); acc += v; });
+      const tt = sp.totali ? sp.totali[i] : tot[i]; if(tt) txt(fmt(tt), cx, Y(acc) - 44, '#1b1b18', 32, true);
+      const pv = (sp.prevTot || [])[i]; if(pv != null){ g.fillStyle = '#111'; g.fillRect(cx - bw / 2 - 18, Y(pv) - 2.5, bw + 36, 5); g.textAlign = 'left'; txt('era ' + fmt(pv), cx + bw / 2 + 24, Y(pv) - 15, '#333', 26); g.textAlign = 'center'; }
+    } else {
+      const gw = Math.min(band * .86, ns * 150), bw = gw / ns;
+      sp.serie.forEach((x, j) => { const v = x.vals[i], bx = cx - gw / 2 + j * bw, pv = (x.prev || [])[i];
+        if(v != null){ g.fillStyle = x.col; g.fillRect(bx + 3, Y(v), bw - 6, pb - Y(v)); g.strokeStyle = '#555'; g.lineWidth = 1.5; g.strokeRect(bx + 3, Y(v), bw - 6, pb - Y(v)); txt(fmt(v), bx + bw / 2, Y(v) - 38, '#1b1b18', 30, true); }
+        if(pv != null){ g.setLineDash([8, 5]); g.strokeStyle = '#222'; g.lineWidth = 3; g.strokeRect(bx + 1, Y(pv), bw - 2, pb - Y(pv)); g.setLineDash([]); txt('era ' + fmt(pv), bx + bw / 2, Y(Math.max(pv, v || 0)) - 70, '#555', 24); } });
+    }
+  });
+  const d = cv.toDataURL('image/png').split(',')[1], bin = atob(d), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return {data:u, w:S, h:H};
+}
+// descrizione a parole del grafico, per chi non lo vede (testo alternativo nel Word)
+function cgChartAlt(sp){
+  const f = v => v == null ? 'nessun dato' : String(Math.round(v * 10) / 10).replace('.', ',');
+  return sp.titolo + '. ' + sp.cats.map((c, i) => c + ': ' + sp.serie.map(x => x.nome + ' ' + f(x.vals[i])).join(', ')).join('; ') + '.';
+}
 function cgNumAppendice(){
   if(CGCDU.st !== 'ok' || !CGCDU.carte.length || !window.numTutti) return [];
   const cur = window.numCarte(CGCDU.carte), prev = window.numCarte(CGCDU.prev || []), pg = CGCDU.prevG, tab = window.numTutti(cur, prev), sem = window.numSemaforo(cur, prev);
@@ -25890,8 +25981,21 @@ function cgNumAppendice(){
   const ch = [dH2('Appendice — Il Gruppo in numeri')];
   ch.push(dPara(cgNumFonte() + '. ' + cur.length + (cur.length === 1 ? ' Unità ha consegnato' : ' Unità hanno consegnato') + ' la Carta.' + (pg ? ' Confronto con l’' + (window.giEtichetta ? window.giEtichetta(pg, CGCDU.giriL || []) : 'Ascolto precedente') + ', solo sulle Unità che hanno il dato in entrambi gli anni.' : ''), {size:18, after:60}));
   ch.push(dNote('Sono numeri delle Unità, non giudizi: ↑ in più, ↓ in meno, = uguale. Nessun nome di ragazzi e ragazze. I livelli osservati si leggono per Unità: non si fa una media del Gruppo, perché Lupetti e Lupette, Esploratori ed Esploratrici e Rover non sono confrontabili.'));
+  // grafici: sostituiscono le righe della tabella che mostrano gli stessi numeri
+  let gone = new Set();
+  try{
+    const D = window.docx, GR = window.numGrafici ? window.numGrafici(cur, prev, c => (BN[c.autore_branca] ? BN[c.autore_branca] + ' ' : '') + window.numUShort(String(c.data.unita || c.autore_nome || ''), c.autore_branca || '')) : [];
+    if(GR.length && D && D.ImageRun){
+      const gch = [dH3('In sintesi, con i grafici')]; const pxw = 640;
+      GR.forEach(sp => { const im = cgChartPNG(sp); const hh = Math.round(pxw * im.h / im.w);
+        gch.push(dPara([new D.ImageRun({data:im.data, type:'png', transformation:{width:pxw, height:hh}, altText:{title:sp.titolo, description:cgChartAlt(sp), name:'grafico-' + sp.id}})], {after:40, keepLines:true}));
+        if(sp.nota) gch.push(dNote(sp.nota)); else gch.push(dPara('', {size:10, after:40}));
+        sp.ids.forEach(id => gone.add(id)); });
+      ch.push(...gch);
+    }
+  }catch(e){ gone = new Set(); }
   (window.CDU_ENT || []).forEach(en => {
-    const R = tab.filter(r => r.e === en.k && (r.g != null || r.u.length)); if(!R.length) return;
+    const R = tab.filter(r => r.e === en.k && !gone.has(r.id) && (r.g != null || r.u.length)); if(!R.length) return;
     ch.push(dH3('Minima Entità ' + en.n));
     const sx = sem[en.k] && sem[en.k].cur; if(sx && sx.c){ const SE = window.CDU_SEMS || {}; ch.push(dPara('Segnali delle Unità sulle righe di questa Minima Entità: ' + ['v', 'g', 'r', 'n'].map(k => SE[k][0] + ' ' + sx[k] + ' ' + SE[k][1]).join(' · '), {size:17, after:60})); }
     const rows = R.map(r => {
