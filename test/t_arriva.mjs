@@ -17,7 +17,7 @@ db.t.pee_archivi.push({id:'p1', user_id:A.id, anno:2026, titolo:'Programmazione 
       percorsiExtra:[{percorsoId:'P1', prioritaIdx:0, attivita:[{testo:'Gioco di squadra'}, {testo:''}], checklist:{costruita:{val:'si'}, nuova:{val:'parte'}, educativa:{checked:true}}}, {percorsoId:'C1', prioritaIdx:null, attivita:[{lancio:'x'}], checklist:{costruita:{val:'no'}}}],
       idrRaggiunto:{P1:{0:9, 1:true, 2:3}},
       uscite:{u1:{id:'u1', modello:'sede', ng:1, cr:1, ax:{pres:{rag:20}}}, u2:{id:'u2', modello:'giorno', ng:1, cr:2, ax:{pres:{rag:24}}}, u3:{id:'u3', modello:'campo', ng:4, cr:3, ax:{pres:{rag:22}}}, u4:{id:'u4', modello:'sede', ng:1, cr:4, del:true, ax:{}}},
-      pp:{numTot:'24', numM:'12', numF:'12', numAnn:['8', '6', '5', '3'], kosDone:{k1:true, k2:false}, occKos:{k1:{data:'2026-11-10'}}, occMan:[{att:'Cerchio', data:'2026-10-20'}, {att:'', data:''}], attOss:{a1:{stato:'svolta', data:'2026-11-15'}, a2:{stato:'prevista', data:'2026-12-20'}},
+      pp:{numTot:'24', numPatt:'5', numM:'12', numF:'12', numAnn:['8', '6', '5', '3'], kosDone:{k1:true, k2:false}, occKos:{k1:{data:'2026-11-10'}}, occMan:[{att:'Cerchio', data:'2026-10-20'}, {att:'', data:''}], attOss:{a1:{stato:'svolta', data:'2026-11-15'}, a2:{stato:'prevista', data:'2026-12-20'}},
         staffTab:[{ruolo:'CU', nome:'Anna Verdi', mail:'anna@x.it', eta:'28', prof:'Insegnante', disp:'Un weekend al mese'}, {ruolo:'VCU', nome:'Marco Bianchi', eta:'55', prof:'Infermiere'}, {ruolo:'CC', nome:'Sara Neri', eta:'41'}, {ruolo:'CG', nome:'', eta:'70', prof:'non conta'}]}}}});
 const pa = await person(br, db); const P = pa.page, ev = (f, a) => P.evaluate(f, a);
 const errs = []; P.on('pageerror', e => errs.push(String(e).slice(0, 200)));
@@ -29,6 +29,7 @@ ok(/Cosa arriva al Gruppo/.test(T), 'il riquadro c’è: ' + T.slice(0, 60));
 const pos = await ev(() => { const a = document.getElementById('cdu-ar-h'), b = document.getElementById('cdu-h'); return a && b ? !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) : null; });
 ok(pos === true, 'è in cima, prima di «Compilala con lo staff»');
 ok(/Quanti siete\s*Presente · 24 tra ragazzi e ragazze/.test(T.replace(/\n/g, ' ').replace(/\t/g, ' ')) || /Quanti siete[\s\S]{0,12}Presente[\s\S]{0,10}24 tra ragazzi/.test(T), 'numeri presenti: 24');
+ok(/Pattuglie o equipaggi[\s\S]{0,12}Presente[\s\S]{0,6}5 pattuglie/.test(T), 'pattuglie presenti (Reparto)');
 ok(/Presente[\s\S]{0,6}12 maschi, 12 femmine/.test(T) && /1° 8, 2° 6, 3° 5, 4° 3/.test(T), 'maschi/femmine e per anno');
 ok(/Persone dello staff e ruoli[\s\S]{0,40}3 persone, ruoli: CU, VCU, CC/.test(T), 'staff e ruoli (senza nomi)');
 ok(!/Anna|Marco|Bianchi|Neri|Sara/.test(T), 'nel riquadro non compare nessun nome');
@@ -38,7 +39,7 @@ ok(!/Manca/.test(T) || /Manca · si compila in/.test(T), 'se qualcosa manca, c�
 await ev(() => { scheda.pp.numTot = ''; scheda.pp.numM = ''; scheda.pp.numF = ''; scheda.pp.numAnn = ['', '', '', '']; saveDataDebounced(); shCdU(); }); await sleep(1200);
 const T2 = (await ev(() => document.getElementById('cdu-ar-h').closest('section').innerText)).replace(/\s+/g, ' ');
 ok(/Quanti siete Manca · si compila in «La mia unità»/.test(T2) && /Quanti per anno Manca · si compila in «La mia unità»/.test(T2), 'numeri tolti: Manca + rimando a «La mia unità»: ' + T2.slice(0, 260));
-ok(/dati su 14 sono presenti/.test(T2), 'il conteggio dei dati presenti si aggiorna: ' + (T2.match(/\d+ dati su 14/) || [''])[0]);
+ok(/dati su 15 sono presenti/.test(T2), 'il conteggio dei dati presenti si aggiorna: ' + (T2.match(/\d+ dati su 15/) || [''])[0]);
 // sola lettura: nessun campo nel riquadro
 const nin = await ev(() => document.getElementById('cdu-ar-h').closest('section').querySelectorAll('input,textarea,select,button').length);
 ok(nin === 0, 'è in sola lettura: nessun campo né pulsante');

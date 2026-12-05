@@ -12754,6 +12754,7 @@ function numeriUnitaHTML(pp, IN){
       <label style="${SC_LBL}">Totale${num(pp.numTot,"ppSet('numTot',this.value);numeriCheck()")}</label>
       <label style="${SC_LBL}">di cui maschi${num(pp.numM,"ppSet('numM',this.value);numeriCheck()")}</label>
       <label style="${SC_LBL}">di cui femmine${num(pp.numF,"ppSet('numF',this.value);numeriCheck()")}</label>
+      ${FASCIA==='E'?`<label style="${SC_LBL}">Pattuglie o equipaggi <span style="font-weight:400;color:var(--ink-faint)">(da 2 a 6)</span>${num(pp.numPatt,"ppSet('numPatt',this.value)")}</label>`:''}
     </div>
     <div style="font-size:12px;font-weight:800;margin:12px 0 2px;color:var(--ink)">Per anno di ${FASCIA==='L'?'Branco':FASCIA==='R'?'Compagnia':'Reparto'}</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px">
@@ -20357,6 +20358,7 @@ function cduApplica(st, kind, k, v){
 function cduDerivati(pre){
   if(!pre) return null; const d = {};
   if(pre.num) d.n = {tot:pre.num.tot || 0, m:pre.num.m || 0, f:pre.num.f || 0, ann:(pre.num.ann || []).map(x => parseInt(x, 10) || 0), staff:(pre.staff && pre.staff.n) || 0, ruoli:(pre.staff && pre.staff.ruoli) || []};
+  if(pre.num.patt) d.n.patt = pre.num.patt;
   d.edu = (pre.edu || []).map(x => ({amb:x.amb, id:x.id || '', pri:x.pri, nec:String(x.nec || '').slice(0, 400), ob:(x.ob || []).slice(0, 4).map(t => String(t).slice(0, 300))}));
   d.oss = {}; ['pp', 'pc', 'ps'].forEach(k => { const x = pre.oss && pre.oss[k]; if(x && (String(x.p || '').trim() || String(x.n || '').trim())) d.oss[k] = {p:String(x.p || '').slice(0, 1200), n:String(x.n || '').slice(0, 1200)}; });
   d.form = pre.form || null;
@@ -20461,6 +20463,7 @@ const NUM_IND = [
   {e:'E', id:'tot', lab:'Ragazzi e ragazze', u:d => numN((d.n || {}).tot) || null, g:a => numSum(a)},
   {e:'E', id:'m', lab:'di cui maschi', sub:1, u:d => d.n && (d.n.m != null) && Number(d.n.m) ? Number(d.n.m) : null, g:a => numSum(a)},
   {e:'E', id:'f', lab:'di cui femmine', sub:1, u:d => d.n && (d.n.f != null) && Number(d.n.f) ? Number(d.n.f) : null, g:a => numSum(a)},
+  {e:'E', id:'patt', lab:'Pattuglie o equipaggi del Reparto (Regolamento: da 2 a 6)', u:(d, br) => br === 'E' ? (numN((d.n || {}).patt) || null) : null, g:a => numSum(a)},
   {e:'E', id:'rif', lab:'Dimensione rispetto al Regolamento (Branco 10-36 · Reparto 10-36 · Compagnia 6-18)', u:(d, br) => { const t = numN((d.n || {}).tot), st = numRifStato(t, br), r = NUM_RIF[br]; return !st ? null : st === 'dentro' ? t + ' · nell’intervallo ' + r.min + '-' + r.max : t + ' · ' + (st === 'sotto' ? 'sotto il minimo (' + r.min + ')' : 'sopra il massimo (' + r.max + ')') + ': ammesso per un breve periodo, con un progetto'; }, gs:(L) => { const x = L.filter(c => numRifStato(numN((c.data.n || {}).tot), c.autore_branca)); if(!x.length) return null; const dentro = x.filter(c => numRifStato(numN(c.data.n.tot), c.autore_branca) === 'dentro').length; return dentro + ' Unità su ' + x.length + ' nell’intervallo'; }, txt:1},
   ...[0, 1, 2, 3].map(i => ({e:'E', id:'a' + i, lab:(i + 1) + '° anno', sub:1, u:d => numAnnN(d, i), g:a => numSum(a)})),
   {e:'E', id:'pass', lab:'Passano alla Branca successiva a fine anno (ultimo anno di Branco e Reparto)', u:(d, br) => br === 'L' || br === 'E' ? numAnnN(d, 3) : null, g:a => numSum(a)},
@@ -20479,6 +20482,7 @@ const NUM_IND = [
   {e:'F', id:'fdic', lab:'Persone che hanno indicato la formazione (dato completo se è tutto lo staff)', u:d => d.form ? d.form.dic + ' su ' + d.form.tot : null, gs:L => { const x = L.filter(c => c.data.form); return x.length ? numSum(x.map(c => Number(c.data.form.dic) || 0)) + ' su ' + numSum(x.map(c => Number(c.data.form.tot) || 0)) : null; }, txt:1},
   {e:'F', id:'rcu', lab:'Capi Unità e Capi Compagnia nello staff', u:d => numRuoli(d, /^(CU|CC)$/i), g:a => numSum(a)},
   {e:'F', id:'rvcu', lab:'Vice Capi Unità e Vice Capi Compagnia (Reparto: uno ogni 2 pattuglie, art. E.2.1 · Compagnia: il Vice è facoltativo, art. R.2.2)', u:d => numRuoli(d, /^(VCU|VCC)$/i), g:a => numSum(a)},
+  {e:'G', id:'vcr', lab:'Vice Capi Reparto e pattuglie (Regolamento E.2.1: un Vice Capo Reparto ogni 2 pattuglie o equipaggi)', u:(d, br) => { if(br !== 'E') return null; const p = numN((d.n || {}).patt); if(!p) return null; const v = numRuoli(d, /^VCU$/i); return v == null ? null : v + ' Vice Capi Reparto con ' + p + ' pattuglie (uno ogni 2 pattuglie: ' + String(p / 2).replace('.', ',') + ')'; }, gs:L => { const x = L.filter(c => c.autore_branca === 'E' && numN((c.data.n || {}).patt) && numRuoli(c.data, /^VCU$/i) != null); return x.length ? numSum(x.map(c => numRuoli(c.data, /^VCU$/i))) + ' Vice Capi Reparto con ' + numSum(x.map(c => Number(c.data.n.patt))) + ' pattuglie' : null; }, txt:1},
   {e:'G', id:'staff', lab:'Adulti nello staff', u:d => numN((d.n || {}).staff) || null, g:a => numSum(a)},
   {e:'G', id:'rapp', lab:'Ragazzi e ragazze per adulto (nel Branco, come riferimento di buona prassi e non come norma CNGEI, si tende a 7-8 bambini per adulto: se vi sembra lontano, parlatene in Staff)', u:d => { const t = numN((d.n || {}).tot), s = numN((d.n || {}).staff); return t && s ? Math.round(t / s * 10) / 10 : null; }, gs:L => { const x = L.filter(c => numN((c.data.n || {}).tot) && numN((c.data.n || {}).staff)); return x.length ? Math.round(numSum(x.map(c => Number(c.data.n.tot))) / numSum(x.map(c => Number(c.data.n.staff))) * 10) / 10 : null; }, dec:1},
   {e:'G', id:'e30', lab:'Adulti sotto i 30 anni', u:d => (d.q || {}).st ? d.q.st.eta.u30 : null, g:a => numSum(a)},
@@ -20531,7 +20535,7 @@ const numUShort = (n, b) => { n = String(n || ''); const w = GI_BR_NOME[b] || ''
 window.numUShort = numUShort;
 window.numCalcola = numCalcola; window.numSemaforo = numSemaforo; window.numCarte = numCarte;
 // quali indicatori si leggono sotto quale riga del PP del Capo Gruppo (Sezione 1)
-const NUM_RIGHE = {pee:['occ', 'ult', 'idrv', 'idra', 'clcostruita', 'ugi', 'ubi', 'uca', 'unn'], pp:['livP'], pc:['livC'], ps:['livS'], fi:['fin', 'fm', 'fa', 'fg', 'fnes', 'fdic', 'rcu', 'rvcu'], gr:['staff', 'rapp', 'e30', 'e50', 'eo'], ge:['uso'], sc:['tot', 'm', 'f', 'rif', 'a0', 'a1', 'a2', 'a3'], sg:['tot', 'rif']};
+const NUM_RIGHE = {pee:['occ', 'ult', 'idrv', 'idra', 'clcostruita', 'ugi', 'ubi', 'uca', 'unn'], pp:['livP'], pc:['livC'], ps:['livS'], fi:['fin', 'fm', 'fa', 'fg', 'fnes', 'fdic', 'rcu', 'rvcu'], gr:['staff', 'vcr', 'rapp', 'e30', 'e50', 'eo'], ge:['uso'], sc:['tot', 'm', 'f', 'rif', 'patt', 'a0', 'a1', 'a2', 'a3'], sg:['tot', 'rif']};
 window.numRiga = function(r, cur, prev){
   const ids = NUM_RIGHE[r]; if(!ids || !cur || !cur.length) return [];
   const res = numCalcola(cur, prev || []);
@@ -24937,12 +24941,12 @@ function cgScRefresh(k, soloStato){
   const el = document.getElementById('cg-sc-' + k); if(el && !soloStato){ el.innerHTML = cgScHTML(k); }
   const b = document.getElementById('cg-bd-' + k); if(b){ const s = cgEntStato1(k); b.className = 'sh-pill sh-pill-' + (s.ok ? 'ok' : s.any ? 'wait' : 'no'); b.textContent = s.ok ? 'Pronta' : s.any ? 'In corso' : 'Da iniziare'; }
 }
-// Domande guida per l'Analisi del Gruppo: dall'ALLEGATO della «Scheda di Programmazione per CG» (cartella CG su Drive, 4/12). Testo come nella fonte; le voci senza riga nella tabella (Aspetti positivi e necessità educative, Eventi e attività associative, Competenze tecniche) stanno in testa alla loro Minima Entità.
+// Domande guida per l'Analisi del Gruppo: dall'ALLEGATO della «Scheda di Programmazione per CG» (cartella CG su Drive, 4/12). Testo come nella fonte, tranne le due domande sul Servizio in Unità (RIS), spostate dai Casi particolari alla Programmazione Educativa per tenerle uniformi con la Carta di Unità (decisione di Luca, 5/12); le voci senza riga nella tabella (Aspetti positivi e necessità educative, Eventi e attività associative, Competenze tecniche) stanno in testa alla loro Minima Entità.
 const CG_DOM = {
   ce:['Quali elementi del contesto territoriale (trasporti, offerte culturali/sportive, caratteristiche socio-economiche) influenzano positivamente o negativamente le nostre Unità?','Come la composizione della Sezione e del Gruppo (numero Unità, adulti disponibili, esperienza staff, sede) impatta sulla nostra azione educativa?'],
-  pee:['La nostra programmazione educativa tocca tutti gli ambiti di sviluppo (Personale, Comunitario, Spirituale)?','Facciamo la programmazione educativa entro le scadenze previste?','Riusciamo a terminare la fase osservativa entro le scadenze previste? (indicazione nazionale: novembre)','Quali sono gli obiettivi educativi comuni su cui potremmo lavorare come Gruppo?','Stiamo lavorando su un obiettivo del Progetto di Sezione? Quale? Come lo decliniamo nel nostro Gruppo?'],
+  pee:['La nostra programmazione educativa tocca tutti gli ambiti di sviluppo (Personale, Comunitario, Spirituale)?','Facciamo la programmazione educativa entro le scadenze previste?','Riusciamo a terminare la fase osservativa entro le scadenze previste? (indicazione nazionale: novembre)','Quali sono gli obiettivi educativi comuni su cui potremmo lavorare come Gruppo?','Stiamo lavorando su un obiettivo del Progetto di Sezione? Quale? Come lo decliniamo nel nostro Gruppo?','Quanti sono i rover che possono fare Servizio in Unità (RIS)?','Programmiamo percorsi di formativi sia per i rover che per le Unità ospitanti?'],
   pb:['Quanti sono i lupi e gli esplo che passano alla fine dell\'anno?','Programmiamo un percorso di preparazione ai passaggi di branca condiviso tra gli staff coinvolti?','Come gestiamo l\'accoglienza nelle nuove Unità?'],
-  cp:['Abbiamo ragazzi/e in gruppo con BES (Bisogni Educativi Speciali)? Chi?','Quali strategie educative e organizzative abbiamo messo in campo?','Abbiamo bisogno di formazione specifica o supporto esterno?','Quanti sono i rover che possono fare Servizio in Unità (RIS)?','Programmiamo percorsi di formativi sia per i rover che per le Unità ospitanti?'],
+  cp:['Abbiamo ragazzi/e in gruppo con BES (Bisogni Educativi Speciali)? Chi?','Quali strategie educative e organizzative abbiamo messo in campo?','Abbiamo bisogno di formazione specifica o supporto esterno?'],
   fr:['Gli adulti del Gruppo hanno chiaro il proprio ruolo educativo?','Come supportiamo la crescita nel ruolo dei neo-inseriti?'],
   fi:['A che punto siamo del nostro percorso di formazione? (Quanti For.In, For.M, For.A, For.G)','Partecipiamo ai campi scuola con regolarità?','Quanti non hanno intenzione di farlo? Perché?','Ci sono Capi del Gruppo che stanno facendo dei Progetti Personali? Che scadenze ci diamo?','Come supportiamo chi sta svolgendo il Progetto Personale?','Facciamo momenti di verifica e restituzione durante l\'iter formativo degli adulti (es. post campi scuola/eventi formativi)?','Questi momenti sono efficaci? Come possiamo migliorarli?'],
   fp:['Partecipiamo ai coordinamenti di Branca regionali?','Partecipiamo agli eventi nazionali di formazione per adulti (Interbranca, OdP, etc)?','Conosciamo e utilizziamo le risorse formative disponibili online (documenti, piattaforme)?','Abbiamo bisogno di momenti formativi focalizzati su qualche argomento in particolare? Quali? (es. PEE, strumenti del metodo, gestione conflitti, inclusione, ecc)','Preferiamo formazioni interne al Gruppo, di Sezione o cerchiamo opportunità esterne?'],
@@ -26118,7 +26122,7 @@ function ncFormHTML(items){
     <div class="sh-hint" style="flex:1 1 100%">Un ciclo è la programmazione di un periodo, di solito di 3-4 mesi. Il nuovo ciclo parte da quello aperto ora: contesto, unità, staff e sede passano; passano anche i percorsi in evidenza e i livelli osservati (la rilettura di fine ciclo è il punto di partenza), marcati «dal ciclo precedente» e modificabili o eliminabili. Obiettivi, percorsi, attività e verifica sono nuovi.</div><div class="cal-wa"><button type="button" class="sh-btn" id="nc-go" onclick="ncMake()">Crea e apri</button><button type="button" class="sh-btn gh" onclick="SH._ncForm=false;annoRe()">Annulla</button></div></div>`;
 }
 window.ncOpen = function(){ SH._ncForm = true; annoRe(); setTimeout(() => { const e = $('nc-n'); if(e) e.focus(); }, 40); };
-const NC_PP = ['sezione', 'gruppo', 'ctxTerr', 'ctxSez', 'appPdg', 'appPrec', 'sedeVia', 'sedeCitta', 'sedeCF', 'sedeSocial', 'sedeSito', 'numTot', 'numM', 'numF', 'numAnn', 'staffTab', 'checkStaff'];
+const NC_PP = ['sezione', 'gruppo', 'ctxTerr', 'ctxSez', 'appPdg', 'appPrec', 'sedeVia', 'sedeCitta', 'sedeCF', 'sedeSocial', 'sedeSito', 'numTot', 'numM', 'numF', 'numPatt', 'numAnn', 'staffTab', 'checkStaff'];
 async function ncBuild(nome, dal, al){
     const rows = await dbList(); const y = Number(CL.ctx.anno);
     let base0 = String(CL.ctx.titolo || 'Programmazione Annuale'); const cn0 = ((scheda.ciclo || {}).nome || '').trim(); if(cn0 && base0.endsWith(' · ' + cn0)) base0 = base0.slice(0, -(' · ' + cn0).length); const base = base0 + ' · ' + nome; let titolo = base, k = 2; while(rows.some(r => Number(r.anno) === y && r.titolo === titolo)) titolo = base + ' (' + (k++) + ')';
@@ -27114,9 +27118,9 @@ window.numCalc = numCalc;
 const CDU_AMB = {P:'Personale', C:'Comunitario', S:'Spirituale'};
 function cduPre(){
   const pp = scheda.pp || {}; const nA = FASCIA === 'R' ? 3 : 4;
-  const num = {tot:parseInt(pp.numTot, 10) || 0, m:parseInt(pp.numM, 10) || 0, f:parseInt(pp.numF, 10) || 0, ann:(pp.numAnn || []).slice(0, nA).map(v => parseInt(v, 10) || 0)};
+  const num = {tot:parseInt(pp.numTot, 10) || 0, m:parseInt(pp.numM, 10) || 0, f:parseInt(pp.numF, 10) || 0, ann:(pp.numAnn || []).slice(0, nA).map(v => parseInt(v, 10) || 0), patt:FASCIA === 'E' ? (parseInt(pp.numPatt, 10) || 0) : 0};
   if(!num.tot) num.tot = num.m + num.f;
-  const hasNum = !!(num.tot || num.ann.some(v => v));
+  const hasNum = !!(num.tot || num.patt || num.ann.some(v => v));
   let staff = {n:0, ruoli:[]}; try{ const t = (staffTab() || []).filter(r => String(r.nome || '').trim()); staff = {n:t.length, ruoli:t.map(r => String(r.ruolo || '').trim()).filter(Boolean)}; }catch(e){}
   const edu = []; try{ priSel().forEach((id, k) => { const a = id[0], P = (DB[a] || []).find(x => x.id === id), pr = (scheda.priorita || [])[k] || {};
     edu.push({amb:CDU_AMB[a] || a, id, pri:priLabel(id), nec:String(pr.necessita || '').trim(), ob:(pr.obiettivi || []).map(j => P && P.obiettivi && P.obiettivi[j]).filter(Boolean)}); }); }catch(e){}
@@ -27175,6 +27179,7 @@ function cduArrivaHTML(pre){
   const etaN = st ? st.eta.u30 + st.eta.u50 + st.eta.o50 : 0;
   const R = [
     ['Quanti siete', num && num.tot ? num.tot + ' tra ragazzi e ragazze' : '', 'La mia unità'],
+    ...(FASCIA === 'E' ? [['Pattuglie o equipaggi', num && num.patt ? num.patt + (num.patt === 1 ? ' pattuglia' : ' pattuglie') : '', 'La mia unità']] : []),
     ['Maschi e femmine', num && (num.m || num.f) ? num.m + ' maschi, ' + num.f + ' femmine' : '', 'La mia unità'],
     ['Quanti per anno', num && (num.ann || []).some(v => v) ? num.ann.map((v, i) => (i + 1) + '° ' + v).join(', ') : '', 'La mia unità'],
     ['Persone dello staff e ruoli', stf.n ? stf.n + (stf.n === 1 ? ' persona' : ' persone') + (stf.ruoli.length ? ', ruoli: ' + stf.ruoli.join(', ') : '') : '', 'Il mio staff'],

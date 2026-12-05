@@ -161,6 +161,8 @@ ok(/Chi passa alla Branca successiva/.test(pbx) && /dal Reparto alla Compagnia: 
 const cpx = await ev(() => document.getElementById('cg-cdu-pee').innerText.replace(/\s+/g, ' ')), cpy = await ev(() => document.getElementById('cg-cdu-cp').innerText.replace(/\s+/g, ' '));
 ok(/Rover che potrebbero fare Servizio in Unità \(RIS\)/.test(cpx) && /4 rover al terzo anno in Compagnia Alfa/.test(cpx) && /non è obbligatorio/.test(cpx) && /da due a tre mesi/.test(cpx) && /entro aprile/.test(cpx), 'Programmazione Educativa: RIS = rover del terzo anno, 2-3 mesi, entro aprile (' + cpx.slice(0, 160) + ')');
 ok(!/Servizio in Unità/.test(cpy), 'Il RIS non sta più sotto i Casi particolari');
+const gq = await ev(() => { const g = r => { const t = document.getElementById('cg-an-' + r + '-pos'), c = t && t.closest('div[style*="border-top"]'); return c ? c.textContent : ''; }; return {pee:g('pee'), cp:g('cp')}; });
+ok(/Quanti sono i rover che possono fare Servizio in Unità \(RIS\)/.test(gq.pee) && !/Servizio in Unità/.test(gq.cp), 'Le domande guida del PP sul RIS stanno sotto la Programmazione Educativa, uniformi alla Carta di Unità (' + gq.pee.length + ' / ' + gq.cp.length + ')');
 await fuori('formato 2');
 ok(errs.length === 0, 'nessun errore di pagina' + (errs.length ? ': ' + errs.join(' | ') : ''));
 await br.close(); process.exit(summary() ? 1 : 0);

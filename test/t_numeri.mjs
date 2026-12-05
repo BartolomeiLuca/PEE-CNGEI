@@ -14,7 +14,7 @@ const mk = (giro, id, u, nome, br_, data) => db.t.pee_piani_contributi.push({id,
 const qA = {v:1, liv:{P1:7, P2:5, C1:6, S1:4}, occ:{kos:1, man:1, att:2, ult:'2026-11-10'}, per:{n:5, att:12, cl:{costruita:[2, 2, 1], nuova:[3, 1, 1], stimolante:[1, 1, 3], progressiva:[1, 1, 3], rielaborativa:[0, 2, 3], esperienziale:[4, 1, 0], educativa:[3, 1, 1]}}, idr:{tot:10, val:6, alti:2}, usc:{sede:20, giorno:3, bivacco:2, campo:1, nott:8, spesa:1500, ragm:22}, st:{n:5, eta:{u30:2, u50:2, o50:1, nd:0}, prof:['Insegnante', 'Infermiere'], disp:['Un weekend al mese'], }};
 const qB = {v:1, liv:{P1:8, C1:9}, occ:{kos:2, man:0, att:1, ult:'2026-10-28'}, per:{n:4, att:9, cl:{costruita:[1, 1, 2]}}, idr:{tot:8, val:8, alti:5}, usc:{sede:25, giorno:4, bivacco:1, campo:1, nott:6, spesa:900, ragm:28}, st:{n:6, eta:{u30:1, u50:3, o50:2, nd:0}, prof:['Ingegnere'], disp:[]}};
 // anno corrente
-mk('gi1', 'c1', EL, 'Elena Verdi', 'E', {unita:'Reparto Aquile', n:{tot:24, m:12, f:12, ann:[8, 6, 5, 3], staff:5, ruoli:['CU', 'VCU', 'CC']}, form:{tot:5, dic:5, c:{for_in:3, for_m:2, for_a:1, for_g:0, nessuna:1}}, s:{gr:'g', fi:'r'}, q:qA});
+mk('gi1', 'c1', EL, 'Elena Verdi', 'E', {unita:'Reparto Aquile', n:{tot:24, m:12, f:12, ann:[8, 6, 5, 3], patt:5, staff:5, ruoli:['CU', 'VCU', 'CC']}, form:{tot:5, dic:5, c:{for_in:3, for_m:2, for_a:1, for_g:0, nessuna:1}}, s:{gr:'g', fi:'r'}, q:qA});
 mk('gi1', 'c2', BA, 'Bruno Gialli', 'L', {unita:'Branco Fiore Rosso', n:{tot:32, m:16, f:16, ann:[8, 7, 5, 4], staff:6, ruoli:['CU']}, form:{tot:6, dic:4, c:{for_in:2, for_m:1, for_a:0, for_g:0, nessuna:2}}, s:{gr:'v'}, q:qB});
 mk('gi1', 'c3', RO, 'Rocco Neri', 'R', {unita:'Compagnia Alfa', n:{tot:12, m:6, f:6, ann:[4, 4, 3], staff:3, ruoli:['CC']}, s:{gr:'r'}});   // niente q: Carta consegnata prima della versione
 // anno scorso
@@ -43,6 +43,10 @@ r = await row('Passano alla Branca');
 ok(r && r[1].startsWith('4') && r[2].startsWith('3') && r[3] === '—' && r[4] === '7', 'passano a fine anno: 4 + 3 = 7, Compagnia nessuno: ' + JSON.stringify(r));
 r = await row('Servizio in Unità (RIS');
 ok(r && r[1] === '—' && r[3].startsWith('3') && r[4] === '3', 'rover del terzo anno: 3');
+r = await row('Pattuglie o equipaggi del Reparto');
+ok(r && r[2].startsWith('5') && r[1] === '—' && r[4] === '5', 'pattuglie del Reparto: 5 (solo Reparto): ' + JSON.stringify(r));
+r = await row('Vice Capi Reparto e pattuglie');
+ok(r && /^1 Vice Capi Reparto con 5 pattuglie \(uno ogni 2 pattuglie: 2,5\)/.test(r[2]) && r[1] === '—' && r[3] === '—', 'Vice Capi Reparto e pattuglie (E.2.1), senza giudizio: ' + JSON.stringify(r));
 r = await row('Livello medio osservato · Personale');
 ok(r && r[1].startsWith('8,0') && r[2].startsWith('6,0') && /non si somma/.test(r[4]) && r[3] === '—', 'livello medio Personale per Unità, mai una media di Gruppo: ' + JSON.stringify(r));
 r = await row('Ultima occasione osservativa');
