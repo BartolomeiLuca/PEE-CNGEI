@@ -86,7 +86,7 @@ const J = o => '$j$' + JSON.stringify(o) + '$j$::jsonb';
 const sql = `-- ══ DATI DI PROVA (fittizi) · 5 dicembre 2026 ══
 -- Crea nel tuo account: un Piano di Gruppo deliberato, un PP del Capo Gruppo (Sezioni 1 e 2), un Ascolto aperto con le tue carte e una Carta di Unità,
 -- e le risposte di alcune Branche. Titoli «PROVA · …»: non tocca nessun altro progetto. Si può rilanciare: ricrea da capo gli stessi due progetti di prova.
--- Per cancellare tutto: in Supabase, elimina il Piano e il progetto «PROVA · …» dall'app (oppure rilancia lo script finale in fondo).
+-- Per toglierli: dall'app, elimina il Piano e il progetto «PROVA · …».
 -- 1) scrivi qui sotto la tua email (e, se vuoi più Unità, l'email di altri due account di prova già registrati: le loro Carte di Unità compaiono come altre Unità)
 do $$
 declare
