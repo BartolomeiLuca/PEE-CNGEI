@@ -14970,11 +14970,11 @@ async function exportPPDocx(mode){
   // ── Sezione 1 ──
   ch.push(dH2('Sezione 1 — Osservazione del Gruppo di Pari & Identificazione e Priorizzazione delle Necessità Educative'));
   { const g = v => (v === undefined || v === null || String(v).trim() === '' || isNaN(parseInt(v,10))) ? null : parseInt(v,10);
-    const nA = FASCIA === 'R' ? 3 : 4, tot = g(pp.numTot), m = g(pp.numM), f = g(pp.numF), an = Array.from({length:nA}, (_, i) => g((pp.numAnn||[])[i]));
-    if(tot !== null || m !== null || f !== null || an.some(v => v !== null)){
+    const nA = FASCIA === 'R' ? 3 : 4, tot = g(pp.numTot), m = g(pp.numM), f = g(pp.numF), an = Array.from({length:nA}, (_, i) => g((pp.numAnn||[])[i])), pt = FASCIA === 'E' ? g(pp.numPatt) : null;
+    if(tot !== null || m !== null || f !== null || pt !== null || an.some(v => v !== null)){
       const v = x => x === null ? '—' : String(x);
       ch.push(dH3('Composizione dell’Unità'));
-      ch.push(dGridTable(['Totale','Maschi','Femmine'], [[v(tot), v(m), v(f)]], [3212,3213,3213]));
+      ch.push(pt !== null ? dGridTable(['Totale','Maschi','Femmine','Pattuglie o equipaggi'], [[v(tot), v(m), v(f), v(pt)]], [2400,2400,2400,2438]) : dGridTable(['Totale','Maschi','Femmine'], [[v(tot), v(m), v(f)]], [3212,3213,3213]));
       if(an.some(x => x !== null)){ const w = Math.floor(9638 / nA); ch.push(dPara('Per anno di ' + (FASCIA==='L'?'Branco':FASCIA==='R'?'Compagnia':'Reparto'), {size:18, bold:true, before:120, after:40}));
         ch.push(dGridTable(an.map((_, i) => (i + 1) + '° anno'), [an.map(v)], an.map((_, i) => i === nA - 1 ? 9638 - w * (nA - 1) : w))); } } }
   ch.push(dH3('Contesto territoriale')); ch.push(...dMulti(pp.ctxTerr));
@@ -20553,12 +20553,19 @@ window.numUShort = numUShort;
 window.numCalcola = numCalcola; window.numSemaforo = numSemaforo; window.numCarte = numCarte;
 // quali indicatori si leggono sotto quale riga del PP del Capo Gruppo (Sezione 1)
 const NUM_RIGHE = {pee:['occ', 'ult', 'idrv', 'idra', 'clcostruita', 'ugi', 'ubi', 'uca', 'unn'], pp:['livP'], pc:['livC'], ps:['livS'], fi:['fin', 'fm', 'fa', 'fg', 'fnes', 'fdic', 'rcu', 'rvcu'], gr:['staff', 'vcr', 'rapp', 'e30', 'e50', 'eo'], ge:['uso'], sc:['tot', 'm', 'f', 'rif', 'patt', 'a0', 'a1', 'a2', 'a3'], sg:['tot', 'rif']};
+const numMapRow = x => ({id:x.ind.id, lab:x.ind.lab, sub:!!x.ind.sub, nog:!!x.ind.nog, g:x.ind.nog || x.g == null ? null : numFmt(x.ind, x.g), gp:x.gp == null ? null : numFmt(x.ind, x.gp), d:numDelta(x.ind, x.gc, x.gp), parita:x.gp != null && x.nM < x.nU ? x.nM + ' su ' + x.nU : '',
+  u:x.uv.filter(y => y.v != null).map(y => ({n:String(y.c.data.unita || y.c.autore_nome), b:y.c.autore_branca || '', v:numFmt(x.ind, y.v), p:y.p == null ? null : numFmt(x.ind, y.p)}))});
 window.numRiga = function(r, cur, prev){
   const ids = NUM_RIGHE[r]; if(!ids || !cur || !cur.length) return [];
   const res = numCalcola(cur, prev || []);
-  return ids.map(id => res.find(x => x.ind.id === id)).filter(Boolean).map(x => ({id:x.ind.id, lab:x.ind.lab, sub:!!x.ind.sub, nog:!!x.ind.nog, g:x.ind.nog || x.g == null ? null : numFmt(x.ind, x.g), gp:x.gp == null ? null : numFmt(x.ind, x.gp), d:numDelta(x.ind, x.gc, x.gp), parita:x.gp != null && x.nM < x.nU ? x.nM + ' su ' + x.nU : '',
-    u:x.uv.filter(y => y.v != null).map(y => ({n:String(y.c.data.unita || y.c.autore_nome), b:y.c.autore_branca || '', v:numFmt(x.ind, y.v), p:y.p == null ? null : numFmt(x.ind, y.p)}))}));
+  return ids.map(id => res.find(x => x.ind.id === id)).filter(Boolean).map(numMapRow);
 };
+// tutti gli indicatori, per Minima Entità: serve all’appendice «Il Gruppo in numeri» del Word del Capo Gruppo (stessi calcoli della pagina)
+window.numTutti = function(cur, prev){
+  if(!cur || !cur.length) return [];
+  return numCalcola(cur, prev || []).map(x => Object.assign({e:x.ind.e, adv:!!x.ind.adv}, numMapRow(x)));
+};
+
 function giNumHTML(){
   const E = esc, g = GI.g;
   if(!g) return `<section class="pn-card"><h2 class="pn-h">Numeri del Gruppo</h2><p class="sh-sub" style="margin:0">Quando apri un Ascolto e le Unità consegnano la loro Carta, qui compaiono i loro numeri.</p></section>`;
@@ -25807,6 +25814,38 @@ function cgIterHTML(){
     + `<div class="sh-card2" style="margin-bottom:10px"><div class="sub" style="font-size:12.5px;color:#3D3D38">L’invio con copia congelata e la revisione dentro l’app, come per il Progetto Personale da Capo Unità, arrivano in un prossimo aggiornamento. Per ora spedisci la mail con il Word allegato e segna tu le date.</div></div>`
     + `<details class="sh-card2"><summary style="cursor:pointer;font-weight:800">I Responsabili dei Centri di Formazione (ICdF) per area</summary><ul style="margin:8px 0 0 18px;padding:0;font-size:12.5px;line-height:1.6">${RCDF_AREE.map(x => '<li>' + esc(x[1]) + ': <a href="mailto:' + esc(x[2]) + '">' + esc(x[2]) + '</a></li>').join('')}</ul></details>`;
 }
+// ── Appendice «Il Gruppo in numeri» (6/12): gli stessi calcoli della pagina «Numeri del Gruppo», per Minima Entità, in forma da leggere su carta ──
+// Solo numeri aggregati dalle Carte di Unità dell’Ascolto: mai nomi di ragazzi e ragazze, mai i testi delle Carte né i Casi particolari, né professioni e disponibilità degli adulti (il Word viaggia per mail).
+async function cgNumPronti(){
+  const P = cgPiano(); if(!P.id) return 'nopiano';
+  if(!(CGCDU.st === 'carica' && CGCDU.pid === P.id)) await cgCduCarica(true);
+  for(let i = 0; i < 50 && CGCDU.st === 'carica'; i++) await new Promise(r => setTimeout(r, 200));
+  return CGCDU.st;
+}
+function cgNumAppendice(){
+  if(CGCDU.st !== 'ok' || !CGCDU.carte.length || !window.numTutti) return [];
+  const cur = window.numCarte(CGCDU.carte), prev = window.numCarte(CGCDU.prev || []), pg = CGCDU.prevG, tab = window.numTutti(cur, prev), sem = window.numSemaforo(cur, prev);
+  if(!tab.length) return [];
+  const BN = {L:'Branco', E:'Reparto', R:'Compagnia'}, uN = u => (BN[u.b] ? BN[u.b] + ' ' : '') + window.numUShort(u.n, u.b);
+  const wp = pg ? 1750 : 0, w = pg ? [2650, CW - 2650 - 1450 - wp, 1450, wp] : [2850, CW - 2850 - 1450, 1450];
+  const ch = [dH2('Appendice — Il Gruppo in numeri')];
+  ch.push(dPara(cgNumFonte() + '. ' + cur.length + (cur.length === 1 ? ' Unità ha consegnato' : ' Unità hanno consegnato') + ' la Carta.' + (pg ? ' Confronto con l’' + (window.giEtichetta ? window.giEtichetta(pg, CGCDU.giriL || []) : 'Ascolto precedente') + ', solo sulle Unità che hanno il dato in entrambi gli anni.' : ''), {size:18, after:60}));
+  ch.push(dNote('Sono numeri delle Unità, non giudizi: ↑ in più, ↓ in meno, = uguale. Nessun nome di ragazzi e ragazze. I livelli osservati si leggono per Unità: non si fa una media del Gruppo, perché Lupetti e Lupette, Esploratori ed Esploratrici e Rover non sono confrontabili.'));
+  (window.CDU_ENT || []).forEach(en => {
+    const R = tab.filter(r => r.e === en.k && (r.g != null || r.u.length)); if(!R.length) return;
+    ch.push(dH3('Minima Entità ' + en.n));
+    const sx = sem[en.k] && sem[en.k].cur; if(sx && sx.c){ const SE = window.CDU_SEMS || {}; ch.push(dPara('Segnali delle Unità sulle righe di questa Minima Entità: ' + ['v', 'g', 'r', 'n'].map(k => SE[k][0] + ' ' + sx[k] + ' ' + SE[k][1]).join(' · '), {size:17, after:60})); }
+    const rows = R.map(r => {
+      const per = r.u.map(u => uN(u) + ': ' + u.v + (u.p != null ? ' (era ' + u.p + ')' : '')).join('\n');
+      const gr = r.nog ? 'non si somma' : r.g == null ? '—' : r.g;
+      const pr = r.gp == null ? '—' : r.gp + (r.d ? ' · ' + r.d : '') + (r.parita ? ' (a parità di Unità: ' + r.parita + ')' : '');
+      return [(r.sub ? '↳ ' : '') + r.lab, per || '—', gr].concat(pg ? [pr] : []);
+    });
+    ch.push(dGridTable(['Dato', 'Per Unità', 'Gruppo'].concat(pg ? ['Anno scorso'] : []), rows, w, 16, true));
+    ch.push(dPara('', {size:10, after:60}));
+  });
+  return ch;
+}
 // ── Word del PP del Capo Gruppo ──
 async function exportCgDocx(mode){
   try{ showToast('Preparo la Scheda…'); await needDocx(); }
@@ -25883,6 +25922,8 @@ async function exportCgDocx(mode){
       if(z.kind === 'form'){ rows.push(kv('Materiali', z.f.mat || '—'), kv('Attenzioni', z.f.att || '—')); }
       ch.push(dPara('Azione ' + (n + 1), {size:19, bold:true, before:100, after:40, keepNext:true})); ch.push(dTable(rows, w3, true)); }); }
   if(fin){ ch.push(dH2('Sezione 4 — ' + CG_SEZ_L[3])); ch.push(dNote('Sezione in preparazione nell’app.')); ch.push(dH2('Sezione 5 — ' + CG_SEZ_L[4])); ch.push(dNote('Sezione in preparazione nell’app.')); }
+  { let sn = ''; try{ sn = await cgNumPronti(); if(sn === 'ok') ch.push(...cgNumAppendice()); }catch(e){ sn = 'err'; }
+    if(sn === 'err' || sn === 'nosql' || sn === 'noaccesso') showToast('Non riesco a leggere i numeri del Gruppo: il Word esce senza l’appendice.'); }
   try{ await dSave(dDocument(ch, 'Scheda di Programmazione del Piano di Gruppo'), `Scheda_PdG_${((pp.nome || 'Capo_Gruppo') + '').replace(/[^\w]+/g, '_')}_${fin ? 'PP_completo' : 'PP_consegna1'}_${todayIso()}.docx`); }
   catch(e){ showToast('Errore nella creazione del .docx: ' + e.message); }
 }
