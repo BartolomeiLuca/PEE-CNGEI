@@ -1,0 +1,124 @@
+// Sezione 1 del PP del Capo Gruppo: domande guida per riga (dalla Scheda) e «porta dalle Carte di Unità».
+import { FakeDB, serve, launch, person, loginAs, sleep, ok, summary } from './harness.mjs';
+import { devices } from 'playwright';
+process.env.SITE = process.env.SITE || '/tmp/site_sh';
+const PROFILES = {
+  'safari-mac': ['webkit', devices['Desktop Safari']], 'iphone': ['webkit', devices['iPhone 13']], 'iphone-se': ['webkit', devices['iPhone SE']],
+  'ipad': ['webkit', devices['iPad (gen 7)']], 'ipad-land': ['webkit', devices['iPad Pro 11 landscape']],
+  'firefox-win': ['firefox', devices['Desktop Firefox']], 'firefox-small': ['firefox', {viewport:{width:400, height:800}}],
+  'chrome-win': ['chromium', devices['Desktop Chrome']], 'edge-win': ['chromium', devices['Desktop Edge']],
+  'android': ['chromium', devices['Pixel 7']], 'android-small': ['chromium', devices['Galaxy S8']], 'tablet-android': ['chromium', devices['Galaxy Tab S4']]
+};
+const _arg = process.argv[2] || 'chromium'; const _prof = PROFILES[_arg];
+const eng = _prof ? _prof[0] : _arg; const DEV = Object.assign({}, _prof ? _prof[1] : {viewport:{width:1280, height:900}}); delete DEV.defaultBrowserType; if(eng === 'firefox') delete DEV.isMobile;
+const base = (await serve()) + 'anteprima/'; const db = new FakeDB(); db.sql14 = true; db.sqlLettura = true;
+const A = db.addUser('anna@x.it', 'password123', 'Anna Rossi'), EL = db.addUser('elena@x.it', 'password123', 'Elena Verdi'), RO = db.addUser('rocco@x.it', 'password123', 'Rocco Neri');
+db.t.pee_profili.push({user_id:A.id, nome:'Anna Rossi', ruolo:'cg', branca:'', sezione:'Pesaro', gruppo:'2', area_rcdf:'altoadriatico', dashboard:{}});
+const now = new Date().toISOString();
+const pianoRec = {id:'g1', owner_id:A.id, owner_email:'anna@x.it', tipo:'gruppo', titolo:'Piano di Gruppo Pesaro 2', anno_inizio:2026, durata:3, stato:'bozza', archivio_id:null, rev:1, updated_at:now, created_at:now,
+  data:{v:1, titolareNome:'x', analisi:[], swot:null, obiettivi:[], azioni:[], uniti:[], spunti:[], spg:[], tappe:[], delibera:{data:'', luogo:''}, sezione:'Pesaro'}};
+db.t.pee_piani.push(pianoRec);
+const data = {v:1, MODE:'staff', STAFF_TYPE:'misto', STAFF_RUOLO:'CG', UNIT_NAME:'', obs:{}, pris:{}, scheda:{tipoProgetto:'PP', ppModello:'cg2', annoScout:'2026-27', pp:{sezione:'Pesaro', gruppo:'2'}, veste:{ruolo:'cg', branca:''}}};
+db.t.pee_archivi.push({id:'c1', user_id:A.id, anno:2026, titolo:'PP CG prova', meta:{mode:'staff', tipo:'PP', ppr:'cg2'}, data, created_at:'2026-10-20T10:00:00Z', updated_at:'2026-10-26T10:00:00Z'});
+const br = await launch(eng);
+const pa = await person(br, db, {ctx:DEV}), P = pa.page, ev = (f, a) => P.evaluate(f, a);
+const errs = []; P.on('pageerror', e => errs.push(String(e).slice(0, 200)));
+await loginAs(P, base, A); await sleep(1200);
+await ev(() => shOpen('c1', 0)); await sleep(3500);
+await ev(() => shPP('1')); await sleep(500);
+const panel = () => ev(() => document.getElementById('panel-pp').innerText.replace(/\s+/g, ' '));
+const fuori = async n => { const r = await ev(() => { const W = window.innerWidth; return {sw:document.documentElement.scrollWidth, W, over:[...document.querySelectorAll('#panel-pp details, #panel-pp button, #panel-pp textarea')].filter(e => e.getBoundingClientRect().right > W + 1).length}; }); ok(r.sw <= r.W + 1 && r.over === 0, n + ': niente fuori schermo (' + r.sw + '/' + r.W + ', ' + r.over + ')'); };
+
+// ── 1. Domande guida ──
+const dom = await ev(() => ({ det:[...document.querySelectorAll('#panel-pp details')].filter(d => /Domande guida/.test(d.querySelector('summary').textContent)).length,
+  ent:[...document.querySelectorAll('#panel-pp details')].filter(d => !/Domande guida|Carte di Unità/.test(d.querySelector('summary').textContent)).map(d => d.querySelector('summary').textContent.trim()),
+  li:document.querySelectorAll('#panel-pp details li').length }));
+ok(dom.det === 20, 'domande guida su 20 righe (' + dom.det + ')');
+ok(dom.ent.length === 3 && /Aspetti positivi e necessità educative/.test(dom.ent[0]) && /Eventi e attività associative/.test(dom.ent[1]) && /Competenze tecniche/.test(dom.ent[2]), 'tre blocchi a livello di Minima Entità: ' + dom.ent.join(' | '));
+ok(dom.li === 100, '100 domande in tutto, come nella Scheda (' + dom.li + ')');
+const T0 = await ev(() => document.getElementById('panel-pp').textContent.replace(/\s+/g, ' '));
+ok(/Quanti sono i lupi e gli esplo che passano alla fine dell'anno\?/.test(T0), 'domanda verbatim (passaggi di branca)');
+ok(/Il numero dei ragazzi rispetta gli standard\? \[32 Branco - 30 Reparto - 15 Compagnia\]/.test(T0), 'domanda verbatim con numeri (crescita equilibrata)');
+ok(!(await ev(() => !!document.querySelector('#panel-pp textarea[aria-label="Aspetti positivi emersi: Sviluppo Personale"]') && /Sviluppo Personale\s*Domande guida/.test(document.getElementById('panel-pp').innerText.replace(/\n/g, ' ')))), 'nessuna domanda guida sulle righe Personale/Comunitario/Spirituale (la Scheda non le ha)');
+ok(await ev(() => document.querySelectorAll('#panel-pp textarea').length === 23 * 2 + 5), 'campi di scrittura invariati (23 righe x2 + 5 spiegazioni)');
+await fuori('domande guida');
+
+// ── 2. Senza Piano collegato ──
+ok(/Collega il Piano di Gruppo \(Sezione 2\)/.test(T0), 'senza Piano collegato: invito a collegarlo');
+ok(await ev(() => document.querySelectorAll('#panel-pp details').length) === 23, 'senza Piano: nessun blocco «Carte di Unità»');
+
+// ── 3. Piano collegato, Ascolto aperto, Anna non ha ancora consegnato le sue carte ──
+await ev(() => { scheda.cg2.piano = {id:'g1', titolo:'Piano di Gruppo Pesaro 2', stato:'bozza', obiettivi:[], cambi:[]}; shPP('1'); }); await sleep(700);
+let T = await panel();
+ok(/Il Piano di Gruppo non ha ancora un Ascolto/.test(T), 'Piano senza Ascolto: messaggio');
+db.t.pee_piani_giri.push({id:'gi1', piano_id:'g1', n:1, stato:'aperto', ritmo:'standard', fase:'giro1', scadenza:null, creato_da:A.id, created_at:now, chiuso_il:null, chiusura_tipo:null});
+const carta = (id, u, nome, b, s, n, edu) => ({id, giro_id:'gi1', piano_id:'g1', autore_id:u.id, autore_nome:nome, tipo:'unita', consegnato:true, consegnato_il:now, created_at:now, updated_at:now, data:{v:1, unita:nome === 'Elena Verdi' ? 'Reparto Aquile' : 'Compagnia Alfa', b, s:s || {}, n:n || {}, edu:edu || []}});
+db.t.pee_piani_contributi.push(carta('cu-el', EL, 'Elena Verdi', {b1:'Siamo cresciuti', b2:'Il passaggio in Clan preoccupa', b2a:'Tecniche di campo', b3:'Servono formatori', b4:'Poche famiglie presenti', b5:'La sede è umida', b6:'Perdiamo ragazzi a 14 anni', b7r:'Un aiuto con la sede'}, {b3:'r', b4:'g'}, {tot:24, staff:5},
+  [{amb:'Personale', pri:'P1 Autonomia', nec:'Fiducia in sé', ob:['Obiettivo uno', 'Obiettivo due']}, {amb:'Comunitario', pri:'C2 Squadriglia', nec:'', ob:[]}]));
+db.t.pee_piani_contributi.push(carta('cu-ro', RO, 'Rocco Neri', {b3:'Staff giovane'}, {}, {}, []));
+await ev(() => cgCduCarica(true)); await sleep(1200);
+T = await panel();
+ok(/Le Carte delle Unità si leggono dopo aver consegnato le tue carte/.test(T), 'Ascolto aperto, carte di Anna non consegnate: le Carte di Unità restano chiuse (regola del Piano)');
+ok(await ev(() => document.querySelectorAll('#panel-pp details').length) === 23, 'nessun testo delle Unità è visibile');
+
+// ── 4. Anna consegna le sue carte: le Carte di Unità si aprono ──
+db.t.pee_piani_contributi.push({id:'ca-anna', giro_id:'gi1', piano_id:'g1', autore_id:A.id, autore_nome:'Anna Rossi', tipo:'carte', consegnato:true, consegnato_il:now, created_at:now, updated_at:now, data:{v:1, a:{}}});
+await ev(() => cgCduCarica(true)); await sleep(1200);
+T = await panel();
+ok(/2 Carte consegnate nell’Ascolto 1 \(aperto\)/.test(T), 'ora si leggono 2 Carte: ' + (T.match(/\d Carte? consegnat[ae][^.]*\)/) || [''])[0]);
+const n = r => ev(r0 => (document.getElementById('cg-cdu-' + r0).querySelectorAll('div[style*="border-left"]').length), r);
+ok(await n('pb') === 1 && await n('pee') === 1 && await n('gr') === 2 && await n('fp') === 2 && await n('gg') === 1 && await n('ge') === 1 && await n('gm') === 1 && await n('gs') === 1 && await n('sg') === 1 && await n('ti') === 1 && await n('sc') === 1, 'blocchi sotto le righe giuste (pb, pee, gr, fp, gg, ge, gm, gs, sg, ti, sc)');
+ok(await n('pp') === 1 && await n('pc') === 1 && await n('ps') === 0, 'priorità dalla programmazione sotto Personale e Comunitario, nessuna sotto Spirituale');
+ok(await n('ce') === 0 && await n('td') === 0, 'righe senza abbinamento: niente');
+const gr = await ev(() => document.getElementById('cg-cdu-gr').textContent.replace(/\s+/g, ' '));
+ok(/«Reparto Aquile» · Staff e formazione · ci serve una mano/.test(gr) && /Servono formatori/.test(gr) && /«Compagnia Alfa»/.test(gr) && /Staff giovane/.test(gr), 'riga Risorse Adulte: nome dell’Unità, blocco, segnale a parole e testo');
+const sc = await ev(() => document.getElementById('cg-cdu-sc').textContent.replace(/\s+/g, ' '));
+ok(/24 tra ragazzi e ragazze, 5 di staff\. Siamo cresciuti/.test(sc), 'riga Crescita equilibrata: numeri + testo (' + sc.slice(0, 120) + ')');
+const pp = await ev(() => document.getElementById('cg-cdu-pp').textContent.replace(/\s+/g, ' '));
+ok(/P1 Autonomia — Fiducia in sé — Obiettivi: Obiettivo uno; Obiettivo due/.test(pp), 'priorità dalla programmazione con necessità e obiettivi');
+ok(!/Poche famiglie/.test(await ev(() => document.getElementById('cg-cdu-gr').textContent)), 'nessun blocco finisce nella riga sbagliata');
+await fuori('Carte di Unità');
+
+// ── 5. Porta: aggiunge, non sovrascrive, non duplica ──
+const val = (r, f) => ev(([r0, f0]) => document.getElementById('cg-an-' + r0 + '-' + f0).value, [r, f]);
+const dat = (r, f) => ev(([r0, f0]) => (scheda.cg2.analisi[r0] || {})[f0] || '', [r, f]);
+await ev(() => { const t = document.getElementById('cg-an-gr-nec'); t.value = 'Appunto mio'; t.dispatchEvent(new Event('input', {bubbles:true})); });
+await ev(() => document.querySelector('#cg-cdu-gr details').open = true);
+const bt = (r, i, f) => P.locator('#cg-cdu-' + r + ' div[style*="border-left"]').nth(i).locator('button', {hasText: f === 'pos' ? 'aspetti positivi' : 'necessità'});
+await bt('gr', 0, 'nec').click(); await sleep(300);
+ok(await val('gr', 'nec') === 'Appunto mio\n«Reparto Aquile»: Servono formatori', 'Porta tra le necessità: aggiunge sotto al testo che c’è già (' + JSON.stringify(await val('gr', 'nec')) + ')');
+ok(await dat('gr', 'nec') === await val('gr', 'nec'), 'il testo portato è nei dati');
+await bt('gr', 0, 'nec').click(); await sleep(300);
+ok(await val('gr', 'nec') === 'Appunto mio\n«Reparto Aquile»: Servono formatori', 'secondo clic: nessun duplicato');
+await bt('gr', 1, 'pos').click(); await sleep(300);
+ok(await val('gr', 'pos') === '«Compagnia Alfa»: Staff giovane' && (await val('gr', 'nec')).startsWith('Appunto mio'), 'Porta tra gli aspetti positivi: riga vuota → solo la riga portata; l’altro campo resta com’è');
+await bt('gr', 1, 'nec').click(); await sleep(300);
+ok((await val('gr', 'nec')).split('\n').length === 3, 'più Unità nello stesso campo: una riga ciascuna');
+ok(await ev(() => document.getElementById('cg-bd-G').textContent.trim()) !== 'Da iniziare', 'lo stato della Minima Entità si aggiorna');
+await ev(() => document.querySelector('#cg-cdu-gr details').open = true);
+await fuori('dopo il porta');
+// il salvataggio nel cloud
+await ev(() => { try{ saveDataDebounced(); }catch(e){} }); await sleep(3500);
+const arch = db.t.pee_archivi.find(x => x.id === 'c1');
+ok(arch && /Servono formatori/.test(JSON.stringify(arch.data)), 'salvato nel progetto');
+// il testo delle Carte non si tocca
+ok(db.t.pee_piani_contributi.find(c => c.id === 'cu-el').data.b.b3 === 'Servono formatori', 'la Carta dell’Unità resta com’è');
+
+// ── 6. Ascolto chiuso: si leggono anche senza consegna ──
+db.t.pee_piani_contributi = db.t.pee_piani_contributi.filter(c => c.id !== 'ca-anna');
+await ev(() => cgCduCarica(true)); await sleep(1000);
+ok(/Le Carte delle Unità si leggono dopo aver consegnato/.test(await panel()), 'senza la mia consegna, con Ascolto aperto: chiuso');
+db.t.pee_piani_giri.find(g => g.id === 'gi1').stato = 'chiuso';
+await ev(() => cgCduCarica(true)); await sleep(1000);
+ok(/2 Carte consegnate nell’Ascolto 1 \(chiuso\)/.test(await panel()), 'Ascolto chiuso: le Carte si leggono');
+ok(await n('gr') === 2, 'e i blocchi tornano sotto le righe');
+
+// ── 7. Database non aggiornato / altra pagina ──
+db.sqlGiri = false; await ev(() => { PIANI.giriOk = undefined; });
+await ev(() => cgCduCarica(true)); await sleep(800);
+ok(/dopo l’aggiornamento del database/.test(await panel()) || /Manca ancora un aggiornamento/.test(await panel()), 'database senza giri: messaggio chiaro, nessun errore');
+db.sqlGiri = true; await ev(() => { PIANI.giriOk = undefined; });
+await ev(() => shPP('2')); await sleep(400); await ev(() => shPP('1')); await sleep(600);
+ok(await n('gr') === 2, 'tornando alla Sezione 1 le Carte restano lì (già lette)');
+ok(errs.length === 0, 'nessun errore di pagina' + (errs.length ? ': ' + errs.join(' | ') : ''));
+await br.close(); process.exit(summary() ? 1 : 0);

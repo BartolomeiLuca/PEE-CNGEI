@@ -9190,7 +9190,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612042354'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612050850'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -16481,6 +16481,7 @@ const PRESP = {
     catch(e){ this.rows[id] = (e && (e.code === 'PGRST202' || /Could not find the function|schema cache/i.test(String(e.message || '')))) ? null : (this.rows[id] || []); }
     this.loading[id] = false; this.ridisegna(id);
     if(this.rows[id] === null){ const bx = document.getElementById('presp-box'); if(bx) bx.innerHTML = this.boxInner(); }
+    try{ if(typeof window.pnQRiDisegna === 'function') window.pnQRiDisegna(id); }catch(e){}
   },
   ridisegna(id){ [...document.querySelectorAll('.presp[data-p="' + id + '"]')].forEach(el => { const m = (this.az[id] || {})[el.dataset.a]; if(m) el.outerHTML = this.html(m.plan, m.a); }); },
   testo(r){
@@ -16502,6 +16503,15 @@ const PRESP = {
       return `<div style="font-size:12.5px;line-height:1.5;margin-top:4px"><b>${E(this.BR[b])}:</b> ${this.testo(r)}${r && r.autore_nome ? ` <span style="color:#5f5f58">(${E(r.autore_nome)})</span>` : ''}${bt}</div>${apri ? this.formHTML(r) : ''}`; }).join('');
     return `<div class="presp" id="presp-${E(a.id)}" data-p="${E(plan.id)}" data-a="${E(a.id)}" style="margin-top:8px;border-top:1px dashed #C9C9BF;padding-top:6px"><div style="font-size:12px;font-weight:800">Risposte delle Branche</div>${corpo}</div>`;
   },
+  // righe per il Quadro, il Word e l'Excel: «Esploratori ed Esploratrici: programmata «X» · 14/03/2027». Vuote se il Piano non è deliberato o l'SQL manca.
+  righe(plan, a){
+    if(!this.aperto(plan) || !a || !a.id) return [];
+    const br = this.conta(a), rr = this.rows[plan.id]; if(!br.length || !Array.isArray(rr)) return [];
+    return br.map(b => { const r = rr.find(x => x.azione_id === a.id && x.branca === b), q = r ? this.dmy(r.quando) : '';
+      return this.BR[b] + ': ' + (!r ? 'nessuna risposta' : r.stato === 'non_riusciamo' ? 'non riusciamo · ' + r.motivo : (r.stato === 'fatta' ? 'fatta' : 'programmata') + ' · «' + r.attivita + '»' + (q ? ' · ' + q : '')); });
+  },
+  assicura(plan){ if(this.aperto(plan) && this.rows[plan.id] === undefined) this.carica(plan.id); },
+  async pronte(plan){ if(!this.aperto(plan)) return; if(this.rows[plan.id] === undefined){ this.loading[plan.id] = false; await this.carica(plan.id); } },
   titoliAttivita(){ try{ const o = []; ((window.scheda && scheda.percorsi) || []).forEach(p => ((p && p.attivita) || []).forEach(x => { const t = String((x && x.testo) || '').trim(); if(t && !o.includes(t)) o.push(t.slice(0, 120)); })); return o.slice(0, 40); }catch(e){ return []; } },
   formHTML(r){
     const E = this.e.bind(this), F = this.F, dl = this.titoliAttivita(), st = F.stato;
@@ -20670,7 +20680,7 @@ function pnQWordSez(){
     rows.push([dCell([dPara((i + 1) + ' · ' + (o.testo || '(senza testo)'), {size:17, bold:true, color:dk, after:0}), ...(aree || o.ricadute || (o.indirizzi || []).length ? [dPara([aree, o.ricadute ? 'con ricadute educative' : '', (o.indirizzi || []).length ? 'Piano nazionale: ' + o.indirizzi.map(pnNazTxt).join('; ') : ''].filter(Boolean).join(' · '), {size:14, color:'555555', after:0})] : [])], {w:W, fill:pl, border:dk, span:6})]);
     if(!az.length) rows.push([dCell(dPara('Nessuna azione ancora.', {size:15, color:'999999', after:0}), {w:W, span:6})]);
     az.forEach(a => { const st = a.stato || 'da_iniziare', X = (t, k, o2) => dCell(t, Object.assign({w:W1[k], size:16, vAlign:TOP}, o2 || {}));
-      rows.push([X([dPara(a.testo || '(senza testo)', {size:16, after:0}), ...(a.urgente ? [dPara('★ Urgente', {size:14, bold:true, color:'B03A2E', after:0})] : [])], 0, {fill:pnMix(dk, .9)}), X((a.ref || '').trim() || '—', 1), X(pnQOrgano(a) || '—', 2), X(pnQuando(a, p), 3), X(pnVerTxt(a), 4), X(pnLab(PN_STATI_AZ, st), 5, {bold:true, color:dk})]); });
+      rows.push([X([dPara(a.testo || '(senza testo)', {size:16, after:0}), ...(a.urgente ? [dPara('★ Urgente', {size:14, bold:true, color:'B03A2E', after:0})] : [])], 0, {fill:pnMix(dk, .9)}), X((a.ref || '').trim() || '—', 1), X(pnRispRighe(p, a).length ? [dPara(pnQOrgano(a) || '—', {size:16, after:0}), ...pnRispRighe(p, a).map(t => dPara(t, {size:14, color:'555555', after:0}))] : (pnQOrgano(a) || '—'), 2), X(pnQuando(a, p), 3), X(pnVerTxt(a), 4), X(pnLab(PN_STATI_AZ, st), 5, {bold:true, color:dk})]); });
   });
   kids.push(dTable(rows, W1, true, true, true));
   // timeline
@@ -20750,6 +20760,7 @@ function pnCartaTabella(L, titolo, kv){
 async function pnQExcel(){
   if(!PN.p) return;
   try{ clToast('Preparo l’Excel di «Chi, cosa, quando»…'); await pnFlush(); await needExcel(); }catch(e){ clToast('Impossibile preparare l’Excel: ' + (e && e.message || e)); return; }
+  try{ await PRESP.pronte(PN.p); }catch(e){}
   try{
     const p = PN.p, {R, ev, sciolte, M, N, T} = pnQDati(), tit = PN.meta.titolo || PIANI_TIPI[p.tipo], sez = pnSezPiano(), oggi = giOggi().slice(0, 7), BLU = '2C3E7A';
     const wb = new ExcelJS.Workbook(); wb.creator = 'PEE CNGEI';
@@ -20760,14 +20771,14 @@ async function pnQExcel(){
     const setup = ws => { ws.pageSetup = {orientation:'landscape', fitToPage:true, fitToWidth:1, fitToHeight:0, paperSize:9}; ws.views = [Object.assign({showGridLines:false}, ws.views && ws.views[0])]; };
     // foglio 1: il Quadro, una riga per azione (si può filtrare e ordinare)
     const ws = wb.addWorksheet('Chi, cosa, quando'); setup(ws);
-    ws.columns = [{width:5}, {width:38}, {width:22}, {width:44}, {width:22}, {width:26}, {width:26}, {width:13}, {width:13}, {width:22}, {width:13}, {width:40}, {width:44}];
-    intest(ws, 13, 'Chi, cosa, quando · una riga per azione');
-    const H = ['N.', 'Obiettivo', 'Aree', 'Azione', 'Referente', 'Organo', 'Quando', 'Inizio', 'Fine', 'Si verifica', 'Stato', 'Indicatore', 'Indirizzi del Piano nazionale'];
+    ws.columns = [{width:5}, {width:38}, {width:22}, {width:44}, {width:22}, {width:26}, {width:26}, {width:13}, {width:13}, {width:22}, {width:13}, {width:40}, {width:44}, {width:56}];
+    intest(ws, 14, 'Chi, cosa, quando · una riga per azione');
+    const H = ['N.', 'Obiettivo', 'Aree', 'Azione', 'Referente', 'Organo', 'Quando', 'Inizio', 'Fine', 'Si verifica', 'Stato', 'Indicatore', 'Indirizzi del Piano nazionale', 'Risposte delle Branche'];
     H.forEach((h, i) => { const c = ws.getCell(4, i + 1); c.value = h; c.font = F({bold:true, color:{argb:'FFFFFFFF'}}); c.fill = fill(BLU); c.alignment = {vertical:'middle', wrapText:true}; c.border = box; }); ws.getRow(4).height = 22;
     let r = 5; const MD = k => k ? new Date(Date.UTC(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, 1)) : null;
     R.forEach(({o, i, az}) => { const c = pnColOb(o), dk = pnHx(c[0]), pl = pnHx(c[1]), aree = (o.aree || []).map(k => pnLab(PN_AREE, k)).join(', ') + (o.ricadute ? '' : '');
       (az.length ? az : [null]).forEach(a => { const st = a ? (a.stato || 'da_iniziare') : '', fine = a && a.tipo === 'cont' ? (a.fine === 'piano' ? 'fine piano' : (a.fine && pnMeseLab(p, a.fine) ? MD(a.fine) : '')) : '';
-        const v = [i + 1, o.testo || '(senza testo)', aree + (o.ricadute ? ' · con ricadute educative' : ''), a ? (a.testo || '(senza testo)') + (a.urgente ? '  ★ Urgente' : '') : 'Nessuna azione ancora', a ? (a.ref || '').trim() : '', a ? pnQOrgano(a) : '', a ? pnQuando(a, p) : '', a && a.mese && pnMeseLab(p, a.mese) ? MD(a.mese) : '', fine, a ? pnVerTxt(a) : '', a ? pnLab(PN_STATI_AZ, st) : '', a ? pnIndTxt(a).join('; ') : '', (o.indirizzi || []).map(pnNazTxt).join('; ')];
+        const v = [i + 1, o.testo || '(senza testo)', aree + (o.ricadute ? ' · con ricadute educative' : ''), a ? (a.testo || '(senza testo)') + (a.urgente ? '  ★ Urgente' : '') : 'Nessuna azione ancora', a ? (a.ref || '').trim() : '', a ? pnQOrgano(a) : '', a ? pnQuando(a, p) : '', a && a.mese && pnMeseLab(p, a.mese) ? MD(a.mese) : '', fine, a ? pnVerTxt(a) : '', a ? pnLab(PN_STATI_AZ, st) : '', a ? pnIndTxt(a).join('; ') : '', (o.indirizzi || []).map(pnNazTxt).join('; '), a ? pnRispRighe(p, a).join('\n') : ''];
         v.forEach((x, k) => { const cell = ws.getCell(r, k + 1); cell.value = x === '' ? null : x; cell.font = F(k === 10 && a ? {bold:true, color:{argb:'FF' + dk}} : {}); cell.border = box; cell.alignment = {vertical:'top', wrapText:true, horizontal:k === 0 ? 'center' : undefined}; if(x instanceof Date) cell.numFmt = 'mmm yyyy'; if(k < 3) cell.fill = fill(k === 3 ? pnMix(dk, .9) : pl); });
         ws.getCell(r, 4).fill = fill(pnMix(dk, .9)); r++; }); });
     ws.autoFilter = {from:{row:4, column:1}, to:{row:Math.max(4, r - 1), column:13}}; ws.views = [{state:'frozen', ySplit:4, xSplit:4, showGridLines:false}];
@@ -20806,7 +20817,7 @@ window.pnQExcel = pnQExcel;
 
 window.pnScarica = async function(){
   if(!PN.p) return; const p = PN.p;
-  try{ clToast('Preparo il Word del piano…'); await pnFlush(); await needDocx(); }catch(e){ clToast('Impossibile preparare il Word: ' + (e && e.message || e)); return; }
+  try{ clToast('Preparo il Word del piano…'); await pnFlush(); await needDocx(); try{ await PRESP.pronte(p); }catch(e){} }catch(e){ clToast('Impossibile preparare il Word: ' + (e && e.message || e)); return; }
   const d = PN.d, tit = PN.meta.titolo || PIANI_TIPI[p.tipo], T = x => (x == null ? '' : String(x)), X = x => T(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');   // dMulti toglie i «<…>» come fosse HTML: qui il testo è del piano e va com’è
   const ch = []; const un = UNIT_NAME, fo = window._dFootOverride, tema = [GREEN, PALE, ONG, GRTXT];
   try{
@@ -20841,7 +20852,7 @@ window.pnScarica = async function(){
         const W = [2300, 1250, 1150, 1750, 900, 2288];
         ch.push(dGridTable(['Azione', 'Quando', 'Si verifica', 'Chi e referente', 'Stato', 'Indicatore'], az.map(a => [
           X(a.testo), pnQuando(a, PN.p) + (a.urgente ? '\nUrgente' : ''), (a.verifica === 'ogni' || !a.verifica ? 'Ogni anno' : 'Fine anno ' + a.verifica) + (a.step ? '\n' + (a.step === 'meta' ? 'Anche a metà anno' : 'A ogni Consiglio di Gruppo') : ''),
-          [pnChiTxt(a), a.genitori ? 'Con i genitori' : '', a.ref ? 'Referente: ' + X(a.ref) : ''].filter(Boolean).join('\n'), pnLab(PN_STATI_AZ, a.stato || 'da_iniziare'), X(pnIndTxt(a).join('\n'))]), W, 16, true));
+          [pnChiTxt(a), a.genitori ? 'Con i genitori' : '', a.ref ? 'Referente: ' + X(a.ref) : '', ...pnRispRighe(p, a).map(t => 'Risposta · ' + X(t))].filter(Boolean).join('\n'), pnLab(PN_STATI_AZ, a.stato || 'da_iniziare'), X(pnIndTxt(a).join('\n'))]), W, 16, true));
       }
     });
     if(d.obiettivi.length){
@@ -21038,6 +21049,9 @@ function pnQPerOrgano(R){
   });
   return h;
 }
+// le risposte delle Branche (blocco 2) lette dal Quadro, dal Word e dall'Excel; il caricamento parte da solo e il Quadro si ridisegna
+function pnRispRighe(p, a){ try{ PRESP.assicura(p); return PRESP.righe(p, a); }catch(e){ return []; } }
+window.pnQRiDisegna = function(id){ if(PN.p && PN.p.id === id){ const b = $('pn-qb'); if(b && !b.contains(document.activeElement)) b.innerHTML = pnQCorpo(); } };
 function pnQCorpo(){
   const E = esc, d = PN.d, p = PN.p, R = pnQRighe(), f = PN.qf || {};
   const tutte = d.azioni, nU = tutte.filter(a => a.urgente).length, nM = tutte.filter(a => !a.mese).length, nR = tutte.filter(a => !(a.ref || '').trim()).length;
@@ -21056,7 +21070,7 @@ function pnQCorpo(){
       const st = PN_ST_SEG[a.stato || 'da_iniziare'] || PN_ST_SEG.da_iniziare, organo = [pnChiTxt(a), a.genitori ? 'con i genitori' : ''].filter(Boolean).join(' · ');
       h += `<tr class="pn-qa${a.stato === 'fatta' ? ' fatta' : ''}"><td data-l="Azione"><a href="#pn-az-${E(a.id)}" onclick="pnVaiAz('${E(a.id)}');return false">${E(a.testo || '(senza testo)')}</a>${a.urgente ? ' <span class="pn-urg">★ Urgente</span>' : ''}</td>
         <td data-l="Referente">${(a.ref || '').trim() ? E(a.ref) : '<span class="pn-no">—</span>'}</td>
-        <td data-l="Organo">${organo ? E(organo) : '<span class="pn-no">—</span>'}</td>
+        <td data-l="Organo">${organo ? E(organo) : '<span class="pn-no">—</span>'}${pnRispRighe(p, a).map(t => `<div class="pn-qbr">${E(t)}</div>`).join('')}</td>
         <td data-l="Quando">${a.mese ? E(pnQuando(a, p)) : `<span class="pn-manca">${E(pnQuando(a, p))}</span>`}</td>
         <td data-l="Si verifica">${E(pnVerTxt(a))}</td>
         <td data-l="Stato"><span class="pn-stc s-${E(a.stato || 'da_iniziare')}"><span aria-hidden="true">${st[0]}</span> ${E(st[1])}</span></td></tr>`;
@@ -22401,7 +22415,7 @@ body.sh-in .toast{pointer-events:none}
 .pn-qar{display:inline-flex;flex-wrap:wrap;gap:5px;margin-left:10px;vertical-align:middle}
 .pn-ac{display:inline-flex;align-items:center;gap:6px;background:var(--p);border:1px solid var(--c);border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;color:#1A1A18}
 .pn-ac:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
-.pn-qa td{padding:8px 8px;border-bottom:1px solid #ECECE4;vertical-align:top;text-align:left}
+.pn-qbr{font-size:11.5px;line-height:1.4;color:#5f5f58;margin-top:3px}.pn-qa td{padding:8px 8px;border-bottom:1px solid #ECECE4;vertical-align:top;text-align:left}
 .pn-qa a{color:#1A1A18;text-decoration:none;font-weight:600}
 @media(pointer:coarse),(max-width:700px){.pn-qa td[data-l="Azione"] a,.pn-qoh a{display:inline-block;min-height:40px;padding:9px 0;box-sizing:border-box}}
 .pn-seg,.pn-cal-nav{display:flex;gap:6px;flex-wrap:wrap}
@@ -24657,14 +24671,114 @@ function cgScRefresh(k, soloStato){
   const el = document.getElementById('cg-sc-' + k); if(el && !soloStato){ el.innerHTML = cgScHTML(k); }
   const b = document.getElementById('cg-bd-' + k); if(b){ const s = cgEntStato1(k); b.className = 'sh-pill sh-pill-' + (s.ok ? 'ok' : s.any ? 'wait' : 'no'); b.textContent = s.ok ? 'Pronta' : s.any ? 'In corso' : 'Da iniziare'; }
 }
+// Domande guida per l'Analisi del Gruppo: dall'ALLEGATO della «Scheda di Programmazione per CG» (cartella CG su Drive, 4/12). Testo come nella fonte; le voci senza riga nella tabella (Aspetti positivi e necessità educative, Eventi e attività associative, Competenze tecniche) stanno in testa alla loro Minima Entità.
+const CG_DOM = {
+  ce:['Quali elementi del contesto territoriale (trasporti, offerte culturali/sportive, caratteristiche socio-economiche) influenzano positivamente o negativamente le nostre Unità?','Come la composizione della Sezione e del Gruppo (numero Unità, adulti disponibili, esperienza staff, sede) impatta sulla nostra azione educativa?'],
+  pee:['La nostra programmazione educativa tocca tutti gli ambiti di sviluppo (Personale, Comunitario, Spirituale)?','Facciamo la programmazione educativa entro le scadenze previste?','Riusciamo a terminare la fase osservativa entro le scadenze previste? (indicazione nazionale: novembre)','Quali sono gli obiettivi educativi comuni su cui potremmo lavorare come Gruppo?','Stiamo lavorando su un obiettivo del Progetto di Sezione? Quale? Come lo decliniamo nel nostro Gruppo?'],
+  pb:['Quanti sono i lupi e gli esplo che passano alla fine dell\'anno?','Programmiamo un percorso di preparazione ai passaggi di branca condiviso tra gli staff coinvolti?','Come gestiamo l\'accoglienza nelle nuove Unità?'],
+  cp:['Abbiamo ragazzi/e in gruppo con BES (Bisogni Educativi Speciali)? Chi?','Quali strategie educative e organizzative abbiamo messo in campo?','Abbiamo bisogno di formazione specifica o supporto esterno?','Quanti sono i rover che possono fare Servizio in Unità (RIS)?','Programmiamo percorsi di formativi sia per i rover che per le Unità ospitanti?'],
+  fr:['Gli adulti del Gruppo hanno chiaro il proprio ruolo educativo?','Come supportiamo la crescita nel ruolo dei neo-inseriti?'],
+  fi:['A che punto siamo del nostro percorso di formazione? (Quanti For.In, For.M, For.A, For.G)','Partecipiamo ai campi scuola con regolarità?','Quanti non hanno intenzione di farlo? Perché?','Ci sono Capi del Gruppo che stanno facendo dei Progetti Personali? Che scadenze ci diamo?','Come supportiamo chi sta svolgendo il Progetto Personale?','Facciamo momenti di verifica e restituzione durante l\'iter formativo degli adulti (es. post campi scuola/eventi formativi)?','Questi momenti sono efficaci? Come possiamo migliorarli?'],
+  fp:['Partecipiamo ai coordinamenti di Branca regionali?','Partecipiamo agli eventi nazionali di formazione per adulti (Interbranca, OdP, etc)?','Conosciamo e utilizziamo le risorse formative disponibili online (documenti, piattaforme)?','Abbiamo bisogno di momenti formativi focalizzati su qualche argomento in particolare? Quali? (es. PEE, strumenti del metodo, gestione conflitti, inclusione, ecc)','Preferiamo formazioni interne al Gruppo, di Sezione o cerchiamo opportunità esterne?'],
+  gr:['Quanti adulti abbiamo in ogni staff? Il numero è adeguato?','Quali sono i ruoli, le disponibilità (nel triennio e nell\'anno), le professioni e le competenze esterne degli adulti del Gruppo?','Come sono le dinamiche all\'interno degli staff? Ci sono criticità da affrontare?','Abbiamo definito "contratti" chiari con gli adulti su impegni e responsabilità?'],
+  gg:['Come è il rapporto con i genitori dei ragazzi?','I genitori sono coinvolti nella vita del Gruppo? In che modo?','Ci sono genitori che potrebbero diventare risorse (competenze, supporto logistico, disponibilità)?','Organizziamo momenti di confronto con i genitori (assemblee, eventi, comunicazioni)?'],
+  ge:['I costi delle nostre attività sono accessibili per lupi/esplo/rover?','E per noi adulti?','Abbiamo ragazzi che hanno bisogno di aiuti per pagare le quote? Come gestiamo queste situazioni (fondo solidarietà, riduzione quote, ecc)?','Ogni Unità ha la propria cassa e tiene un libro cassa aggiornato?','Abbiamo una cassa di gruppo? Ci è utile? È ben gestita?','Utilizziamo fondi di Sezione (contributo sedi, fondo solidarietà, ecc)?'],
+  gm:['Sappiamo che materiali abbiamo? Sono inventariati (in particolare kit soccorso, materiali di sicurezza)?','I materiali sono in buono stato? Necessitano manutenzione?','Abbiamo bisogno di comprare materiali particolari? Quali sono le priorità?'],
+  gs:['Abbiamo una sede? Gli spazi sono adeguati per le nostre Unità?','La sede è sicura e a norma?','Ci sono interventi di manutenzione o miglioramento da programmare?','Come è organizzata la gestione della sede (pulizie, manutenzione, accesso)?'],
+  sc:['Il numero dei ragazzi rispetta gli standard? [32 Branco - 30 Reparto - 15 Compagnia]','Che numeri effettivi abbiamo? Siamo cresciuti rispetto all\'anno scorso?','La distribuzione per età e genere è equilibrata?'],
+  sg:['Abbiamo bisogno di crescere numericamente? In quali fasce d\'età?','Quali strategie di reclutamento possiamo attivare? (open day, collaborazioni con scuole, passaparola, visibilità territorio)','Cosa possiamo cambiare e/o continuare a fare per attrarre nuovi ragazzi?','Ci sono momenti particolari del percorso educativo in cui perdiamo ragazzi? Perché? (passaggi di branca, età critiche, calo motivazione, ecc)','Come possiamo migliorare la ritenzione? Cosa dicono i ragazzi che lasciano?','I ragazzi sono soddisfatti del loro percorso scout? Come lo misuriamo?','I ragazzi partecipano attivamente alla co-costruzione delle attività?','Come valutano le attività e i campi? Raccogliamo i loro feedback?'],
+  sa:['Gli staff sono numericamente adeguati? Ci sono criticità di sottodimensionamento?','Abbiamo strategie di reclutamento di nuovi adulti? Quali? (genitori, ex-rover, territorio, altre associazioni)','I nuovi adulti vengono accolti e formati adeguatamente?','Gli adulti del Gruppo sono motivati e soddisfatti del loro servizio?','Come gestiamo il benessere degli adulti e l\'equilibrio vita scout/vita privata?','Ci sono adulti che stanno pensando di lasciare? Perché? Come possiamo supportarli?'],
+  se:['Come comunichiamo all\'esterno (sito, social, volantini, eventi pubblici)?','La nostra comunicazione è efficace? Raggiunge le persone giuste?','Il Gruppo è riconoscibile e ha una buona reputazione sul territorio?','Curiamo la comunicazione verso le famiglie? Con quali strumenti? (newsletter, gruppi WhatsApp, incontri)'],
+  ss:['Gli staff sono in grado di trovare al loro interno i successori naturali al ruolo di Capo Unità?','Come saranno gli staff dell\'anno prossimo? Ci sono criticità da affrontare?','Come gestiamo i passaggi di consegne? (affiancamento, formazione, accompagnamento)','Abbiamo un piano di ricambio generazionale a medio termine (3-5 anni)?'],
+  tt:['I ragazzi provengono dalla zona di competenza del Gruppo?','I ragazzi conoscono e vivono attivamente il loro territorio?','Quali sono le caratteristiche del territorio che influenzano la nostra azione educativa? (servizi, cultura, problematiche sociali, opportunità)'],
+  ti:['Il Gruppo è conosciuto e visibile sul territorio?','Il Gruppo ha bisogno di più contatti e visibilità? Quali azioni concrete possiamo fare?','Con quali enti, associazioni, istituzioni collaboriamo? (scuole, parrocchie, comuni, biblioteche, associazioni sportive/culturali, ecc)','Quali nuove collaborazioni potremmo attivare?','Il Gruppo fa almeno due attività annuali sul proprio territorio? Quali?','Le Unità utilizzano la città per uscite in giornata ed esplorazione del territorio?','Come integriamo il territorio nella programmazione educativa? (cittadinanza attiva, progetti di servizio, esplorazione urbana)','Il Gruppo partecipa a eventi pubblici o iniziative territoriali? (feste di quartiere, giornate del volontariato, iniziative ambientali, ecc)','Il Gruppo è percepito come risorsa dal territorio?'],
+  td:['Come è il rapporto tra il Consiglio di Gruppo e il Consiglio di Sezione?','Partecipiamo regolarmente ai CoSez? Portiamo contributi attivi?','Il Gruppo è allineato con le priorità e i progetti di Sezione?','Ci sono tematiche o progetti di Sezione su cui stiamo lavorando?','Ci sono criticità nel rapporto Gruppo-Sezione da affrontare?','Sfruttiamo le opportunità offerte dalla Sezione? (formazione, eventi comuni, condivisione risorse)','Come comunichiamo con il Commissario di Sezione e la dirigenza?']
+};
+// domande della Minima Entità che nella tabella non hanno una riga propria
+const CG_DOM_E = {
+  E:[['Aspetti positivi e necessità educative', ['Quali sono i punti di forza educativi emersi dall\'osservazione delle nostre Unità?','Quali necessità educative comuni sono emerse dalle osservazioni delle Unità per ciascun Ambito di Sviluppo?']], ['Eventi e attività associative', ['Aderiamo alle Attività Nazionali proposte quest\'anno?','Cosa bolle in pentola nelle diverse branche? Ci sono eventi in programma a livello regionale/nazionale? [TIC, CRB, Officine, cantieri, Jamboree, Roverway, ecc]']]],
+  F:[['Competenze tecniche', ['Abbiamo necessità di altre competenze esterne come primo soccorso, HACCP (sicurezza alimentare), o altre certificazioni?','Vogliamo renderle competenze interne al Gruppo?']]]
+};
+function cgDomHTML(tit, q){ const E = esc; if(!q || !q.length) return '';
+  return `<details style="margin:2px 0 8px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#1B5E42;min-height:32px;padding:6px 0">${tit ? E(tit) : 'Domande guida'} (${q.length})</summary><ul style="margin:4px 0 4px 18px;padding:0;font-size:12.5px;line-height:1.5;color:#3D3D38">${q.map(t => `<li>${E(t)}</li>`).join('')}</ul></details>`; }
+function cgDomEntHTML(k){ const l = CG_DOM_E[k]; if(!l) return ''; return l.map(x => cgDomHTML(x[0], x[1])).join(''); }
+// ── «Porta dalle Carte di Unità» (Sezione 1) ──
+// Le Carte si leggono dall'Ascolto del Piano di Gruppo collegato; vale la regola del Piano (le altre Carte si vedono dopo aver consegnato le proprie, o a Ascolto chiuso) perché la applica il database.
+// Niente si copia da solo: ogni voce ha due pulsanti, che AGGIUNGONO una riga agli appunti della riga, con il nome dell'Unità, senza mai toccare quello che c'è già.
+// L'abbinamento blocco della Carta → riga della Sezione 1 è un'interpretazione nostra (le Linee Guida non lo dicono): da confermare.
+const CG_CDU_RIGHE = {sc:['b1'], pee:['b2a','b2b'], pb:['b2'], gr:['b3'], fp:['b3'], gg:['b4'], ge:['b5'], gm:['b5'], gs:['b5'], sg:['b6'], ti:['b6']};
+const CG_CDU_AMB = {Personale:'pp', Comunitario:'pc', Spirituale:'ps'};
+const CG_CDU_LAB = {b1:'Chi siamo oggi', b2:'Educativa: passaggi di branca', b2a:'Su cosa lavoriamo', b2b:'Di cosa hanno più bisogno ragazzi e ragazze', b3:'Staff e formazione', b4:'Famiglie', b5:'Risorse', b6:'Sviluppo e territorio'};
+const CG_CDU_SEM = {v:'tutto a posto', g:'ci pensiamo', r:'ci serve una mano'};
+const CGCDU = {pid:'', st:'', carte:[], g:null, mie:false, err:''};
+function cgCduItems(r){
+  const out = []; if(CGCDU.st !== 'ok') return out;
+  CGCDU.carte.forEach(c => { const d = c.data || {}, b = d.b || {}, u = String(d.unita || c.autore_nome || 'Unità').trim() || 'Unità', sem = d.s || {};
+    (CG_CDU_RIGHE[r] || []).forEach(k => { let t = String(b[k] || '').trim();
+      if(k === 'b1' && d.n && Number(d.n.tot) > 0) t = (Number(d.n.tot) + ' tra ragazzi e ragazze' + (d.n.staff ? ', ' + d.n.staff + ' di staff' : '') + (t ? '. ' : '')) + t;
+      if(t) out.push({u, k, lab:CG_CDU_LAB[k] || k, t, sem:CG_CDU_SEM[sem[k]] || ''}); });
+    (d.edu || []).forEach(x => { if(CG_CDU_AMB[x.amb] !== r) return; const t = [String(x.pri || '').trim(), String(x.nec || '').trim(), (x.ob || []).length ? 'Obiettivi: ' + x.ob.join('; ') : ''].filter(Boolean).join(' — ');
+      if(t) out.push({u, k:'edu', lab:'Dalla programmazione: ' + x.amb, t, sem:''}); }); });
+  return out;
+}
+function cgCduRigaHTML(r){
+  const L = cgCduItems(r); if(!L.length) return '';
+  return `<details style="margin:2px 0 8px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#7a3f8f;min-height:32px;padding:6px 0">Dalle Carte di Unità (${L.length})</summary>${L.map((x, i) => `<div style="border-left:3px solid #C9B3D3;padding:4px 0 4px 10px;margin:6px 0"><div style="font-size:11px;color:#5f5f58">«${esc(x.u)}» · ${esc(x.lab)}${x.sem ? ' · ' + esc(x.sem) : ''}</div><div style="font-size:12.5px;line-height:1.5;white-space:pre-wrap">${esc(x.t)}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn-ghost" style="min-height:36px;font-size:12px" onclick="cgCduPorta('${r}','pos',${i})">Porta tra gli aspetti positivi</button><button type="button" class="btn-ghost" style="min-height:36px;font-size:12px" onclick="cgCduPorta('${r}','nec',${i})">Porta tra le necessità</button></div></div>`).join('')}</details>`;
+}
+function cgCduTopHTML(){
+  const st = CGCDU.st, n = CGCDU.carte.length, g = CGCDU.g;
+  const box = t => `<div class="sh-card2" style="margin-bottom:12px"><div style="font-size:12.5px;line-height:1.5;color:#3D3D38"><b>Carte di Unità.</b> ${t}</div></div>`;
+  if(st === 'nopiano') return box('Collega il Piano di Gruppo (Sezione 2) e qui troverai, riga per riga, ciò che le Unità hanno scritto nelle loro Carte.');
+  if(st === 'noaccesso') return box('Per leggere le Carte devi aver fatto l’accesso.');
+  if(st === 'carica' || !st) return box('Leggo le Carte di Unità…');
+  if(st === 'nosql') return box('Le Carte saranno leggibili dopo l’aggiornamento del database.');
+  if(st === 'nogiro') return box('Il Piano di Gruppo non ha ancora un Ascolto: quando lo apri, le Unità consegnano la loro Carta.');
+  if(st === 'err') return box(esc(CGCDU.err || 'Non riesco a leggere le Carte.') + ` <button type="button" class="btn-ghost" style="min-height:36px" onclick="cgCduCarica(true)">Riprova</button>`);
+  if(!n) return box(g && g.stato === 'aperto' && !CGCDU.mie ? 'Le Carte delle Unità si leggono dopo aver consegnato le tue carte nell’Ascolto del Piano, oppure quando l’Ascolto è chiuso.' : 'Nessuna Unità ha ancora consegnato la sua Carta.') ;
+  return box(`${n} ${n === 1 ? 'Carta consegnata' : 'Carte consegnate'} nell’Ascolto ${esc(String(g.n))} (${g.stato === 'chiuso' ? 'chiuso' : 'aperto'}). Sotto le righe trovi cosa hanno scritto le Unità: non si copia niente da solo, scegli tu cosa portare e dove. Prima di portare un testo, controlla che non ci siano nomi di ragazzi e ragazze. <button type="button" class="btn-ghost" style="min-height:36px" onclick="cgCduCarica(true)">Aggiorna</button>`);
+}
+function cgCduRiempi(){
+  const top = document.getElementById('cg-cdu-top'); if(!top) return;
+  top.innerHTML = cgCduTopHTML();
+  CG_ENT.forEach(e => e.righe.forEach(x => { const b = document.getElementById('cg-cdu-' + x[0]); if(b) b.innerHTML = cgCduRigaHTML(x[0]); }));
+}
+async function cgCduCarica(forza){
+  const P = cgPiano();
+  if(!P.id){ CGCDU.pid = ''; CGCDU.st = 'nopiano'; CGCDU.carte = []; cgCduRiempi(); return; }
+  if(CGCDU.st === 'carica' && CGCDU.pid === P.id) return;
+  if(!forza && CGCDU.pid === P.id && CGCDU.st === 'ok'){ cgCduRiempi(); return; }
+  const pid = P.id; CGCDU.pid = pid; CGCDU.st = 'carica'; CGCDU.carte = []; CGCDU.g = null; CGCDU.mie = false; cgCduRiempi();
+  const fine = (st, err) => { if(CGCDU.pid !== pid) return; CGCDU.st = st; CGCDU.err = err || ''; cgCduRiempi(); };
+  try{
+    if(!CL.sb || !CL.user) return fine('noaccesso');
+    if(!(await PIANI.giriPronti())) return fine('nosql');
+    const giri = await PIANI.giri(pid); const g = giri.find(x => x.stato === 'aperto') || giri[0] || null;
+    if(!g) return fine('nogiro');
+    const c = await PIANI.contributi(g.id); if(CGCDU.pid !== pid) return;
+    CGCDU.g = g; CGCDU.carte = c.filter(x => x.tipo === 'unita' && x.consegnato); CGCDU.mie = c.some(x => x.tipo === 'carte' && x.consegnato && x.autore_id === CL.user.id);
+    fine('ok');
+  }catch(e){ fine('err', typeof pianoErr === 'function' ? pianoErr(e) : 'Non riesco a leggere le Carte.'); }
+}
+window.cgCduCarica = cgCduCarica;
+// aggiunge una riga agli appunti, senza toccare ciò che c'è già e senza ripetere la stessa riga
+window.cgCduPorta = function(r, f, i){
+  const it = cgCduItems(r)[i]; if(!it || (f !== 'pos' && f !== 'nec')) return;
+  const e = CG_ENT.find(z => z.righe.some(x => x[0] === r)); if(!e) return;
+  const a = cg2().analisi; a[r] = a[r] || {pos:'', nec:''}; const cur = String(a[r][f] || ''), riga = '«' + it.u + '»: ' + it.t;
+  if(cur.includes(riga)){ clToast('Questa riga c’è già.'); return; }
+  a[r][f] = (cur.replace(/\s+$/, '') ? cur.replace(/\s+$/, '') + '\n' : '') + riga;
+  const ta = document.getElementById('cg-an-' + r + '-' + f); if(ta) ta.value = a[r][f];
+  saveDataDebounced(); cgScRefresh(e.k);
+  clToast('Portato tra ' + (f === 'pos' ? 'gli aspetti positivi' : 'le necessità') + '.');
+};
 function cgSez1HTML(){
   const cards = CG_ENT.map(e => {
     const s = cgEntStato1(e.k);
     const righe = e.righe.map(x => { const d = cgRiga(e.k, x[0]);
-      return `<div style="border-top:1px solid #ECECE4;padding:10px 0${x[2] ? ';margin-left:14px' : ''}"><div style="font-size:13px;font-weight:700;margin-bottom:6px">${x[2] ? '– ' : ''}${esc(x[1])}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px"><div><label class="cl-lb" style="margin-top:0">Aspetti positivi emersi</label><textarea class="cl-in" rows="3" aria-label="Aspetti positivi emersi: ${esc(x[1])}" oninput="cgAn('${e.k}','${x[0]}','pos',this.value)" onchange="cgAnCh('${e.k}','pos')">${esc(d.pos || '')}</textarea></div><div><label class="cl-lb" style="margin-top:0">Necessità</label><textarea class="cl-in" rows="3" aria-label="Necessità: ${esc(x[1])}" oninput="cgAn('${e.k}','${x[0]}','nec',this.value)" onchange="cgAnCh('${e.k}','nec')">${esc(d.nec || '')}</textarea></div></div></div>`; }).join('');
-    return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Minima Entità ${esc(e.n)}</h3><span id="cg-bd-${e.k}" class="sh-pill sh-pill-${s.ok ? 'ok' : s.any ? 'wait' : 'no'}">${s.ok ? 'Pronta' : s.any ? 'In corso' : 'Da iniziare'}</span></div>${righe}<div id="cg-sc-${e.k}" style="border-top:2px solid #D8D8D0;padding-top:12px">${cgScHTML(e.k)}</div></div>`; }).join('');
+      return `<div style="border-top:1px solid #ECECE4;padding:10px 0${x[2] ? ';margin-left:14px' : ''}"><div style="font-size:13px;font-weight:700;margin-bottom:6px">${x[2] ? '– ' : ''}${esc(x[1])}</div>${cgDomHTML('Domande guida', CG_DOM[x[0]])}<div id="cg-cdu-${x[0]}">${cgCduRigaHTML(x[0])}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px"><div><label class="cl-lb" style="margin-top:0">Aspetti positivi emersi</label><textarea class="cl-in" rows="3" id="cg-an-${x[0]}-pos" aria-label="Aspetti positivi emersi: ${esc(x[1])}" oninput="cgAn('${e.k}','${x[0]}','pos',this.value)" onchange="cgAnCh('${e.k}','pos')">${esc(d.pos || '')}</textarea></div><div><label class="cl-lb" style="margin-top:0">Necessità</label><textarea class="cl-in" rows="3" id="cg-an-${x[0]}-nec" aria-label="Necessità: ${esc(x[1])}" oninput="cgAn('${e.k}','${x[0]}','nec',this.value)" onchange="cgAnCh('${e.k}','nec')">${esc(d.nec || '')}</textarea></div></div></div>`; }).join('');
+    return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Minima Entità ${esc(e.n)}</h3><span id="cg-bd-${e.k}" class="sh-pill sh-pill-${s.ok ? 'ok' : s.any ? 'wait' : 'no'}">${s.ok ? 'Pronta' : s.any ? 'In corso' : 'Da iniziare'}</span></div>${cgDomEntHTML(e.k)}${righe}<div id="cg-sc-${e.k}" style="border-top:2px solid #D8D8D0;padding-top:12px">${cgScHTML(e.k)}</div></div>`; }).join('');
   return cgHead(1, CG_SEZ_L[0], 'Per ciascuna delle cinque Minime Entità scrivi gli aspetti positivi e le necessità del Gruppo, poi scegli su cosa lavorare nei prossimi sei mesi (almeno una necessità per Minima Entità) e spiega perché. Aiutati con le Programmazioni di Unità, il Progetto di Sezione e, se vuoi, con il Consiglio di Gruppo.')
-    + `<div class="sh-card2" style="margin-bottom:12px"><div class="sub" style="font-size:12px;color:#3D3D38;line-height:1.5"><b>Come compilare bene.</b> Descrizione oggettiva e chiara · equilibrio tra aspetti positivi e necessità · necessità concrete, risolvibili nell’arco di un anno e rilevanti · riferimenti importanti su Adulti, contesto territoriale e associativo.</div></div>` + cards
+    + `<div class="sh-card2" style="margin-bottom:12px"><div class="sub" style="font-size:12px;color:#3D3D38;line-height:1.5"><b>Come compilare bene.</b> Descrizione oggettiva e chiara · equilibrio tra aspetti positivi e necessità · necessità concrete, risolvibili nell’arco di un anno e rilevanti · riferimenti importanti su Adulti, contesto territoriale e associativo.</div></div><div id="cg-cdu-top">${cgCduTopHTML()}</div>` + cards
     + `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="shPP('0')">Torna a «A che punto sei»</button><button type="button" class="btn-primary" style="min-height:40px" onclick="shPP('2')">Vai alla Sezione 2</button></div>`;
 }
 // ── Sezione 2: Obiettivi e Indicatori di Risultato, legati al Piano di Gruppo ──
@@ -25386,7 +25500,7 @@ window.cgMailBuild = cgMailBuild; window.exportCgDocx = exportCgDocx;
 window.__cg = {cg2, cgStato, cgNecScelte, cgObOk, cgEntStato1, cgObStato, cgObsOrd, cgPerc, cgPercOk};
 function cgHTML(v){
   if(v === '0') return cgHomeHTML();
-  if(v === '1') return cgSez1HTML();
+  if(v === '1'){ setTimeout(() => { try{ cgCduCarica(false); }catch(e){} }, 0); return cgSez1HTML(); }
   if(v === '2') return cgSez2HTML();
   if(v === '3') return cgSez3HTML();
   if(v === '4' || v === '5') return cgStubHTML(+v);
