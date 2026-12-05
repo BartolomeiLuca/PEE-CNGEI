@@ -19936,7 +19936,7 @@ const GI_MAZZO = [
 ];
 const GI_PRIVACY = 'Nessuno vedrà che sei stato o stata tu. La risposta è anonima per le persone del Consiglio, non per chi amministra il database. Una volta inviata non si modifica, e il Capo Gruppo la leggerà solo ad Ascolto chiuso e se hanno risposto almeno 4 persone.';
 const GI = {cdu:null, cduDirty:false, cduT:null, cduSt:'', pid:null, ok:undefined, vista:'piano', giri:[], g:null, contr:[], stato:[], dr:null, drG:null, drDirty:false, drSt:'', timer:null, saving:false, pers:null, pDr:{}, nPers:0, voci:[], reg:null, err:'', busy:false};
-function giReset(pid){ clearTimeout(GI.timer); Object.assign(GI, {pid, ok:undefined, vista:'piano', giri:[], g:null, contr:[], stato:[], dr:null, drG:null, drDirty:false, drSt:'', cdu:null, cduDirty:false, cduSt:'', saving:false, again:false, busy:false, pers:null, pDr:{}, nPers:0, voci:[], reg:null, err:''}); }
+function giReset(pid){ clearTimeout(GI.timer); Object.assign(GI, {pid, ok:undefined, vista:'piano', giri:[], g:null, contr:[], stato:[], dr:null, drG:null, drDirty:false, drSt:'', cdu:null, cduDirty:false, cduSt:'', saving:false, again:false, busy:false, pers:null, pDr:{}, nPers:0, voci:[], reg:null, err:'', prevC:[], prevId:null}); }
 const giVuoteCarte = () => ({v:1, a:Object.fromEntries(PN_AREE.map(([k]) => [k, {v:'', c:'', p:'', b:false}]))});
 const giData = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
 const giOggi = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -20025,6 +20025,7 @@ function giPaneHTML(id){
   else if(id === 'g-altre') h += giCarteAltreHTML();
   else if(id === 'g-cdu') h += giCduHTML();
   else if(id === 'g-cdus') h += giCduCoordHTML();
+  else if(id === 'g-num'){ h += giNumHTML(); setTimeout(giNumCarica, 0); }
   else if(id === 'g-pers') h += giPersonaHTML();
   return h;
 }
@@ -20359,6 +20360,7 @@ function cduDerivati(pre){
   d.edu = (pre.edu || []).map(x => ({amb:x.amb, id:x.id || '', pri:x.pri, nec:String(x.nec || '').slice(0, 400), ob:(x.ob || []).slice(0, 4).map(t => String(t).slice(0, 300))}));
   d.oss = {}; ['pp', 'pc', 'ps'].forEach(k => { const x = pre.oss && pre.oss[k]; if(x && (String(x.p || '').trim() || String(x.n || '').trim())) d.oss[k] = {p:String(x.p || '').slice(0, 1200), n:String(x.n || '').slice(0, 1200)}; });
   d.form = pre.form || null;
+  d.q = pre.q || null;
   return d;
 }
 function cduApplicaDer(o, d){
@@ -20368,6 +20370,7 @@ function cduApplicaDer(o, d){
   o.r = (o.r && typeof o.r === 'object') ? o.r : {};
   ['pp', 'pc', 'ps'].forEach(k => { if(d.oss[k]) o.r[k] = {p:d.oss[k].p, n:d.oss[k].n, src:'pee'}; else if(o.r[k] && o.r[k].src === 'pee') delete o.r[k]; });
   if(d.form) o.form = d.form; else delete o.form;
+  if(d.q) o.q = d.q; else delete o.q;
   o.fonte = 'pee'; return o;
 }
 // il contenuto consegnato all’Ascolto: risposte scritte a mano (Carta) più i dati ricavati dalla programmazione
@@ -20439,6 +20442,138 @@ function giCduCoordHTML(){
   h += U.map(giCduDett).join('');
   return h + `</section>`;
 }
+
+// ══ Numeri del Gruppo (5/12): i numeri delle Unità, per Minima Entità, Unità per Unità e sommati; con l’anno scorso accanto ══
+// Si calcola sempre dalle Carte dell’Ascolto (mai copiato): ciò che il Capo Gruppo decide di portare nel PP porta con sé la fonte.
+const NUM_RIF = {L:32, E:30, R:15};   // riferimento indicato nelle domande guida del PP (Branco 32, Reparto 30, Compagnia 15)
+const NUM_CAR = [['costruita', 'I ragazzi e le ragazze co-costruiscono'], ['nuova', 'Novità'], ['stimolante', 'Stimolante'], ['progressiva', 'Progressiva'], ['rielaborativa', 'Rielaborativa'], ['esperienziale', 'Esperienziale'], ['educativa', 'Educativa']];
+const numN = v => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v);
+const numSum = a => { const x = a.filter(v => v != null); return x.length ? x.reduce((t, v) => t + v, 0) : null; };
+const numAvg1 = a => a.length ? Math.round(a.reduce((t, v) => t + v, 0) / a.length * 10) / 10 : null;
+const numAnnN = (d, i) => { const a = (d.n || {}).ann; return Array.isArray(a) && a.some(v => Number(v) > 0) ? (Number(a[i]) || 0) : null; };
+const numLiv = (d, a) => { const L = (d.q || {}).liv; if(!L) return null; const x = Object.keys(L).filter(k => k[0] === a).map(k => Number(L[k])).filter(v => v > 0); return x.length ? numAvg1(x) : null; };
+const numCl = (d, k, i) => { const c = (((d.q || {}).per || {}).cl || {})[k]; return Array.isArray(c) ? Number(c[i]) || 0 : null; };
+const numRuoli = (d, re) => { const r = (d.n || {}).ruoli; return Array.isArray(r) ? r.filter(x => re.test(String(x))).length : null; };
+const numSem = (d, ent, k) => { const s = d.s || {}, rows = (CDU_ENT.find(e => e.k === ent) || {righe:[]}).righe.map(x => x.k); const L = rows.map(r => String(s[r] || '').split('|')[0]).filter(Boolean); return L.length ? L.filter(x => x === k).length : null; };
+// ogni indicatore: u = valore per Unità, g = valore del Gruppo (se ha senso sommarlo), fmt = come si scrive
+const NUM_IND = [
+  {e:'E', id:'tot', lab:'Ragazzi e ragazze', u:d => numN((d.n || {}).tot) || null, g:a => numSum(a)},
+  {e:'E', id:'m', lab:'di cui maschi', sub:1, u:d => d.n && (d.n.m != null) && Number(d.n.m) ? Number(d.n.m) : null, g:a => numSum(a)},
+  {e:'E', id:'f', lab:'di cui femmine', sub:1, u:d => d.n && (d.n.f != null) && Number(d.n.f) ? Number(d.n.f) : null, g:a => numSum(a)},
+  {e:'E', id:'rif', lab:'Posti occupati (riferimento 32 Branco · 30 Reparto · 15 Compagnia)', u:(d, br) => { const t = numN((d.n || {}).tot); return t && NUM_RIF[br] ? t + ' su ' + NUM_RIF[br] : null; }, gs:(L) => { const x = L.filter(c => numN((c.data.n || {}).tot) && NUM_RIF[c.autore_branca]); return x.length ? numSum(x.map(c => Number(c.data.n.tot))) + ' su ' + numSum(x.map(c => NUM_RIF[c.autore_branca])) : null; }, txt:1},
+  ...[0, 1, 2, 3].map(i => ({e:'E', id:'a' + i, lab:(i + 1) + '° anno', sub:1, u:d => numAnnN(d, i), g:a => numSum(a)})),
+  {e:'E', id:'pass', lab:'Passano alla Branca successiva a fine anno (ultimo anno di Branco e Reparto)', u:(d, br) => br === 'L' || br === 'E' ? numAnnN(d, 3) : null, g:a => numSum(a)},
+  {e:'E', id:'ris', lab:'Rover del terzo anno, possibili RIS (Servizio in Unità: non è obbligatorio)', u:(d, br) => br === 'R' ? numAnnN(d, 2) : null, g:a => numSum(a)},
+  ...[['P', 'Personale'], ['C', 'Comunitario'], ['S', 'Spirituale']].map(([a, n]) => ({e:'E', id:'liv' + a, lab:'Livello medio osservato · ' + n + ' (1-10)', u:d => numLiv(d, a), nog:'Non si fa una media del Gruppo: i livelli di Lupetti e Lupette, Esploratori ed Esploratrici e Rover non sono confrontabili.', dec:1})),
+  {e:'E', id:'occ', lab:'Occasioni osservative fatte', u:d => { const o = (d.q || {}).occ; return o ? (o.kos || 0) + (o.man || 0) + (o.att || 0) : null; }, g:a => numSum(a)},
+  {e:'E', id:'ult', lab:'Ultima occasione osservativa (indicazione nazionale: osservare entro novembre)', u:d => (d.q || {}).occ && d.q.occ.ult || null, gs:L => { const x = L.map(c => ((c.data.q || {}).occ || {}).ult || '').filter(Boolean).sort(); return x.length ? x[x.length - 1] : null; }, txt:1, date:1},
+  ...NUM_CAR.map(([k, n], i) => ({e:'E', id:'cl' + k, lab:'Percorsi · ' + n + ': Sì / In parte / Non ancora', adv:i > 0, u:d => { const a = numCl(d, k, 0), b = numCl(d, k, 1), c = numCl(d, k, 2); return a == null ? null : a + ' · ' + b + ' · ' + c; }, gs:L => { const x = L.map(c => [numCl(c.data, k, 0), numCl(c.data, k, 1), numCl(c.data, k, 2)]).filter(r => r[0] != null); return x.length ? [0, 1, 2].map(j => numSum(x.map(r => r[j]))).join(' · ') : null; }, txt:1})),
+  {e:'E', id:'idrv', lab:'Indicatori di risultato valutati (a fine anno)', u:d => (d.q || {}).idr && d.q.idr.val ? d.q.idr.val : null, g:a => numSum(a)},
+  {e:'E', id:'idra', lab:'di cui a livello Presente o Consolidato', sub:1, u:d => (d.q || {}).idr && d.q.idr.val ? d.q.idr.alti || 0 : null, g:a => numSum(a)},
+  {e:'F', id:'fin', lab:'Persone dello staff con For.In', u:d => d.form ? Number((d.form.c || {}).for_in) || 0 : null, g:a => numSum(a)},
+  {e:'F', id:'fm', lab:'con For.M', u:d => d.form ? Number((d.form.c || {}).for_m) || 0 : null, g:a => numSum(a)},
+  {e:'F', id:'fa', lab:'con For.A', u:d => d.form ? Number((d.form.c || {}).for_a) || 0 : null, g:a => numSum(a)},
+  {e:'F', id:'fg', lab:'con For.G', u:d => d.form ? Number((d.form.c || {}).for_g) || 0 : null, g:a => numSum(a)},
+  {e:'F', id:'fnes', lab:'senza formazione indicata', u:d => d.form ? Number((d.form.c || {}).nessuna) || 0 : null, g:a => numSum(a)},
+  {e:'F', id:'fdic', lab:'Persone che hanno indicato la formazione (dato completo se è tutto lo staff)', u:d => d.form ? d.form.dic + ' su ' + d.form.tot : null, gs:L => { const x = L.filter(c => c.data.form); return x.length ? numSum(x.map(c => Number(c.data.form.dic) || 0)) + ' su ' + numSum(x.map(c => Number(c.data.form.tot) || 0)) : null; }, txt:1},
+  {e:'F', id:'rcu', lab:'Capi Unità e Capi Compagnia nello staff', u:d => numRuoli(d, /^(CU|CC)$/i), g:a => numSum(a)},
+  {e:'F', id:'rvcu', lab:'Vice Capi Unità e Vice Capi Compagnia', u:d => numRuoli(d, /^(VCU|VCC)$/i), g:a => numSum(a)},
+  {e:'G', id:'staff', lab:'Adulti nello staff', u:d => numN((d.n || {}).staff) || null, g:a => numSum(a)},
+  {e:'G', id:'rapp', lab:'Ragazzi e ragazze per adulto', u:d => { const t = numN((d.n || {}).tot), s = numN((d.n || {}).staff); return t && s ? Math.round(t / s * 10) / 10 : null; }, gs:L => { const x = L.filter(c => numN((c.data.n || {}).tot) && numN((c.data.n || {}).staff)); return x.length ? Math.round(numSum(x.map(c => Number(c.data.n.tot))) / numSum(x.map(c => Number(c.data.n.staff))) * 10) / 10 : null; }, dec:1},
+  {e:'G', id:'e30', lab:'Adulti sotto i 30 anni', u:d => (d.q || {}).st ? d.q.st.eta.u30 : null, g:a => numSum(a)},
+  {e:'G', id:'e50', lab:'Adulti tra i 30 e i 49 anni', u:d => (d.q || {}).st ? d.q.st.eta.u50 : null, g:a => numSum(a)},
+  {e:'G', id:'eo', lab:'Adulti da 50 anni in su', u:d => (d.q || {}).st ? d.q.st.eta.o50 : null, g:a => numSum(a)},
+  {e:'G', id:'urs', lab:'Riunioni programmate', u:d => (d.q || {}).usc ? d.q.usc.sede : null, g:a => numSum(a)},
+  {e:'G', id:'ugi', lab:'Uscite in giornata', u:d => (d.q || {}).usc ? d.q.usc.giorno : null, g:a => numSum(a)},
+  {e:'G', id:'ubi', lab:'Bivacchi', u:d => (d.q || {}).usc ? d.q.usc.bivacco : null, g:a => numSum(a)},
+  {e:'G', id:'uca', lab:'Campi', u:d => (d.q || {}).usc ? d.q.usc.campo : null, g:a => numSum(a)},
+  {e:'G', id:'unn', lab:'Notti fuori sede', u:d => (d.q || {}).usc ? d.q.usc.nott : null, g:a => numSum(a)},
+  {e:'G', id:'urg', lab:'Ragazzi e ragazze presenti, in media a ogni uscita', u:d => (d.q || {}).usc && d.q.usc.ragm ? d.q.usc.ragm : null, nog:'Non si somma: è una media per Unità.'},
+  {e:'G', id:'uso', lab:'Spese delle uscite (euro, senza i contributi)', u:d => (d.q || {}).usc && d.q.usc.spesa ? d.q.usc.spesa : null, g:a => numSum(a)}
+];
+const NUM_ENT_NOME = {E:'Educativa', F:'Formativa', G:'Gestionale', S:'Sviluppo', T:'Territorio'};
+function numCarte(contr){ return (contr || []).filter(c => c.tipo === 'unita' && c.consegnato && c.data).map(c => Object.assign({}, c, {data:c.data})).sort((a, b) => (cduBrOrd[a.autore_branca] == null ? 9 : cduBrOrd[a.autore_branca]) - (cduBrOrd[b.autore_branca] == null ? 9 : cduBrOrd[b.autore_branca]) || String(a.data.unita || a.autore_nome).localeCompare(String(b.data.unita || b.autore_nome), 'it')); }
+const numChiave = c => (c.autore_branca || '') + '|' + String((c.data || {}).unita || c.autore_nome || '').toLowerCase().replace(/[^a-z0-9àèéìòù]+/g, '');
+function numVal(ind, c){ try{ return ind.u(c.data, c.autore_branca || ''); }catch(e){ return null; } }
+function numGruppo(ind, L){
+  if(ind.nog) return null;
+  try{ if(ind.gs) return ind.gs(L); const a = L.map(c => numVal(ind, c)).filter(v => v != null); return a.length ? ind.g(a) : null; }catch(e){ return null; }
+}
+function numFmt(ind, v){ if(v == null) return '—'; if(ind.date) return giData(v); if(typeof v === 'number') return String(ind.dec ? v.toFixed(1).replace('.', ',') : v).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); return String(v); }
+function numDelta(ind, cur, prev){
+  if(typeof cur !== 'number' || typeof prev !== 'number') return '';
+  const d = Math.round((cur - prev) * 10) / 10; if(!d) return '= uguale';
+  return (d > 0 ? '↑ +' : '↓ −') + String(Math.abs(d)).replace('.', ',') + (d > 0 ? ' in più' : ' in meno');
+}
+// calcolo puro: serve anche ai test. cur e prev sono liste di Carte (pee_piani_contributi) già filtrate.
+// Il confronto con l’anno scorso si fa SOLO sulle Unità che hanno il dato in entrambi gli anni: altrimenti una Unità nuova (o una Carta mancante) farebbe sembrare una crescita o un calo che non c’è.
+function numCalcola(cur, prev){
+  const out = []; const pk = new Map((prev || []).map(c => [numChiave(c), c]));
+  NUM_IND.forEach(ind => {
+    const uv = cur.map(c => { const pc = pk.get(numChiave(c)); return {c, pc, v:numVal(ind, c), p:pc ? numVal(ind, pc) : null}; });
+    if(uv.every(x => x.v == null)) return;
+    const g = numGruppo(ind, cur), M = uv.filter(x => x.v != null && x.p != null);
+    const nU = uv.filter(x => x.v != null).length;
+    const gp = M.length ? numGruppo(ind, M.map(x => x.pc)) : null, gc = M.length ? numGruppo(ind, M.map(x => x.c)) : null;
+    out.push({ind, uv, g, gp, gc, nM:M.length, nU});
+  });
+  return out;
+}
+function numSemaforo(cur, prev){
+  const out = {};
+  CDU_ENT.forEach(e => { const f = L => { const o = {v:0, g:0, r:0, n:0, c:0}; L.forEach(c => { const x = c.data; ['v', 'g', 'r', 'n'].forEach(k => { const n = numSem(x, e.k, k); if(n != null){ o[k] += n; } }); if(numSem(x, e.k, 'v') != null) o.c++; }); return o; };
+    out[e.k] = {cur:f(cur), prev:prev && prev.length ? f(prev) : null}; });
+  return out;
+}
+// il nome senza la parola della Branca già scritta nel segno (E · Reparto + «Aquile»)
+const numUShort = (n, b) => { n = String(n || ''); const w = GI_BR_NOME[b] || ''; return w && n.toLowerCase().startsWith(w.toLowerCase() + ' ') ? n.slice(w.length + 1) : n; };
+window.numUShort = numUShort;
+window.numCalcola = numCalcola; window.numSemaforo = numSemaforo; window.numCarte = numCarte;
+// quali indicatori si leggono sotto quale riga del PP del Capo Gruppo (Sezione 1)
+const NUM_RIGHE = {pee:['occ', 'ult', 'idrv', 'idra', 'clcostruita', 'ugi', 'ubi', 'uca', 'unn'], pp:['livP'], pc:['livC'], ps:['livS'], fi:['fin', 'fm', 'fa', 'fg', 'fnes', 'fdic', 'rcu', 'rvcu'], gr:['staff', 'rapp', 'e30', 'e50', 'eo'], ge:['uso'], sc:['tot', 'm', 'f', 'rif', 'a0', 'a1', 'a2', 'a3'], sg:['tot', 'rif']};
+window.numRiga = function(r, cur, prev){
+  const ids = NUM_RIGHE[r]; if(!ids || !cur || !cur.length) return [];
+  const res = numCalcola(cur, prev || []);
+  return ids.map(id => res.find(x => x.ind.id === id)).filter(Boolean).map(x => ({id:x.ind.id, lab:x.ind.lab, sub:!!x.ind.sub, nog:!!x.ind.nog, g:x.ind.nog || x.g == null ? null : numFmt(x.ind, x.g), gp:x.gp == null ? null : numFmt(x.ind, x.gp), d:numDelta(x.ind, x.gc, x.gp), parita:x.gp != null && x.nM < x.nU ? x.nM + ' su ' + x.nU : '',
+    u:x.uv.filter(y => y.v != null).map(y => ({n:String(y.c.data.unita || y.c.autore_nome), b:y.c.autore_branca || '', v:numFmt(x.ind, y.v), p:y.p == null ? null : numFmt(x.ind, y.p)}))}));
+};
+function giNumHTML(){
+  const E = esc, g = GI.g;
+  if(!g) return `<section class="pn-card"><h2 class="pn-h">Numeri del Gruppo</h2><p class="sh-sub" style="margin:0">Quando apri un Ascolto e le Unità consegnano la loro Carta, qui compaiono i loro numeri.</p></section>`;
+  const mie = giMio('carte'), chiuso = g.stato === 'chiuso', leggibile = chiuso || (mie && mie.consegnato);
+  const cur = numCarte(GI.contr);
+  let h = `<section class="pn-card" aria-labelledby="gn-t"><h2 class="pn-h" id="gn-t">Numeri del Gruppo · ${E(giEtichetta(g))}</h2>`;
+  if(!leggibile){ return h + `<p class="sh-sub" style="margin:0">Consegna prima le tue carte: poi potrai leggere i numeri delle Unità.</p></section>`; }
+  if(!cur.length) return h + `<p class="sh-sub" style="margin:0">Nessuna Unità ha ancora consegnato la sua Carta.</p></section>`;
+  const prevG = giPrecedente(g), prevOk = prevG && GI.prevId === prevG.id, prev = prevOk ? numCarte(GI.prevC) : [];
+  h += `<p class="sh-hint" style="margin:0">${cur.length} ${cur.length === 1 ? 'Unità ha' : 'Unità hanno'} consegnato la Carta. I numeri si aggiornano da soli finché l’Ascolto è aperto; con l’Ascolto chiuso restano come fotografia dell’anno. Ogni dato si legge per Unità (il colore indica solo la Branca) e sommato; ${prevG ? (prevOk ? `accanto trovi l’<b>${E(giEtichetta(prevG))}</b>, chiuso il ${E(giData(prevG.chiuso_il))}` : 'carico l’Ascolto dell’anno scorso per il confronto…') : 'non c’è ancora un Ascolto chiuso dell’anno scorso con cui confrontare'}.</p>
+    <p class="sh-hint" style="margin:0">Segni: <b>↑</b> in più, <b>↓</b> in meno, <b>=</b> uguale, rispetto all’anno scorso. Sono differenze, non giudizi: non dicono se è meglio o peggio. Le percentuali, dove ci sono, stanno sempre accanto ai numeri.</p>`;
+  const res = numCalcola(cur, prev), sem = numSemaforo(cur, prev);
+  const units = cur;
+  const head = `<tr><th scope="col" style="text-align:left">Indicatore</th>${units.map(c => `<th scope="col">${cduChip(c.autore_branca)}<span class="sh-hint" style="display:block;margin:0">${E(numUShort(c.data.unita || c.autore_nome, c.autore_branca))}</span></th>`).join('')}<th scope="col">Gruppo</th>${prevOk ? '<th scope="col">Anno scorso<span class="sh-hint" style="display:block;margin:0">stesse Unità</span></th><th scope="col">Differenza</th>' : ''}</tr>`;
+  const riga = r => { const ind = r.ind, gv = r.g, gpv = r.gp;
+    return `<tr${ind.sub ? ' class="gn-sub"' : ''}><th scope="row" style="text-align:left;font-weight:${ind.sub ? 400 : 600}">${ind.sub ? '↳ ' : ''}${E(ind.lab)}</th>${r.uv.map(x => `<td>${E(numFmt(ind, x.v))}${prevOk && x.p != null && x.v != null ? `<span class="sh-hint" style="display:block;margin:0">era ${E(numFmt(ind, x.p))}</span>` : ''}</td>`).join('')}<td><b>${ind.nog ? '<span title="' + E(ind.nog) + '">non si somma</span>' : E(numFmt(ind, gv))}</b></td>${prevOk ? `<td>${E(numFmt(ind, gpv))}</td><td>${E(numDelta(ind, r.gc, gpv))}${gpv != null && r.nM < r.nU ? `<span class="sh-hint" style="display:block;margin:0">a parità di Unità (${r.nM} su ${r.nU})</span>` : ''}</td>` : ''}</tr>`; };
+  const semRiga = e => { const x = sem[e].cur; if(!x.c) return ''; const fm = o => ['v', 'g', 'r', 'n'].map(k => CDU_SEMS[k][0] + ' ' + o[k] + ' ' + CDU_SEMS[k][1]).join(' · ');
+    return `<p class="sh-hint" style="margin:6px 0">Segnali delle Unità sulle righe di questa Minima Entità: <b>${E(fm(x))}</b>${sem[e].prev && prevOk ? `<br>Anno scorso: ${E(fm(sem[e].prev))}` : ''}.</p>`; };
+  CDU_ENT.forEach(en => {
+    const R = res.filter(r => r.ind.e === en.k), base = R.filter(r => !r.ind.adv), adv = R.filter(r => r.ind.adv);
+    h += `<details class="pn-det" open data-gn-ent="${en.k}"><summary>${E(en.n)}</summary>${semRiga(en.k)}`;
+    if(base.length) h += `<div class="pn-tw"><table class="pn-tab gn-tab" aria-label="Numeri · ${E(en.n)}"><thead>${head}</thead><tbody>${base.map(riga).join('')}</tbody></table></div>`;
+    else h += `<p class="sh-hint" style="margin:6px 0">${en.k === 'T' ? 'Non ci sono ancora numeri strutturati per il Territorio: si legge dai segnali e dalle Carte.' : 'Ancora nessun dato: compare quando le Unità salvano la loro programmazione.'}</p>`;
+    if(adv.length) h += `<details class="pn-det"><summary>Le altre caratteristiche dei percorsi</summary><div class="pn-tw"><table class="pn-tab gn-tab"><thead>${head}</thead><tbody>${adv.map(riga).join('')}</tbody></table></div></details>`;
+    if(en.k === 'G'){ const L = cur.filter(c => ((c.data.q || {}).st || {}).prof && (c.data.q.st.prof.length || c.data.q.st.disp.length));
+      if(L.length) h += `<details class="pn-det"><summary>Professioni e disponibilità degli adulti (senza nomi)</summary>${L.map(c => `<div style="margin:6px 0">${cduChip(c.autore_branca)} <b>${E(numUShort(c.data.unita || c.autore_nome, c.autore_branca))}</b>${c.data.q.st.prof.length ? `<div class="sh-hint" style="margin:2px 0">Professioni: ${c.data.q.st.prof.map(E).join(' · ')}</div>` : ''}${c.data.q.st.disp.length ? `<div class="sh-hint" style="margin:2px 0">Disponibilità: ${c.data.q.st.disp.map(E).join(' · ')}</div>` : ''}</div>`).join('')}</details>`; }
+    h += `</details>`;
+  });
+  h += `<p class="sh-hint" style="margin:8px 0 0">Dove un dato manca, la riga non compare: le Carte consegnate prima di questa versione lo mostrano quando l’Unità salva di nuovo la sua programmazione. Nessun nome di ragazzi o ragazze, mai.</p></section>`;
+  return h;
+}
+async function giNumCarica(){
+  const g = GI.g; if(!g) return; const prev = giPrecedente(g); if(!prev || GI.prevId === prev.id) return;
+  try{ const c = await PIANI.contributi(prev.id); GI.prevC = c; GI.prevId = prev.id; }catch(e){ GI.prevC = []; GI.prevId = prev.id; }
+  if(PN.sez === 'g-num') pnRender();
+}
+window.giNumCarica = giNumCarica; window.giNumHTML = giNumHTML;
 
 // ── «I tuoi passi»: cosa ti resta da fare in questo Ascolto ──
 function giPassiHTML(){
@@ -20761,6 +20896,7 @@ function pnMenu(){
       if(giSonoCU() || giMio('unita')) it.push(['g-cdu', 'La tua Carta di Unità', 'tent']);
       else if(!coord && (GI.sem || []).length) it.push(['g-cdu', 'Come stanno le Unità', 'tent']);
       if(coord) it.push(['g-cdus', 'Carte delle Unità', 'tent']);
+      if(coord && (chiuso || (mia && mia.consegnato))) it.push(['g-num', 'Numeri del Gruppo', 'dash']);
       if(coord && (chiuso || (mia && mia.consegnato))) it.push(['g-spu', 'Dall’Ascolto al Piano', 'up']);
       it.push(['g-pers', 'Mazzo persona', 'help']);
     }
@@ -21001,7 +21137,7 @@ window.pnScarica = async function(){
   }catch(e){ clToast('Impossibile creare il Word: ' + (e && e.message || e)); }
   finally{ UNIT_NAME = un; window._dFootOverride = fo; [GREEN, PALE, ONG, GRTXT] = tema; }
 };
-window.giAnnoG = giAnnoG; window.giEtichetta = giEtichetta; window.giPrecedente = giPrecedente; window.giAnnoScout = giAnnoScout;
+window.giData = giData; window.giAnnoG = giAnnoG; window.giEtichetta = giEtichetta; window.giPrecedente = giPrecedente; window.giAnnoScout = giAnnoScout;
 window.giVai = function(v){ return pnSez(v === 'giro' ? 'g-giro' : 'pan'); };
 function pnPaneHTML(id){
   const p = PN.p, d = PN.d, E = esc, tutto = pnTutto(), dis = tutto ? '' : ' disabled';
@@ -24839,7 +24975,7 @@ const CG_CDU_RIGHE = {sc:['b1'], pee:['b2a','b2b'], pb:['b2'], gr:['b3'], fp:['b
 const CG_CDU_AMB = {Personale:'pp', Comunitario:'pc', Spirituale:'ps'};
 const CG_CDU_LAB = {b1:'Chi siamo oggi', b2:'Educativa: passaggi di branca', b2a:'Su cosa lavoriamo', b2b:'Di cosa hanno più bisogno ragazzi e ragazze', b3:'Staff e formazione', b4:'Famiglie', b5:'Risorse', b6:'Sviluppo e territorio'};
 const CG_CDU_SEM = {v:'tutto a posto', g:'ci pensiamo', r:'ci serve una mano'};
-const CGCDU = {pid:'', st:'', carte:[], g:null, mie:false, err:''};
+const CGCDU = {pid:'', st:'', carte:[], g:null, mie:false, err:'', prev:[], prevG:null};
 // Carte nel formato 2: la riga della Carta ha la stessa chiave della riga del PP, quindi nessuna mappatura (aderenza 1:1).
 // Si leggono ancora, con la vecchia mappatura e solo se il testo c'è, le Carte consegnate nel formato precedente (b1…b6): nessun dato si perde.
 function cgCduItems(r){
@@ -24912,8 +25048,38 @@ function cgRisHTML(){
   const chip = window.cduChip || (() => ''), tot = C.reduce((t, c) => t + cgNumAnn(c, 2), 0);
   return `<div style="border:1px solid #D9CFE0;border-radius:8px;padding:8px 10px;margin:4px 0 8px;background:#FBF8FC"><div style="font-size:12px;font-weight:700;color:#7a3f8f">Rover che potrebbero fare Servizio in Unità (RIS)</div><div style="font-size:12.5px;margin-top:4px"><b>${tot}</b> ${tot === 1 ? 'rover' : 'rover'} al terzo anno${C.length > 1 ? ' (' + C.map(c => chip('R') + ' ' + esc(String((c.data || {}).unita || c.autore_nome || 'Compagnia')) + ': ' + cgNumAnn(c, 2)).join(' · ') + ')' : ' in ' + esc(String((C[0].data || {}).unita || C[0].autore_nome || 'Compagnia'))}</div><div style="font-size:11.5px;color:#5f5f58;margin-top:4px">È il numero di chi potrebbe farlo, non di chi lo farà: il Servizio in Unità è uno strumento per il singolo, non è obbligatorio e non serve a coprire staff in difficoltà. Lo decide il Consiglio di Gruppo, sentito il Capo Compagnia.</div></div>`;
 }
+// «Dati dal Gruppo»: i numeri delle Unità sotto la riga che li riguarda, con l’anno scorso accanto. Sono calcolati dalle Carte (mai copiati): «Porta» scrive una riga con la fonte e la data dell’Ascolto.
+function cgNumRows(r){ try{ return CGCDU.st === 'ok' && window.numRiga ? window.numRiga(r, window.numCarte(CGCDU.carte), window.numCarte(CGCDU.prev)) : []; }catch(e){ return []; } }
+function cgNumFonte(){ const g = CGCDU.g; if(!g) return ''; return (window.giEtichetta ? window.giEtichetta(g, CGCDU.giriL || []) : 'Ascolto') + (g.stato === 'chiuso' ? ', chiuso il ' + (window.giData ? window.giData(g.chiuso_il) : '') : ', ancora aperto'); }
+function cgNumTesto(r){
+  const R = cgNumRows(r).filter(x => x.g != null || x.u.length); if(!R.length) return '';
+  const pg = CGCDU.prevG;
+  return 'Dati dal Gruppo (' + cgNumFonte() + '):\n' + R.map(x => {
+    const per = x.u.map(u => u.n + ' ' + u.v).join(', ');
+    return '· ' + x.lab + ': ' + (x.nog || x.g == null ? per : x.g + (x.u.length > 1 ? ' (' + per + ')' : '')) + (x.d && pg ? '; rispetto all’Ascolto ' + (window.giAnnoG ? window.giAnnoG(pg) : '') + ' ' + x.d.replace(/^[↑↓] /, '').replace('= uguale', 'uguale') + (x.parita ? ', a parità di Unità' : '') : '');
+  }).join('\n');
+}
+function cgNumRigaHTML(r){
+  const R = cgNumRows(r).filter(x => x.g != null || x.u.length); if(!R.length) return '';
+  const E = esc, pg = CGCDU.prevG, ch = window.cduChip || (() => '');
+  const sub = `${E(cgNumFonte())}${CGCDU.g && CGCDU.g.stato !== 'chiuso' ? ' · i numeri si aggiornano finché l’Ascolto è aperto' : ''}`;
+  return `<details style="margin:2px 0 8px" data-cg-num="${r}"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#7a3f8f;min-height:32px;padding:6px 0">Dati dal Gruppo (${R.length}) · ${sub}</summary>
+    <div style="border-inline-start:3px solid #C9B3D6;padding:2px 10px;margin:4px 0"><table class="pn-tab" style="width:100%;font-size:12.5px"><thead><tr><th scope="col" style="text-align:left">Dato</th><th scope="col">Gruppo</th>${pg ? '<th scope="col">Rispetto all’anno scorso</th>' : ''}</tr></thead><tbody>${R.map(x => `<tr><th scope="row" style="text-align:left;font-weight:${x.sub ? 400 : 600}">${x.sub ? '↳ ' : ''}${E(x.lab)}<div style="font-weight:400;color:#555">${x.u.map(u => ch(u.b) + ' ' + E(window.numUShort(u.n, u.b)) + ' <b>' + E(u.v) + '</b>' + (u.p != null ? ' (era ' + E(u.p) + ')' : '')).join('<br>')}</div></th><td><b>${x.nog || x.g == null ? '—' : E(x.g)}</b></td>${pg ? `<td>${E(x.d || '')}${x.parita ? `<div style="font-weight:400;color:#555">a parità di Unità (${E(x.parita)})</div>` : ''}</td>` : ''}</tr>`).join('')}</tbody></table>
+    <p style="font-size:11.5px;color:#555;margin:6px 0">Sono numeri delle Unità, non giudizi: ↑ in più, ↓ in meno, = uguale. Scegli tu dove portarli.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn-ghost" style="min-height:36px;font-size:12px" onclick="cgNumPorta('${r}','pos')">Porta tra gli aspetti positivi</button><button type="button" class="btn-ghost" style="min-height:36px;font-size:12px" onclick="cgNumPorta('${r}','nec')">Porta tra le necessità</button></div></div></details>`;
+}
+window.cgNumPorta = function(r, f){
+  if(f !== 'pos' && f !== 'nec') return; const e = CG_ENT.find(z => z.righe.some(x => x[0] === r)); if(!e) return;
+  const tx = cgNumTesto(r); if(!tx){ clToast('Qui non c’è niente da portare.'); return; }
+  const a = cg2().analisi; a[r] = a[r] || {pos:'', nec:''}; const cur = String(a[r][f] || '');
+  if(cur.includes(tx)){ clToast('Questi dati ci sono già.'); return; }
+  a[r][f] = (cur.replace(/\s+$/, '') ? cur.replace(/\s+$/, '') + '\n' : '') + tx;
+  const ta = document.getElementById('cg-an-' + r + '-' + f); if(ta) ta.value = a[r][f];
+  saveDataDebounced(); cgScRefresh(e.k);
+  clToast('Portato tra ' + (f === 'pos' ? 'gli aspetti positivi' : 'le necessità') + ', con la fonte.');
+};
 function cgCduRigaHTML(r){
-  const L = cgCduItems(r), extra = r === 'fi' ? cgFormHTML() : r === 'pee' ? cgEduHTML() : r === 'pb' ? cgPassaggiHTML() : r === 'cp' ? cgRisHTML() : ''; if(!L.length) return extra;
+  const L = cgCduItems(r), extra = cgNumRigaHTML(r) + (r === 'fi' ? cgFormHTML() : r === 'pee' ? cgEduHTML() : r === 'pb' ? cgPassaggiHTML() : r === 'cp' ? cgRisHTML() : ''); if(!L.length) return extra;
   const SE = window.CDU_SEMS || {}, chip = window.cduChip || (() => '');
   const cnt = {}; L.forEach(x => { if(x.sm) cnt[x.sm] = (cnt[x.sm] || 0) + 1; });
   const riep = ['v', 'g', 'r', 'n'].filter(k => cnt[k]).map(k => SE[k][0] + ' ' + cnt[k] + ' ' + SE[k][1]).join(' · ');
@@ -24945,15 +25111,17 @@ async function cgCduCarica(forza){
   if(!P.id){ CGCDU.pid = ''; CGCDU.st = 'nopiano'; CGCDU.carte = []; cgCduRiempi(); return; }
   if(CGCDU.st === 'carica' && CGCDU.pid === P.id) return;
   if(!forza && CGCDU.pid === P.id && CGCDU.st === 'ok'){ cgCduRiempi(); return; }
-  const pid = P.id; CGCDU.pid = pid; CGCDU.st = 'carica'; CGCDU.carte = []; CGCDU.g = null; CGCDU.mie = false; cgCduRiempi();
+  const pid = P.id; CGCDU.pid = pid; CGCDU.st = 'carica'; CGCDU.carte = []; CGCDU.g = null; CGCDU.mie = false; CGCDU.prev = []; CGCDU.prevG = null; cgCduRiempi();
   const fine = (st, err) => { if(CGCDU.pid !== pid) return; CGCDU.st = st; CGCDU.err = err || ''; cgCduRiempi(); };
   try{
     if(!CL.sb || !CL.user) return fine('noaccesso');
     if(!(await PIANI.giriPronti())) return fine('nosql');
-    const giri = await PIANI.giri(pid); const g = giri.find(x => x.stato === 'aperto') || giri[0] || null;
+    const giri = await PIANI.giri(pid); const g = giri.find(x => x.stato === 'aperto') || giri[0] || null; CGCDU.giriL = giri;
     if(!g) return fine('nogiro');
     const c = await PIANI.contributi(g.id); if(CGCDU.pid !== pid) return;
     CGCDU.g = g; CGCDU.carte = c.filter(x => x.tipo === 'unita' && x.consegnato); CGCDU.mie = c.some(x => x.tipo === 'carte' && x.consegnato && x.autore_id === CL.user.id);
+    CGCDU.prev = []; CGCDU.prevG = null;
+    try{ const pg = window.giPrecedente ? window.giPrecedente(g, giri) : null; if(pg){ const pc = await PIANI.contributi(pg.id); if(CGCDU.pid !== pid) return; CGCDU.prevG = pg; CGCDU.prev = pc.filter(x => x.tipo === 'unita' && x.consegnato); } }catch(e){}
     fine('ok');
   }catch(e){ fine('err', typeof pianoErr === 'function' ? pianoErr(e) : 'Non riesco a leggere le Carte.'); }
 }
@@ -26952,7 +27120,7 @@ function cduPre(){
   const edu = []; try{ priSel().forEach((id, k) => { const a = id[0], P = (DB[a] || []).find(x => x.id === id), pr = (scheda.priorita || [])[k] || {};
     edu.push({amb:CDU_AMB[a] || a, id, pri:priLabel(id), nec:String(pr.necessita || '').trim(), ob:(pr.obiettivi || []).map(j => P && P.obiettivi && P.obiettivi[j]).filter(Boolean)}); }); }catch(e){}
   const oss = {}; try{ [['P', 'pp'], ['C', 'pc'], ['S', 'ps']].forEach(([a, k]) => { const o = ((scheda.osservazione || {})[a]) || {}, p = String(o.positivi || '').trim(), n = String(o.necessita || '').trim(); if(p || n) oss[k] = {p, n}; }); }catch(e){}
-  return {num:hasNum ? num : null, staff, edu:edu.length ? edu : null, oss:Object.keys(oss).length ? oss : null, form:cduFormCount(), prev:!!SH._prev};
+  return {num:hasNum ? num : null, staff, edu:edu.length ? edu : null, oss:Object.keys(oss).length ? oss : null, form:cduFormCount(), q:cduQuadro(), prev:!!SH._prev};
 }
 // formazione dello staff: solo conteggi anonimi, ricavati dalla tabella dello staff (mai i nomi). «dic» = quante persone hanno indicato qualcosa.
 function cduFormCount(){
@@ -26962,6 +27130,39 @@ function cduFormCount(){
     return {tot:t.length, dic, c};
   }catch(e){ return null; }
 }
+
+// Il quadro dei numeri dell’Unità (5/12): solo conteggi e livelli, mai nomi né testi dei ragazzi. Alimenta «Numeri del Gruppo»: ogni dato si vede per Unità e sommato, e si confronta con l’anno scorso.
+function cduQuadro(){
+  if(MODE !== 'giovani') return null;
+  const q = {v:1}, T = v => String(v == null ? '' : v).trim(), ISO = /^\d{4}-\d{2}-\d{2}/;
+  try{ const liv = {}; Object.values(DB).flat().forEach(p => { const v = obsVal(p.id); if(typeof v === 'number' && v > 0) liv[p.id] = v; }); if(Object.keys(liv).length) q.liv = liv; }catch(e){}
+  try{ const pp = scheda.pp || {}; let ult = '', kos = 0, man = 0, att = 0;
+    Object.keys(pp.kosDone || {}).filter(k => pp.kosDone[k]).forEach(k => { kos++; const d = T(((pp.occKos || {})[k] || {}).data); if(ISO.test(d) && d.slice(0, 10) > ult) ult = d.slice(0, 10); });
+    (pp.occMan || []).forEach(r => { if(!r) return; if(T(r.att) || T(r.data)){ man++; const d = T(r.data); if(ISO.test(d) && d.slice(0, 10) > ult) ult = d.slice(0, 10); } });
+    Object.values(pp.attOss || {}).forEach(a => { if(a && a.stato === 'svolta'){ att++; const d = T(a.data); if(ISO.test(d) && d.slice(0, 10) > ult) ult = d.slice(0, 10); } });
+    if(kos || man || att) q.occ = {kos, man, att, ult};
+  }catch(e){}
+  try{ const KEYS = ['nuova', 'stimolante', 'progressiva', 'costruita', 'rielaborativa', 'esperienziale', 'educativa'], cl = {}; KEYS.forEach(k => { cl[k] = [0, 0, 0]; });
+    let n = 0, att = 0, any = false;
+    (scheda.percorsiExtra || []).filter(x => x && x.percorsoId).forEach(x => { n++; (x.attivita || []).forEach(a => { if(['testo', 'lancio', 'sviluppo', 'conclusione'].some(f => T(a && a[f]))) att++; });
+      KEYS.forEach(k => { const v = cl3Val((x.checklist || {})[k]); const i = v === 'si' ? 0 : v === 'parte' ? 1 : v === 'no' ? 2 : -1; if(i >= 0){ cl[k][i]++; any = true; } }); });
+    if(n) q.per = {n, att, cl:any ? cl : null};
+  }catch(e){}
+  try{ let tot = 0; (scheda.priorita || []).forEach(x => { tot += ((x && x.idr) || []).length; });
+    let val = 0, alti = 0; Object.values(scheda.idrRaggiunto || {}).forEach(o => Object.values(o || {}).forEach(r => { const sc = typeof r === 'number' ? r : (r ? 8 : 0); if(sc > 0){ val++; if(sc >= 7) alti++; } }));
+    if(tot || val) q.idr = {tot, val, alti};
+  }catch(e){}
+  try{ const U = (typeof uscListAll === 'function' ? uscListAll() : []) || []; if(U.length){ const o = {sede:0, giorno:0, bivacco:0, campo:0, nott:0, spesa:0, rag:0, nrag:0};
+      U.forEach(u => { const m = uscModK(u); o[m] = (o[m] || 0) + 1; if(m === 'bivacco' || m === 'campo') o.nott += Math.max(0, uscNG(u) - 1); try{ o.spesa += Math.round(uscSpesa(u) || 0); }catch(e){}
+        const r = Number((((u.ax || {}).pres) || {}).rag); if(r > 0){ o.rag += r; o.nrag++; } });
+      q.usc = {sede:o.sede, giorno:o.giorno, bivacco:o.bivacco, campo:o.campo, nott:o.nott, spesa:o.spesa, ragm:o.nrag ? Math.round(o.rag / o.nrag) : 0}; } }catch(e){}
+  try{ const t = (staffTab() || []).filter(r => T(r.nome)); if(t.length){ const eta = {u30:0, u50:0, o50:0, nd:0}, prof = [], disp = [];
+      t.forEach(r => { const e = parseInt(r.eta, 10); if(!e) eta.nd++; else if(e < 30) eta.u30++; else if(e < 50) eta.u50++; else eta.o50++;
+        const p = T(r.prof).slice(0, 80), d = T(r.disp).slice(0, 120); if(p) prof.push(p); if(d) disp.push(d); });
+      q.st = {n:t.length, eta, prof:prof.slice(0, 12), disp:disp.slice(0, 12)}; } }catch(e){}
+  return Object.keys(q).length > 1 ? q : null;
+}
+window.cduQuadro = cduQuadro;
 function cduUnitaNome(){ const n = String(typeof UNIT_NAME !== 'undefined' ? UNIT_NAME : '').trim(); return n || (FASCIA === 'L' ? 'Branco' : FASCIA === 'R' ? 'Compagnia' : 'Reparto'); }
 function cduPageHTML(){
   const E = esc, c = scheda.cdu || cduVuota(), ro = !!window.BRO, cons = c.cons;

@@ -83,7 +83,7 @@ await fuori('Carte di Unità');
 const val = (r, f) => ev(([r0, f0]) => document.getElementById('cg-an-' + r0 + '-' + f0).value, [r, f]);
 const dat = (r, f) => ev(([r0, f0]) => (scheda.cg2.analisi[r0] || {})[f0] || '', [r, f]);
 await ev(() => { const t = document.getElementById('cg-an-gr-nec'); t.value = 'Appunto mio'; t.dispatchEvent(new Event('input', {bubbles:true})); });
-await ev(() => document.querySelector('#cg-cdu-gr details').open = true);
+await ev(() => document.querySelector('#cg-cdu-gr details:not([data-cg-num])').open = true);
 const bt = (r, i, f) => P.locator('#cg-cdu-' + r + ' div[style*="border-left"]').nth(i).locator('button', {hasText: f === 'pos' ? 'aspetti positivi' : 'necessità'});
 await bt('gr', 1, 'nec').click(); await sleep(300);
 ok(await val('gr', 'nec') === 'Appunto mio\n«Reparto Aquile»: Servono formatori', 'Porta tra le necessità: aggiunge sotto al testo che c’è già (' + JSON.stringify(await val('gr', 'nec')) + ')');
@@ -95,7 +95,7 @@ ok(await val('gr', 'pos') === '«Compagnia Alfa»: Staff giovane' && (await val(
 await bt('gr', 0, 'nec').click(); await sleep(300);
 ok((await val('gr', 'nec')).split('\n').length === 3, 'più Unità nello stesso campo: una riga ciascuna');
 ok(await ev(() => document.getElementById('cg-bd-G').textContent.trim()) !== 'Da iniziare', 'lo stato della Minima Entità si aggiorna');
-await ev(() => document.querySelector('#cg-cdu-gr details').open = true);
+await ev(() => document.querySelector('#cg-cdu-gr details:not([data-cg-num])').open = true);
 await fuori('dopo il porta');
 // il salvataggio nel cloud
 await ev(() => { try{ saveDataDebounced(); }catch(e){} }); await sleep(3500);
@@ -141,8 +141,8 @@ ok(/Cosa funziona · Staff affiatato/.test(g8) && /Cosa serve · Serve formare d
 ok(/● 1 tutto a posto · ■ 1 ci serve una mano/.test(g8), 'riepilogo per riga sul titolo: ' + (g8.match(/Dalle Carte di Unità \(\d\)[^«]*/) || [''])[0].slice(0, 90));
 await ev(() => { document.querySelectorAll('#cg-cdu-gr details, #cg-cdu-pp details, #cg-cdu-cp details').forEach(d => { d.open = true; }); });
 await ev(() => { const t = document.getElementById('cg-an-gr-nec'); t.value = ''; t.dispatchEvent(new Event('input', {bubbles:true})); const q = document.getElementById('cg-an-gr-pos'); q.value = ''; q.dispatchEvent(new Event('input', {bubbles:true})); });
-await P.locator('#cg-cdu-gr button', {hasText:'necessità'}).first().click(); await sleep(250);
-await P.locator('#cg-cdu-gr button', {hasText:'aspetti positivi'}).first().click(); await sleep(250);
+await P.locator('#cg-cdu-gr div[style*="border-left"] button', {hasText:'necessità'}).first().click(); await sleep(250);
+await P.locator('#cg-cdu-gr div[style*="border-left"] button', {hasText:'aspetti positivi'}).first().click(); await sleep(250);
 ok(await val('gr', 'nec') === '«Reparto Aquile»: Serve formare due persone' && await val('gr', 'pos') === '«Reparto Aquile»: Staff affiatato', 'Porta: «Cosa serve» va nelle necessità, «Cosa funziona» negli aspetti positivi, stessa riga');
 const cp8 = await ev(() => document.getElementById('cg-cdu-cp').textContent.replace(/\s+/g, ' '));
 ok(/Un caso BES/.test(cp8) && /non si portano/.test(cp8) && await ev(() => document.querySelectorAll('#cg-cdu-cp button').length) === 0, 'Casi particolari: si leggono, ma nessun pulsante «Porta» e avviso');
