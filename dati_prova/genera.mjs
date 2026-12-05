@@ -58,15 +58,18 @@ const cartaUnita = {
     s: {ce: 'v', pb: 'r', fi: 'r', gr: 'g', gg: 'g', gs: 'r', sg: 'g', cp: 'g'},
     r: {ce: rr('Siamo cresciuti: tre persone nuove da settembre.'), pb: rr('', 'Il passaggio in Compagnia preoccupa le più grandi.'), fi: rr('', 'Servono formatori per le persone appena arrivate.'), gg: rr('', 'Poche famiglie presenti alle riunioni.'), gs: rr('', 'Il locale ha un’infiltrazione.'), sg: rr('', 'Perdiamo ragazzi e ragazze intorno ai 14 anni.'), cp: rr('', 'Una persona con BES: serve un’educatrice di supporto.'),
       pp: {p: 'Tecniche di campo e autonomia delle squadriglie.', n: 'Più fiducia in sé e decisioni condivise.', src: 'pee'}},
+    q: {v: 1, liv: {P1: 7, P2: 5, C1: 6, C3: 5, S1: 4}, occ: {kos: 1, man: 1, att: 2, ult: '2026-11-10'}, per: {n: 5, att: 12, cl: {costruita: [2, 2, 1], nuova: [4, 1, 0], stimolante: [3, 2, 0]}}, idr: {tot: 10, val: 6, alti: 2}, usc: {sede: 20, giorno: 3, bivacco: 2, campo: 1, nott: 8, spesa: 1500, ragm: 21}, st: {n: 5, eta: {u30: 2, u50: 2, o50: 1, nd: 0}, prof: [], disp: []}},
     n: {tot: 22, m: 11, f: 11, ann: [8, 6, 5, 3], staff: 5}, form: {tot: 5, dic: 5, c: {for_in: 4, for_m: 2, for_a: 1, for_g: 0, for_c: 0, for_s: 0, pe_fad: 1, nessuna: 1}},
     edu: [{amb: 'Personale', id: 'P1', pri: 'P1 Autonomia', nec: 'Fiducia in sé nelle decisioni', ob: ['Gestire in autonomia un compito assegnato']}, {amb: 'Comunitario', id: 'C3', pri: 'C3 Leadership collaborativa', nec: '', ob: ['Relazionarsi nei gruppi di appartenenza in modo costruttivo.']}], fonte: 'pee'},
   prova_branco: {v: 2, unita: 'Branco Fiore Rosso (prova)', b: {b7r: 'Un percorso condiviso per il passaggio.', b7o: 'Una giornata di giochi aperta alle famiglie.'},
     s: {ce: 'v', pb: 'r', fi: 'g', gg: 'v', gm: 'g', sg: 'v'},
     r: {ce: rr('Siamo 24 tra Lupetti e Lupette; lo staff è completo.'), pb: rr('', 'Il passaggio al Reparto è la nostra preoccupazione principale.'), fi: rr('', 'Due persone di staff devono ancora fare il campo scuola.'), gg: rr('Le famiglie partecipano molto.'), gm: rr('', 'Mancano materiali per i giochi.'), sg: rr('Abbiamo una lista d’attesa di 5 bambini e bambine.')},
+    q: {v: 1, liv: {P1: 6, P2: 7, C1: 6, S1: 5}, occ: {kos: 1, man: 0, att: 3, ult: '2026-11-20'}, per: {n: 4, att: 10, cl: {costruita: [1, 2, 1], nuova: [3, 1, 0], stimolante: [2, 2, 0]}}, idr: {tot: 8, val: 4, alti: 1}, usc: {sede: 24, giorno: 4, bivacco: 1, campo: 1, nott: 6, spesa: 1100, ragm: 20}, st: {n: 4, eta: {u30: 1, u50: 2, o50: 1, nd: 0}, prof: [], disp: []}},
     n: {tot: 24, m: 12, f: 12, ann: [8, 7, 5, 4], staff: 4}, form: {tot: 4, dic: 4, c: {for_in: 4, for_m: 2, for_a: 0, for_g: 0, for_c: 0, for_s: 0, pe_fad: 0, nessuna: 0}}, edu: [], fonte: 'libera'},
   prova_clan: {v: 2, unita: 'Compagnia Alfa (prova)', b: {},
     s: {ce: 'v', pb: 'g', fi: 'r', gs: 'g', ti: 'v', cp: 'v'},
     r: {ce: rr('Siamo 11, di cui 3 rover del terzo anno.'), pb: rr('', 'Il passaggio dal Reparto: accoglienza da organizzare.'), fi: rr('', 'Lo staff è giovane e ha poca formazione.'), gs: rr('', 'Una sede propria per le riunioni.'), ti: rr('Collaboriamo con la parrocchia e la biblioteca.'), cp: rr('Tre rover del terzo anno pronti per il servizio in unità.')},
+    q: {v: 1, liv: {P1: 5, C1: 7, S1: 6}, occ: {kos: 0, man: 1, att: 1, ult: '2026-11-25'}, per: {n: 2, att: 5, cl: {costruita: [2, 0, 0], nuova: [1, 1, 0], stimolante: [2, 0, 0]}}, idr: {tot: 5, val: 2, alti: 1}, usc: {sede: 14, giorno: 2, bivacco: 2, campo: 0, nott: 4, spesa: 600, ragm: 9}, st: {n: 3, eta: {u30: 2, u50: 1, o50: 0, nd: 0}, prof: [], disp: []}},
     n: {tot: 11, m: 6, f: 5, ann: [4, 4, 3], staff: 3}, form: {tot: 3, dic: 2, c: {for_in: 2, for_m: 0, for_a: 0, for_g: 0, for_c: 0, for_s: 0, pe_fad: 0, nessuna: 1}}, edu: [], fonte: 'libera'}};
 
 // PP del Capo Gruppo
@@ -85,8 +88,8 @@ const pee = {a: 'C', p: 'C3', k: '0'};
 const cg2 = {analisi, scelte, percorsi: [], verifica: {}, valutazione: {idr: {}, complessiva: ''}, chk: {formatore: '', rev: '01', items: {}}, piano: {id: '', obiettivi: [], cambi: []},
   obiettivi: [
     {id: 'xE1', ent: 'E', nec: 'pb', testo: 'Relazionarsi nei gruppi di appartenenza in modo costruttivo.', prio: '1', pdg: '', pee, anni: ['2026-27'], idr: [{id: 'xE1i1', testo: 'Partecipano attivamente alle attività dell\'Unità rispettando tempi e regole comuni.', data: '2027-05-31', pee: 1}, {id: 'xE1i2', testo: 'Dividono i compiti tra i membri dell\'Unità, distribuendoli in modo equilibrato.', data: '2027-05-31', pee: 1}]},
-    {id: 'xF1', ent: 'F', nec: 'fi', testo: 'Far completare il percorso di formazione a tutti gli adulti dello staff.', prio: '1', pdg: '', pee: null, anni: ['2026-27'], idr: [{id: 'xF1i1', testo: 'Almeno 8 persone di staff hanno partecipato a un campo scuola entro il 31 maggio.', data: '2027-05-31'}, {id: 'xF1i2', testo: 'Ogni persona appena arrivata ha un tutor indicato per iscritto entro il 31 gennaio.', data: '2027-01-31'}]},
-    {id: 'xG1', ent: 'G', nec: 'gm', testo: 'Mettere in ordine materiali e sede.', prio: '1', pdg: '', pee: null, anni: ['2026-27'], idr: [{id: 'xG1i1', testo: 'Esiste un inventario dei materiali approvato dal Consiglio di Gruppo entro il 30 novembre.', data: '2026-11-30'}, {id: 'xG1i2', testo: 'L\'infiltrazione nel locale del Reparto è riparata entro il 30 aprile.', data: '2027-04-30'}]},
+    {id: 'xF1', ent: 'F', nec: 'fi', testo: 'Far completare il percorso di formazione a tutti gli adulti dello staff.', prio: '1', pdg: '', pee: null, anni: ['2026-27'], idr: [{id: 'xF1i1', testo: 'Almeno 8 persone di staff hanno partecipato a un campo scuola entro il 31 maggio.', data: '2027-05-31'}, {id: 'xF1i2', testo: 'Ogni persona appena arrivata ha un tutor indicato per iscritto entro il 31 gennaio.', data: '2027-01-31'}, {id: 'xF1i3', testo: 'Persone dello staff con For.In, in tutto il Gruppo: almeno 12', data: '2027-05-31', ag: {id: 'fin', op: 'ge', v: '12', auto: 'Persone dello staff con For.In, in tutto il Gruppo: almeno 12'}}]},
+    {id: 'xG1', ent: 'G', nec: 'gm', testo: 'Mettere in ordine materiali e sede.', prio: '1', pdg: '', pee: null, anni: ['2026-27'], idr: [{id: 'xG1i1', testo: 'Esiste un inventario dei materiali approvato dal Consiglio di Gruppo entro il 30 novembre.', data: '2026-11-30'}, {id: 'xG1i2', testo: 'L\'infiltrazione nel locale del Reparto è riparata entro il 30 aprile.', data: '2027-04-30'}, {id: 'xG1i3', testo: 'Uscite in giornata, in tutto il Gruppo: almeno 6', data: '2027-06-30', ag: {id: 'ugi', op: 'ge', v: '6', auto: 'Uscite in giornata, in tutto il Gruppo: almeno 6'}}]},
     {id: 'xS1', ent: 'S', nec: 'sg', testo: 'Far crescere il Branco da 24 a 30 Lupetti e Lupette.', prio: '1', pdg: '', pee: null, anni: ['2026-27'], idr: [{id: 'xS1i1', testo: 'Almeno 6 nuove iscrizioni entro il 31 marzo.', data: '2027-03-31'}, {id: 'xS1i2', testo: 'Almeno 15 famiglie presenti all\'open day.', data: '2027-02-28'}]}]};
 const datiPP = {v: 1, MODE: 'staff', STAFF_TYPE: 'misto', STAFF_RUOLO: 'CG', UNIT_NAME: '', obs: {}, pris: {}, scheda: {tipoProgetto: 'PP', ppModello: 'cg2', annoScout: '2026-27', pp: {sezione: 'Prova', gruppo: 'Prova'}, veste: {ruolo: 'cg', branca: ''}, cg2}};
 const metaPP = {mode: 'staff', tipo: 'PP', ppr: 'cg2'};
@@ -98,18 +101,20 @@ const sql = `-- ══ DATI DI PROVA (fittizi) · 5 dicembre 2026 ══
 -- Crea nel tuo account: un Piano di Gruppo deliberato, un PP del Capo Gruppo (Sezioni 1 e 2), un Ascolto aperto con le tue carte e una Carta di Unità,
 -- e le risposte di alcune Branche. Titoli «PROVA · …»: non tocca nessun altro progetto. Si può rilanciare: ricrea da capo gli stessi due progetti di prova.
 -- Per toglierli: dall'app, elimina il Piano e il progetto «PROVA · …».
--- 1) scrivi qui sotto la tua email (e, se vuoi più Unità, l'email di altri due account di prova già registrati: le loro Carte di Unità compaiono come altre Unità)
+-- 1) scrivi qui sotto la tua email (e, se vuoi più Unità, l'email di altri tre account di prova già registrati: Branco, Compagnia e Reparto: le loro Carte di Unità compaiono come altre Unità)
 do $$
 declare
   v_email  text := 'INSERISCI-LA-TUA-EMAIL';
   v_email2 text := '';   -- facoltativa: un altro account già registrato (consegna la Carta del «Branco Fiore Rosso (prova)»)
   v_email3 text := '';   -- facoltativa: un altro account già registrato (consegna la Carta della «Compagnia Alfa (prova)»)
-  v_uid uuid; v_u2 uuid; v_u3 uuid; v_piano uuid; v_giro uuid; v_pp uuid;
+  v_email4 text := '';   -- facoltativa: un quarto account già registrato (consegna la Carta del «Reparto Aquile (prova)» al posto tuo)
+  v_uid uuid; v_u2 uuid; v_u3 uuid; v_u4 uuid; v_piano uuid; v_giro uuid; v_pp uuid;
 begin
   select id into v_uid from auth.users where lower(email) = lower(trim(v_email));
   if v_uid is null then raise exception 'Nessun account con l''email «%»: scrivi la tua email esatta nella riga v_email.', v_email; end if;
   if v_email2 <> '' then select id into v_u2 from auth.users where lower(email) = lower(trim(v_email2)); end if;
   if v_email3 <> '' then select id into v_u3 from auth.users where lower(email) = lower(trim(v_email3)); end if;
+  if v_email4 <> '' then select id into v_u4 from auth.users where lower(email) = lower(trim(v_email4)); end if;
 
   -- pulizia di una prova precedente (solo i due titoli di prova)
   delete from public.pee_piani   where owner_id = v_uid and titolo = ${q(TIT_PIANO)};
@@ -127,7 +132,7 @@ ${risposte.map(r => `  insert into public.pee_piani_risposte (piano_id, azione_i
   -- Ascolto aperto: le tue carte (consegnate: così puoi leggere le Carte di Unità) e la Carta del «Reparto Aquile (prova)»
   insert into public.pee_piani_giri (piano_id, n, ritmo, fase, stato, aperto_da) values (v_piano, 1, 'standard', 'giro1', 'aperto', v_uid) returning id into v_giro;
   insert into public.pee_piani_contributi (giro_id, piano_id, autore_id, autore_nome, tipo, data, consegnato) values (v_giro, v_piano, v_uid, 'Capo Gruppo di prova', 'carte', ${J(carteCG)}, true);
-  insert into public.pee_piani_contributi (giro_id, piano_id, autore_id, autore_nome, autore_branca, tipo, data, consegnato) values (v_giro, v_piano, v_uid, 'Capo Unità del Reparto (prova)', 'E', 'unita', ${J(cartaUnita.prova_reparto)}, true);
+  insert into public.pee_piani_contributi (giro_id, piano_id, autore_id, autore_nome, autore_branca, tipo, data, consegnato) values (v_giro, v_piano, coalesce(v_u4, v_uid), 'Capo Unità del Reparto (prova)', 'E', 'unita', ${J(cartaUnita.prova_reparto)}, true);
   if v_u2 is not null then
     insert into public.pee_piani_contributi (giro_id, piano_id, autore_id, autore_nome, autore_branca, tipo, data, consegnato) values (v_giro, v_piano, v_u2, 'Capo Unità del Branco (prova)', 'L', 'unita', ${J(cartaUnita.prova_branco)}, true);
   end if;

@@ -52,6 +52,8 @@ ok(media.length === 6, 'Word: 6 grafici (5 temi, staff in due) inseriti come imm
 ok(sz.every(n => n > 12000), 'Word: nessun grafico vuoto (dimensioni ' + sz.join(', ') + ')');
 const descr = [...xml.matchAll(/descr="([^"]*)"/g)].map(m => m[1]);
 ok(descr.length >= 5 && descr.some(d => /Livello medio osservato per ambito/.test(d)) && descr.some(d => /Reparto Aquile: 1° anno 8/.test(d)), 'Word: testo alternativo a parole su ogni grafico (' + descr.length + ')');
+ok(descr.some(d => /Reparto Aquile: 1° anno 8, 2° anno 6, 3° anno 5, 4° anno 3, Annata non indicata 2/.test(d) && /Compagnia Alfa: [^;]*Annata non indicata 1/.test(d)), 'grafico dei ragazzi: la differenza tra il totale e le annate si vede («Annata non indicata»)');
+ok(descr.some(d => /Adulti dello staff per fascia d’età/.test(d) && /Reparto Aquile: Sotto i 30 anni 2, 30-49 anni 2, 50 anni e oltre 1/.test(d)), 'grafico dello staff: fasce d’età');
 ok(/In sintesi, con i grafici/.test(wt) && /non c’è una media del Gruppo/.test(wt), 'Word: titolo e nota sui livelli («nessuna media del Gruppo»)');
 const ap = wt.slice(wt.indexOf('Appendice — Il Gruppo in numeri'));
 ok(!/Livello medio osservato · /.test(ap) && !/Adulti sotto i 30 anni/.test(ap) && !/Percorsi · /.test(ap) && !/In giornata|Uscite in giornata/.test(ap.replace(/Dato[\s\S]{0,0}/, '')), 'tabelle: le righe che hanno il grafico non si ripetono');

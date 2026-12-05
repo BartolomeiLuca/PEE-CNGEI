@@ -129,3 +129,4 @@ await elena.ev(() => { PRESP.box = null; PRESP.rows = {}; PRESP.boxAt = 0; gGo('
 ok(/non sono ancora attive/.test(await txt(elena, '#presp-box') || ''), 'senza l’aggiornamento: nella programmazione dell’Unità un avviso, senza errori');
 for(const k of Object.keys(W)) ok(W[k].errs.length === 0, k + ': nessun errore JS ' + W[k].errs.join(' | '));
 await br.close(); summary();
+process.exit(0);
