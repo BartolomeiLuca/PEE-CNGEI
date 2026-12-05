@@ -65,13 +65,13 @@ ok(await ev(() => document.querySelectorAll('#panel-pp details').length) === 23,
 db.t.pee_piani_contributi.push({id:'ca-anna', giro_id:'gi1', piano_id:'g1', autore_id:A.id, autore_nome:'Anna Rossi', tipo:'carte', consegnato:true, consegnato_il:now, created_at:now, updated_at:now, data:{v:1, a:{}}});
 await ev(() => cgCduCarica(true)); await sleep(1200);
 T = await panel();
-ok(/2 Carte consegnate nell’Ascolto 1 \(aperto\)/.test(T), 'ora si leggono 2 Carte: ' + (T.match(/\d Carte? consegnat[ae][^.]*\)/) || [''])[0]);
+ok(/2 Carte consegnate nell’Ascolto \d{4}-\d{2} \(aperto\)/.test(T), 'ora si leggono 2 Carte: ' + (T.match(/\d Carte? consegnat[ae][^.]*\)/) || [''])[0]);
 const n = r => ev(r0 => (document.getElementById('cg-cdu-' + r0).querySelectorAll('div[style*="border-left"]').length), r);
 ok(await n('pb') === 1 && await n('pee') === 1 && await n('gr') === 2 && await n('fp') === 2 && await n('gg') === 1 && await n('ge') === 1 && await n('gm') === 1 && await n('gs') === 1 && await n('sg') === 1 && await n('ti') === 1 && await n('sc') === 1, 'blocchi sotto le righe giuste (pb, pee, gr, fp, gg, ge, gm, gs, sg, ti, sc)');
 ok(await n('pp') === 1 && await n('pc') === 1 && await n('ps') === 0, 'priorità dalla programmazione sotto Personale e Comunitario, nessuna sotto Spirituale');
-ok(await n('ce') === 0 && await n('td') === 0, 'righe senza abbinamento: niente');
+ok(await n('ce') === 1 && await n('td') === 0 && await n('se') === 0, 'Carte nel formato precedente: «Contesto Educativo» riceve solo i numeri, le righe senza abbinamento niente');
 const gr = await ev(() => document.getElementById('cg-cdu-gr').textContent.replace(/\s+/g, ' '));
-ok(/«Reparto Aquile» · Staff e formazione · ci serve una mano/.test(gr) && /Servono formatori/.test(gr) && /«Compagnia Alfa»/.test(gr) && /Staff giovane/.test(gr), 'riga Risorse Adulte: nome dell’Unità, blocco, segnale a parole e testo');
+ok(/«Reparto Aquile» · Formato precedente · Staff e formazione · ci serve una mano/.test(gr) && /Servono formatori/.test(gr) && /«Compagnia Alfa»/.test(gr) && /Staff giovane/.test(gr), 'riga Risorse Adulte: nome dell’Unità, blocco, segnale a parole e testo');
 const sc = await ev(() => document.getElementById('cg-cdu-sc').textContent.replace(/\s+/g, ' '));
 ok(/24 tra ragazzi e ragazze, 5 di staff\. Siamo cresciuti/.test(sc), 'riga Crescita equilibrata: numeri + testo (' + sc.slice(0, 120) + ')');
 const pp = await ev(() => document.getElementById('cg-cdu-pp').textContent.replace(/\s+/g, ' '));
@@ -85,14 +85,14 @@ const dat = (r, f) => ev(([r0, f0]) => (scheda.cg2.analisi[r0] || {})[f0] || '',
 await ev(() => { const t = document.getElementById('cg-an-gr-nec'); t.value = 'Appunto mio'; t.dispatchEvent(new Event('input', {bubbles:true})); });
 await ev(() => document.querySelector('#cg-cdu-gr details').open = true);
 const bt = (r, i, f) => P.locator('#cg-cdu-' + r + ' div[style*="border-left"]').nth(i).locator('button', {hasText: f === 'pos' ? 'aspetti positivi' : 'necessità'});
-await bt('gr', 0, 'nec').click(); await sleep(300);
+await bt('gr', 1, 'nec').click(); await sleep(300);
 ok(await val('gr', 'nec') === 'Appunto mio\n«Reparto Aquile»: Servono formatori', 'Porta tra le necessità: aggiunge sotto al testo che c’è già (' + JSON.stringify(await val('gr', 'nec')) + ')');
 ok(await dat('gr', 'nec') === await val('gr', 'nec'), 'il testo portato è nei dati');
-await bt('gr', 0, 'nec').click(); await sleep(300);
-ok(await val('gr', 'nec') === 'Appunto mio\n«Reparto Aquile»: Servono formatori', 'secondo clic: nessun duplicato');
-await bt('gr', 1, 'pos').click(); await sleep(300);
-ok(await val('gr', 'pos') === '«Compagnia Alfa»: Staff giovane' && (await val('gr', 'nec')).startsWith('Appunto mio'), 'Porta tra gli aspetti positivi: riga vuota → solo la riga portata; l’altro campo resta com’è');
 await bt('gr', 1, 'nec').click(); await sleep(300);
+ok(await val('gr', 'nec') === 'Appunto mio\n«Reparto Aquile»: Servono formatori', 'secondo clic: nessun duplicato');
+await bt('gr', 0, 'pos').click(); await sleep(300);
+ok(await val('gr', 'pos') === '«Compagnia Alfa»: Staff giovane' && (await val('gr', 'nec')).startsWith('Appunto mio'), 'Porta tra gli aspetti positivi: riga vuota → solo la riga portata; l’altro campo resta com’è');
+await bt('gr', 0, 'nec').click(); await sleep(300);
 ok((await val('gr', 'nec')).split('\n').length === 3, 'più Unità nello stesso campo: una riga ciascuna');
 ok(await ev(() => document.getElementById('cg-bd-G').textContent.trim()) !== 'Da iniziare', 'lo stato della Minima Entità si aggiorna');
 await ev(() => document.querySelector('#cg-cdu-gr details').open = true);
@@ -110,7 +110,7 @@ await ev(() => cgCduCarica(true)); await sleep(1000);
 ok(/Le Carte delle Unità si leggono dopo aver consegnato/.test(await panel()), 'senza la mia consegna, con Ascolto aperto: chiuso');
 db.t.pee_piani_giri.find(g => g.id === 'gi1').stato = 'chiuso';
 await ev(() => cgCduCarica(true)); await sleep(1000);
-ok(/2 Carte consegnate nell’Ascolto 1 \(chiuso\)/.test(await panel()), 'Ascolto chiuso: le Carte si leggono');
+ok(/2 Carte consegnate nell’Ascolto \d{4}-\d{2} \(chiuso\)/.test(await panel()), 'Ascolto chiuso: le Carte si leggono');
 ok(await n('gr') === 2, 'e i blocchi tornano sotto le righe');
 
 // ── 7. Database non aggiornato / altra pagina ──
@@ -120,5 +120,46 @@ ok(/dopo l’aggiornamento del database/.test(await panel()) || /Manca ancora un
 db.sqlGiri = true; await ev(() => { PIANI.giriOk = undefined; });
 await ev(() => shPP('2')); await sleep(400); await ev(() => shPP('1')); await sleep(600);
 ok(await n('gr') === 2, 'tornando alla Sezione 1 le Carte restano lì (già lette)');
+
+// ── 8. Carte nel formato 2: stesse righe del PP, colore e sigla della Branca, formazione, obiettivi comuni ──
+db.t.pee_piani_contributi = db.t.pee_piani_contributi.filter(c => c.tipo !== 'unita');
+db.t.pee_piani_giri.find(g => g.id === 'gi1').stato = 'chiuso';
+const c2 = (id, u, nome, brn, d) => ({id, giro_id:'gi1', piano_id:'g1', autore_id:u.id, autore_nome:nome, autore_branca:brn, autore_etichetta:'Capo Unità', tipo:'unita', consegnato:true, consegnato_il:now, created_at:now, updated_at:now, data:Object.assign({v:2, b:{}, s:{}, r:{}}, d)});
+db.t.pee_piani_contributi.push(c2('n-el', EL, 'Elena Verdi', 'E', {unita:'Reparto Aquile', s:{gr:'r', fi:'g', cp:'v'}, n:{tot:24, m:12, f:12, ann:[7,6,6,5], staff:5},
+  r:{gr:{p:'Staff affiatato', n:'Serve formare due persone'}, cp:{p:'', n:'Un caso BES: bisogno di un’educatrice di supporto'}, pp:{p:'Collaborano bene', n:'Ascoltarsi di più', src:'pee'}},
+  form:{tot:5, dic:5, c:{for_in:4, for_m:2, for_a:1, for_g:0}},
+  edu:[{amb:'Personale', id:'P1', pri:'P1 - Autonomia', nec:'', ob:['Ob A', 'Ob B']}, {amb:'Comunitario', id:'C2', pri:'C2 - Squadriglia', nec:'', ob:[]}]}));
+db.t.pee_piani_contributi.push(c2('n-ro', RO, 'Rocco Neri', 'R', {unita:'Compagnia Alfa', s:{gr:'v'}, n:{tot:12, m:6, f:6, ann:[4,4,4], staff:3}, r:{gr:{p:'Pochi ma validi', n:''}},
+  form:{tot:3, dic:2, c:{for_in:2, for_m:0, for_a:0, for_g:0}}, edu:[{amb:'Personale', id:'P1', pri:'P1 - Autonomia', nec:'', ob:['Ob A']}]}));
+await ev(() => cgCduCarica(true)); await sleep(1200);
+const rows = await ev(() => [...document.querySelectorAll('[id^="cg-cdu-"]')].map(e => e.id.slice(7)).filter(k => k !== 'top'));
+const rk = await ev(() => window.CDU_RIGHE.map(x => x.k));
+ok(rows.length === 23 && rk.length === 22 && rows.filter(k => !rk.includes(k)).join() === 'td' && rk.every(k => rows.includes(k)), 'aderenza 1:1: le 22 righe della Carta sono le righe del PP (tutte tranne «Interazioni con la Dirigenza di Sezione e il CoSez»)');
+const g8 = await ev(() => document.getElementById('cg-cdu-gr').textContent.replace(/\s+/g, ' '));
+ok(/E · Reparto/.test(g8) && /R · Compagnia/.test(g8) && g8.indexOf('E · Reparto') < g8.indexOf('R · Compagnia'), 'riga Risorse Adulte: ogni Unità con colore e sigla della Branca, nell’ordine L, E, R (' + g8.slice(0, 160) + ')');
+ok(/Cosa funziona · Staff affiatato/.test(g8) && /Cosa serve · Serve formare due persone/.test(g8) && /■ ci serve una mano/.test(g8) && /● tutto a posto/.test(g8), 'testo e semaforo (segno + parola) di ciascuna Unità');
+ok(/● 1 tutto a posto · ■ 1 ci serve una mano/.test(g8), 'riepilogo per riga sul titolo: ' + (g8.match(/Dalle Carte di Unità \(\d\)[^«]*/) || [''])[0].slice(0, 90));
+await ev(() => { document.querySelectorAll('#cg-cdu-gr details, #cg-cdu-pp details, #cg-cdu-cp details').forEach(d => { d.open = true; }); });
+await ev(() => { const t = document.getElementById('cg-an-gr-nec'); t.value = ''; t.dispatchEvent(new Event('input', {bubbles:true})); const q = document.getElementById('cg-an-gr-pos'); q.value = ''; q.dispatchEvent(new Event('input', {bubbles:true})); });
+await P.locator('#cg-cdu-gr button', {hasText:'necessità'}).first().click(); await sleep(250);
+await P.locator('#cg-cdu-gr button', {hasText:'aspetti positivi'}).first().click(); await sleep(250);
+ok(await val('gr', 'nec') === '«Reparto Aquile»: Serve formare due persone' && await val('gr', 'pos') === '«Reparto Aquile»: Staff affiatato', 'Porta: «Cosa serve» va nelle necessità, «Cosa funziona» negli aspetti positivi, stessa riga');
+const cp8 = await ev(() => document.getElementById('cg-cdu-cp').textContent.replace(/\s+/g, ' '));
+ok(/Un caso BES/.test(cp8) && /non si portano/.test(cp8) && await ev(() => document.querySelectorAll('#cg-cdu-cp button').length) === 0, 'Casi particolari: si leggono, ma nessun pulsante «Porta» e avviso');
+const pp8 = await ev(() => document.getElementById('cg-cdu-pp').textContent.replace(/\s+/g, ' '));
+ok(/Dalla programmazione/.test(pp8) && /Collaborano bene/.test(pp8) && /Ascoltarsi di più/.test(pp8), 'Sviluppo Personale: la tabella delle osservazioni della programmazione, con «Dalla programmazione»');
+const ce8 = await ev(() => document.getElementById('cg-cdu-ce').textContent.replace(/\s+/g, ' '));
+ok(/24 tra ragazzi e ragazze \(12 maschi, 12 femmine\)/.test(ce8), 'Contesto Educativo: i numeri dell’Unità');
+const fi8 = await ev(() => document.getElementById('cg-cdu-fi').textContent.replace(/\s+/g, ' '));
+ok(/Formazione degli staff/.test(fi8) && /4 su 5/.test(fi8) && /Tutto il Gruppo/.test(fi8) && /6 su 8/.test(fi8) && /2 su 3 hanno indicato la formazione: dato incompleto/.test(fi8) && !/Anna|Marco/.test(fi8), 'Formazione istituzionale: barre per Unità e per il Gruppo, dato incompleto dichiarato, nessun nome (' + fi8.slice(0, 200) + ')');
+const pe8 = await ev(() => document.getElementById('cg-cdu-pee').textContent.replace(/\s+/g, ' '));
+ok(/Obiettivi educativi comuni/.test(pe8) && /P1 - Autonomia · in comune \(2 Unità su 2\)/.test(pe8) && /Ob A · in comune/.test(pe8) && !/C2 - Squadriglia · in comune/.test(pe8) && /Ob B/.test(pe8), 'Programmazione Educativa: percorsi e obiettivi in comune incrociati (' + pe8.slice(0, 220) + ')');
+await P.locator('#cg-cdu-pee button', {hasText:'Porta tra le necessità'}).first().click(); await sleep(250);
+ok(/Obiettivo educativo comune: P1 - Autonomia \(Reparto Aquile, Compagnia Alfa\)/.test(await val('pee', 'nec')), 'Porta l’obiettivo comune tra le necessità');
+const pbx = await ev(() => document.getElementById('cg-cdu-pb').innerText.replace(/\s+/g, ' '));
+ok(/Chi passa alla Branca successiva/.test(pbx) && /dal Reparto alla Compagnia: 5/.test(pbx) && !/dal Branco al Reparto/.test(pbx) && /Reparto Aquile: 5 passano in Compagnia/.test(pbx), 'Passaggi di Branca: chi è all’ultimo anno del Reparto passa in Compagnia (' + pbx.slice(0, 140) + ')');
+const cpx = await ev(() => document.getElementById('cg-cdu-cp').innerText.replace(/\s+/g, ' '));
+ok(/Rover che potrebbero fare Servizio in Unità \(RIS\)/.test(cpx) && /4 rover al terzo anno in Compagnia Alfa/.test(cpx) && /non è obbligatorio/.test(cpx), 'Casi particolari: RIS = rover del terzo anno (' + cpx.slice(0, 160) + ')');
+await fuori('formato 2');
 ok(errs.length === 0, 'nessun errore di pagina' + (errs.length ? ': ' + errs.join(' | ') : ''));
 await br.close(); process.exit(summary() ? 1 : 0);

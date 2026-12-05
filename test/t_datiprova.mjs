@@ -14,8 +14,8 @@ db.t.pee_archivi.push({id:'c1', user_id:A.id, anno:2026, titolo:D.TIT_PP, meta:D
 db.t.pee_piani_risposte = D.risposte.map(r => ({piano_id:'g1', azione_id:r[0], branca:r[1], stato:r[2], attivita:r[3], quando:r[4], motivo:r[5], autore_id:null, autore_nome:'Prova', updated_at:now}));
 db.t.pee_piani_giri.push({id:'gi1', piano_id:'g1', n:1, stato:'aperto', ritmo:'standard', fase:'giro1', scadenza:null, creato_da:A.id, created_at:now, chiuso_il:null, chiusura_tipo:null});
 const U2 = db.addUser('u2@x.it', 'password123', 'U2'), U3 = db.addUser('u3@x.it', 'password123', 'U3');
-const c = (id, u, nome, tipo, data) => db.t.pee_piani_contributi.push({id, giro_id:'gi1', piano_id:'g1', autore_id:u.id, autore_nome:nome, tipo, consegnato:true, consegnato_il:now, created_at:now, updated_at:now, data});
-c('k1', A, 'Capo Gruppo di prova', 'carte', D.carteCG); c('k2', A, 'Capo Unità del Reparto (prova)', 'unita', D.cartaUnita.prova_reparto); c('k3', U2, 'Capo Unità del Branco (prova)', 'unita', D.cartaUnita.prova_branco); c('k4', U3, 'Capo Unità del Clan (prova)', 'unita', D.cartaUnita.prova_clan);
+const c = (id, u, nome, tipo, data, br) => db.t.pee_piani_contributi.push({id, giro_id:'gi1', piano_id:'g1', autore_id:u.id, autore_nome:nome, autore_branca:br || '', tipo, consegnato:true, consegnato_il:now, created_at:now, updated_at:now, data});
+c('k1', A, 'Capo Gruppo di prova', 'carte', D.carteCG); c('k2', A, 'Capo Unità del Reparto (prova)', 'unita', D.cartaUnita.prova_reparto, 'E'); c('k3', U2, 'Capo Unità del Branco (prova)', 'unita', D.cartaUnita.prova_branco, 'L'); c('k4', U3, 'Capo Unità del Clan (prova)', 'unita', D.cartaUnita.prova_clan, 'R');
 const pa = await person(br, db, {ctx:{viewport:{width:1280, height:900}}}); const P = pa.page, ev = (f, a) => P.evaluate(f, a);
 const errs = []; P.on('pageerror', e => errs.push(String(e).slice(0, 200)));
 await loginAs(P, base, A); await sleep(1500);
@@ -47,7 +47,11 @@ const top = await ev(() => document.getElementById('cg-cdu-top').innerText.repla
 ok(/3 Carte consegnate/.test(top), 'PP Sez.1: «3 Carte consegnate» (' + top.slice(0, 80) + ')');
 ok(await ev(() => document.querySelectorAll('#cg-cdu-pb div[style*="border-left"]').length) === 3, 'PP Sez.1: Passaggi di Branca ← 3 Unità');
 await ev(() => document.querySelector('#cg-cdu-pb details').open = true);
-await P.locator('#cg-cdu-pb div[style*="border-left"]').first().locator('button', {hasText: 'necessità'}).click(); await sleep(300);
-ok(await ev(() => /«Reparto Aquile \(prova\)»: Il passaggio in Clan preoccupa/.test(scheda.cg2.analisi.pb.nec) && /Perdiamo due persone/.test(scheda.cg2.analisi.pb.nec)), 'PP Sez.1: «porta» aggiunge senza cancellare il testo già scritto');
+await P.locator('#cg-cdu-pb div[style*="border-left"]', {hasText: 'Reparto Aquile'}).first().locator('button', {hasText: 'necessità'}).click(); await sleep(300);
+ok(await ev(() => /«Reparto Aquile \(prova\)»: Il passaggio in Compagnia preoccupa/.test(scheda.cg2.analisi.pb.nec) && /Perdiamo due persone/.test(scheda.cg2.analisi.pb.nec)), 'PP Sez.1: «porta» aggiunge senza cancellare il testo già scritto');
+const pb9 = await ev(() => document.getElementById('cg-cdu-pb').innerText.replace(/\s+/g, ' '));
+ok(/dal Branco al Reparto: 4/.test(pb9) && /dal Reparto alla Compagnia: 3/.test(pb9), 'PP Sez.1: conteggio di chi passa a fine anno (Branco 4, Reparto 3): ' + pb9.slice(0, 160));
+const cp9 = await ev(() => document.getElementById('cg-cdu-cp').innerText.replace(/\s+/g, ' '));
+ok(/3 rover al terzo anno/.test(cp9) && /non è obbligatorio/.test(cp9), 'PP Sez.1: conteggio RIS (rover del terzo anno): ' + cp9.slice(0, 160));
 ok(errs.length === 0, 'nessun errore di pagina' + (errs.length ? ': ' + errs.join(' | ') : ''));
 await br.close(); process.exit(summary() ? 1 : 0);

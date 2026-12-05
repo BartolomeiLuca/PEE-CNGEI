@@ -30,10 +30,11 @@ const piccoli = (sel) => ev(s => [...document.querySelectorAll(s)].filter(e => {
 // 1. pagina dentro la programmazione
 await ev(() => shOpen('a1', 0)); await sleep(3500);
 await ev(() => shCdU()); await sleep(1200);
-ok(await ev(() => !!document.getElementById('cdu-b1')), 'la Carta si apre');
+ok(await ev(() => !!document.getElementById('cdu-r-gr-p')), 'la Carta si apre');
+await ev(() => document.querySelectorAll('#panel-pp details.pn-det').forEach(d => { d.open = true; }));
 await sw('Carta nella programmazione');
-await P.fill('#cdu-b1', lungo + ' ' + lungo); await P.fill('#cdu-b3', lungo); await P.fill('#cdu-b7r', lungo);
-await P.click('input[name="cdu-s-b3"][value="r"]').catch(async () => { await P.locator('input[name="cdu-s-b3"][value="r"]').check({force:true}); });
+await P.fill('#cdu-r-gr-p', lungo + ' ' + lungo); await P.fill('#cdu-r-fi-n', lungo); await P.fill('#cdu-b7r', lungo);
+await P.click('input[name="cdu-s-fi"][value="r"]').catch(async () => { await P.locator('input[name="cdu-s-fi"][value="r"]').check({force:true}); });
 await sleep(400); await sw('Carta compilata con testi lunghi');
 if(process.env.SHOT) await P.screenshot({path:process.env.SHOT + '/carta_' + name + '.png', fullPage:true});
 const pc = await piccoli('#panel-pp .gi-rit, #panel-pp .sh-btn, #panel-pp .pn-chk');

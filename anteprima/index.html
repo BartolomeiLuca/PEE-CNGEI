@@ -4514,6 +4514,7 @@ function saveData(silent) {
       v:1,
       ts:Date.now()
     }));
+    try{ if(typeof window.cduSyncDer === 'function') window.cduSyncDer(); }catch(e){}   // Carta di Unità consegnata: aggiorna i dati ricavati dalla programmazione
     if(window.cloudQueuePush) cloudQueuePush();   // il cloud legge da memoria di pagina se il browser non ha più spazio
     if(!_saved){ try{ const si=document.getElementById('save-ind'); if(si) si.innerHTML='⚠<span class="save-w"> Solo nel cloud</span>'; }catch(e){} if(!silent) showToast('Memoria del browser piena: il lavoro parte solo verso il cloud'); return; }
     try{ window._saveAt=new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}); document.querySelectorAll('.save-mini').forEach(e=>{e.textContent='✓';}); document.querySelectorAll('.hdr .cl-hdrbtn').forEach(b=>{ b.title=(b.title||'').replace(/ · Salvato alle .*$/,'')+' · Salvato alle '+window._saveAt; }); }catch(e){}
@@ -19941,6 +19942,27 @@ const giData = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || ''))
 const giOggi = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const giPiu = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const giAperto = () => !!(GI.g && GI.g.stato === 'aperto');
+// Anno scout: da settembre ad agosto. L’Ascolto si chiama con l’anno scout in cui si apre («Ascolto 2026-27»); se ne esistono due nello stesso anno, il secondo ha «(2°)».
+const giAnnoScout = d => { const t = d ? new Date(d) : new Date(); if(isNaN(t.getTime())) return ''; const a = t.getMonth() >= 8 ? t.getFullYear() : t.getFullYear() - 1; return a + '-' + String((a + 1) % 100).padStart(2, '0'); };
+const giAnnoG = g => giAnnoScout(g && (g.aperto_il || g.created_at) || null);
+function giEtichetta(g, lista){
+  const an = giAnnoG(g), L = (lista === undefined ? GI.giri : lista || []).filter(x => giAnnoG(x) === an).slice().sort((a, b) => a.n - b.n), k = L.findIndex(x => x.id === g.id);
+  return 'Ascolto ' + an + (L.length > 1 && k >= 0 ? ' (' + (k + 1) + '°)' : '');
+}
+// 30 novembre dell’anno scout in corso: la data consigliata per la scadenza (vuota se è già passata)
+const giScadSuggerita = () => { const d = giAnnoScout().slice(0, 4) + '-11-30'; return d >= giOggi() ? d : ''; };
+// l’Ascolto con cui si confronta: l’ultimo chiuso di un anno scout precedente
+function giPrecedente(g, lista){ const an = giAnnoG(g), L = (lista === undefined ? GI.giri : lista || []).filter(x => x.stato === 'chiuso' && giAnnoG(x) < an).sort((a, b) => giAnnoG(b).localeCompare(giAnnoG(a)) || b.n - a.n); return L[0] || null; }
+// promemoria per chi coordina: mai chiusure automatiche
+function giPromemoria(){
+  if(!pnTutto() || GI.ok !== true || !PN.p || PN.p.tipo !== 'gruppo') return [];
+  const out = [], an = giAnnoScout(), mese = new Date().getMonth(), oggi = giOggi();
+  if(GI.g && giAperto()){
+    if(giAnnoG(GI.g) < an) out.push({k:'vecchio', t:'Questo Ascolto è dell’anno scout ' + giAnnoG(GI.g) + ': chiudilo, poi apri quello del ' + an + '.'});
+    else if(GI.g.scadenza && GI.g.scadenza < oggi) out.push({k:'scaduto', t:'La scadenza era il ' + giData(GI.g.scadenza) + ': chiudi l’Ascolto oppure sposta la scadenza.'});
+  } else if(mese !== 6 && mese !== 7 && !GI.giri.some(x => giAnnoG(x) === an)) out.push({k:'apri', t:'Per l’anno scout ' + an + ' non c’è ancora un Ascolto: aprilo per raccogliere le Carte di Unità' + (giScadSuggerita() ? ' (scadenza consigliata: il 30 novembre)' : '') + '.'});
+  return out;
+}
 const giVista = () => GI.vista === 'giro' && GI.ok === true && PN.p && PN.p.tipo === 'gruppo';
 const giMio = tipo => GI.contr.find(c => c.tipo === tipo && c.autore_id === (CL.user && CL.user.id)) || null;
 // (ri)carica tutto quello che serve a mostrare l’Ascolto
@@ -19973,7 +19995,7 @@ async function giCarica(silenzioso){
 async function giFlush(){ clearTimeout(GI.timer); if(GI.drDirty && GI.g && giAperto()) await giSalvaCarte(); }
 function giTabs(){
   if(!PN.p || PN.p.tipo !== 'gruppo' || GI.ok !== true) return '';
-  const n = GI.g && GI.g.stato === 'aperto' ? 'Ascolto ' + GI.g.n + ' aperto' : 'Ascolto del Piano';
+  const n = GI.g && GI.g.stato === 'aperto' ? giEtichetta(GI.g) + ' aperto' : 'Ascolto del Piano';
   return `<nav class="pn-tabs" aria-label="Parti della pagina"><button type="button" class="pn-tabb${GI.vista === 'piano' ? ' on' : ''}" aria-current="${GI.vista === 'piano' ? 'page' : 'false'}" onclick="giVai('piano')">Il Piano</button><button type="button" class="pn-tabb${GI.vista === 'giro' ? ' on' : ''}" aria-current="${GI.vista === 'giro' ? 'page' : 'false'}" onclick="giVai('giro')">${esc(n)}</button></nav>`;
 }
 window.giVai = async function(v){ if(v === GI.vista) return; await giFlush(); GI.vista = v; pnRender(); if(v === 'giro') giCarica(true); const r = $('sh-root'); if(r) r.scrollTop = 0; };
@@ -19984,18 +20006,20 @@ function giPaneHTML(id){
   let h = '';
   if(GI.err) h += `<div class="sh-msg err" role="alert">${E(GI.err)}</div>`;
   if(!g){
+    if(id === 'g-giro') giPromemoria().forEach(x => { h += `<div class="pn-avv" role="note" data-gi-prom="${x.k}">${E(x.t)}</div>`; });
     h += `<section class="pn-card" aria-labelledby="gi-t"><h2 class="pn-h" id="gi-t">L’Ascolto del Piano</h2>
       <p class="sh-sub" style="margin:0">Prima di parlarne, ognuna e ognuno scrive la sua. Poi si mettono le carte in tavola.</p>`;
     h += coord ? giApriHTML() : `<p class="sh-sub" style="margin:0">Non c’è ancora nessun Ascolto aperto. Quando il Capo Gruppo lo apre, qui trovi le tue carte.</p>`;
     return h + `</section>`;
   }
   const chiuso = g.stato === 'chiuso', rit = GI_RITMI.find(x => x[0] === g.ritmo) || GI_RITMI[1];
-  if(id === 'g-giro') h += `<section class="pn-card" aria-labelledby="gi-t"><h2 class="pn-h" id="gi-t">Ascolto ${g.n} · ritmo ${E(rit[1].toLowerCase())}</h2>
+  if(id === 'g-giro') giPromemoria().forEach(x => { h += `<div class="pn-avv" role="note" data-gi-prom="${x.k}">${E(x.t)}</div>`; });
+  if(id === 'g-giro') h += `<section class="pn-card" aria-labelledby="gi-t"><h2 class="pn-h" id="gi-t">${E(giEtichetta(g))} · ritmo ${E(rit[1].toLowerCase())}</h2>
     <p class="sh-sub" style="margin:0">${chiuso ? 'L’Ascolto è chiuso. Ora le carte sono scoperte.' : 'Prima di parlarne, ognuna e ognuno scrive la sua. Poi si mettono le carte in tavola.'}</p>
     <p class="sh-hint" style="margin:0">${chiuso ? `Chiuso il ${E(giData(g.chiuso_il))}${g.chiusura_tipo === 'scadenza' ? ' alla scadenza' : g.chiusura_tipo === 'completa' ? ' perché tutte le carte erano arrivate' : ' in anticipo dal Capo Gruppo'}.` : g.scadenza ? `Scadenza: <b>${E(giData(g.scadenza))}</b>.` : 'Nessuna scadenza fissata.'}${g.ritmo === 'bivacco' && !chiuso ? ' La giornata di bivacco si prepara dal calendario: arriverà con il calendario del Gruppo.' : ''}</p>
-    ${GI.giri.length > 1 ? `<div class="sh-hint" style="margin:0">Ascolti precedenti: ${GI.giri.filter(x => x.id !== g.id).map(x => `<a href="#" onclick="giMostra('${E(x.id)}');return false">Ascolto ${x.n}</a>`).join(' · ')}</div>` : ''}
+    ${GI.giri.length > 1 ? `<div class="sh-hint" style="margin:0">Altri Ascolti: ${GI.giri.filter(x => x.id !== g.id).map(x => `<a href="#" onclick="giMostra('${E(x.id)}');return false">${E(giEtichetta(x))}</a>`).join(' · ')}</div>` : ''}
   </section>`;
-  if(id === 'g-giro'){ h += giPassiHTML(); if(coord) h += giCoordHTML(); }
+  if(id === 'g-giro'){ h += giPassiHTML(); if(coord) h += giCoordHTML(); if(coord && !giAperto()) h += giNuovoHTML(); }
   else if(id === 'g-spu'){ if(coord) h += spgHTML(); }
   else if(id === 'g-carte') h += giCarteMieHTML();
   else if(id === 'g-altre') h += giCarteAltreHTML();
@@ -20004,20 +20028,32 @@ function giPaneHTML(id){
   else if(id === 'g-pers') h += giPersonaHTML();
   return h;
 }
+function giNuovoHTML(){
+  return `<section class="pn-card" aria-labelledby="gi-nu-t"><h2 class="pn-h" id="gi-nu-t">Un nuovo Ascolto</h2><p class="sh-sub" style="margin:0">Un Ascolto l’anno, all’inizio dell’anno scout: è ciò che permette di confrontare un anno con l’altro.</p>${giApriHTML()}</section>`;
+}
+function giScadAvv(v){
+  const sug = giAnnoScout().slice(0, 4) + '-11-30'; if(!v) return 'Senza scadenza nessuno ha una data a cui puntare: meglio fissarne una.';
+  return v > sug && giAnnoScout(v) === giAnnoScout() ? 'La data è dopo il 30 novembre: più si aspetta, meno tempo resta per il Piano e per il PP. Scegli una data che le Unità riescano a rispettare, ma non lasciarla scivolare.' : '';
+}
+window.giScadCheck = function(){ const e = $('gi-sc'), a = $('gi-sc-av'); if(e && a) a.textContent = giScadAvv(e.value); };
+window.giScadUsa = function(d){ const e = $('gi-sc'); if(e){ e.value = d; giScadCheck(); } };
 function giApriHTML(){
-  const E = esc;
-  return `<details class="pn-det"><summary>Prima di aprire l’Ascolto</summary><ul class="pn-ul">
+  const E = esc, an = giAnnoScout(), sug = giScadSuggerita(), val = sug || giPiu(7), stesso = GI.giri.filter(x => giAnnoG(x) === an);
+  const avvAnno = stesso.length ? `<div class="pn-avv" role="note" data-gi-stesso="1"><b>Per l’anno scout ${E(an)} c’è già un Ascolto</b> (${stesso.map(x => E(giEtichetta(x)) + (x.stato === 'chiuso' ? ', chiuso il ' + E(giData(x.chiuso_il)) : ', aperto')).join('; ')}). Puoi aprirne un secondo, ma il confronto con l’anno scorso e il quadro del Gruppo usano l’ultimo Ascolto chiuso di ogni anno: aprilo solo se è cambiato qualcosa di importante.</div>` : '';
+  return `<p class="sh-sub" style="margin:0">Si apre l’<b>Ascolto ${E(an)}</b>.</p>${avvAnno}<details class="pn-det"><summary>Prima di aprire l’Ascolto</summary><ul class="pn-ul">
     <li><b>Il vostro ruolo.</b> Coordinare, ascoltare, sintetizzare, scrivere la bozza. Non scrivere da soli il Piano.</li>
     <li><b>Durante l’Ascolto.</b> Non anticipare le tue risposte. Un messaggio personale a chi tace vale più di un promemoria.</li>
     <li><b>Dopo la scadenza.</b> Puoi chiudere l’Ascolto: è previsto. I nomi di chi non ha consegnato li vedi tu.</li>
     <li><b>Sulle risposte anonime.</b> Le leggi solo ad Ascolto chiuso e se sono almeno 4. Non cercare di capire chi le ha scritte.</li>
     <li><b>In presenza.</b> Si decide per consenso; il dissenso va a verbale.</li></ul></details>
     <fieldset class="pn-fs"><legend class="sh-lb">Ritmo</legend>${GI_RITMI.map(([k, t, d, gg], i) => `<label class="gi-rit"><input type="radio" name="gi-rit" value="${k}"${i === 1 ? ' checked' : ''} onchange="giRitmo(${gg})"><span><b>${E(t)}</b><span class="sh-hint" style="display:block;margin:0">${E(d)}</span></span></label>`).join('')}</fieldset>
-    <div><label class="sh-lb" for="gi-sc">Scadenza dell’Ascolto</label><input class="sh-in" type="date" id="gi-sc" value="${giPiu(7)}" min="${giOggi()}" style="max-width:220px"></div>
-    <div><button class="sh-btn" type="button" id="gi-apri" onclick="giApri()"${GI.busy ? ' disabled' : ''}>Apri l’Ascolto</button></div>
+    <div><label class="sh-lb" for="gi-sc">Scadenza dell’Ascolto</label><input class="sh-in" type="date" id="gi-sc" value="${val}" min="${giOggi()}" style="max-width:220px" oninput="giScadCheck()" onchange="giScadCheck()">
+      <p class="sh-hint" style="margin:4px 0 0">${sug ? `Consigliata: <b>30 novembre</b>. Chiudere in tempi utili permette di leggere le Carte di Unità, fare il PP e scrivere il Piano senza rincorrere. Puoi scegliere un’altra data. <button type="button" class="sh-btn sm gh" onclick="giScadUsa('${sug}')">Usa il 30 novembre</button>` : 'Il 30 novembre è già passato: scegli una data vicina, così l’Ascolto si chiude in tempi utili.'}</p>
+      <p class="sh-hint" id="gi-sc-av" role="status" style="margin:4px 0 0;color:#8a5a00">${E(giScadAvv(val))}</p></div>
+    <div><button class="sh-btn" type="button" id="gi-apri" onclick="giApri()"${GI.busy ? ' disabled' : ''}>${stesso.length ? 'Apri un secondo Ascolto ' + E(an) : 'Apri l’Ascolto ' + E(an)}</button></div>
     <p class="sh-hint" style="margin:0">L’Ascolto si apre per le persone che hai invitato al piano: se manca qualcuno, invitalo prima da «Chi ha accesso».</p>`;
 }
-window.giRitmo = function(gg){ const e = $('gi-sc'); if(e) e.value = giPiu(gg); };
+window.giRitmo = function(gg){ const e = $('gi-sc'); if(e && !giScadSuggerita()){ e.value = giPiu(gg); giScadCheck(); } };
 window.giApri = async function(){
   if(GI.busy) return; const r = document.querySelector('input[name="gi-rit"]:checked'); const sc = ($('gi-sc') || {}).value || null;
   GI.busy = true; const b = $('gi-apri'); if(b) b.disabled = true;
@@ -20198,10 +20234,71 @@ const CDU_BLOCCHI = [
   {k:'b5', n:5, t:'Risorse', dom:'Cosa manca o va sistemato tra materiali, sede e soldi?', perche:'Per distribuire bene le risorse comuni.', sem:true},
   {k:'b6', n:6, t:'Sviluppo e territorio', dom:'Chi perdiamo o è in attesa, e con chi collaboriamo?', perche:'Per vedere crescita, attese e rapporti con il territorio.', sem:true}
 ];
-const CDU_SEM = [['v', 'Tutto a posto'], ['g', 'Ci pensiamo'], ['r', 'Ci serve una mano']];
-const CDU_GUIDA = ['Si compila dopo il Momento di Unità, in circa 20 minuti.', 'Si fa con lo staff, comprese le persone appena arrivate.', 'Per ogni blocco: si legge la domanda, ci si scambia due minuti, si scrive una riga.', 'Niente nomi di ragazzi e ragazze, niente giudizi sulle persone dello staff.', 'Il Capo Gruppo la legge accanto alle carte delle altre Unità: non è una classifica, serve a capire dove serve aiuto.'];
-const CDU_MOMENTO = [['5’', 'Perché lo facciamo: una Carta per il Gruppo, non un voto'], ['25’', 'Giro sui blocchi, 2-3 minuti ciascuno'], ['10’', 'Una richiesta e un’offerta al Gruppo'], ['5’', 'Chi scrive la Carta']];
-const cduVuota = () => ({v:1, b:{}, s:{}, n:{}});
+const CDU_SEM = [['v', 'Tutto a posto'], ['g', 'Ci pensiamo'], ['r', 'Ci serve una mano'], ['n', 'Non ci riguarda']];
+// ── Carta di Unità, formato 2 (5/12): le stesse 5 Minime Entità e le stesse righe del PP del Capo Gruppo (tranne «Interazioni con la Dirigenza di Sezione e il CoSez»).
+// Stesse chiavi del PP (ce, pee, pp… ti): «Porta» copia la riga X nella riga X, senza mappature. Una riga = semaforo + «Cosa funziona» + «Cosa serve».
+// Sviluppo Personale / Comunitario / Spirituale (pp, pc, ps) si leggono dalla programmazione dell'Unità (amb); se manca l'ambito, si scrivono a mano.
+const CDU_ENT = [
+  {k:'E', n:'Educativa', righe:[
+    {k:'ce', t:'Contesto Educativo', q:['Cosa nel contesto in cui vivono ragazzi e ragazze (scuola, quartiere, trasporti, offerte del territorio, famiglie) aiuta o ostacola il vostro lavoro educativo?', 'Come incidono sulla vostra Unità la sede, il numero di adulti e l’esperienza dello staff?']},
+    {k:'pee', t:'Programmazione Educativa Esperienziale (PEE)', q:['La vostra programmazione tocca tutti e tre gli ambiti (Personale, Comunitario, Spirituale)?', 'Riuscite a rispettare le scadenze (fase osservativa entro novembre, programmazione)?', 'C’è un obiettivo educativo su cui potrebbe lavorare tutto il Gruppo? State lavorando su un obiettivo del Progetto di Sezione?']},
+    {k:'pp', t:'Sviluppo Personale', amb:'Personale', sub:1, q:['Su cosa lavorate in questo ambito e di cosa hanno più bisogno ora ragazzi e ragazze? (senza nomi)']},
+    {k:'pc', t:'Sviluppo Comunitario', amb:'Comunitario', sub:1, q:['Su cosa lavorate in questo ambito e di cosa hanno più bisogno ora ragazzi e ragazze? (senza nomi)']},
+    {k:'ps', t:'Sviluppo Spirituale', amb:'Spirituale', sub:1, q:['Su cosa lavorate in questo ambito e di cosa hanno più bisogno ora ragazzi e ragazze? (senza nomi)']},
+    {k:'pb', t:'Passaggi di Branca', q:['Quanti ragazzi e ragazze passano alla Branca successiva a fine anno?', 'C’è un percorso di preparazione al passaggio condiviso con lo staff che li accoglie?', 'Come gestite l’accoglienza di chi arriva da un’altra Unità?']},
+    {k:'cp', t:'Casi particolari', disc:1, q:['Ci sono ragazzi o ragazze con Bisogni Educativi Speciali (BES)? Quali strategie educative e organizzative avete messo in campo?', 'Vi servono formazione specifica o un supporto esterno?', 'Se ci sono Rover in servizio in Unità (RIS): quanti, e con quale percorso per loro e per l’Unità che li ospita?']}]},
+  {k:'F', n:'Formativa', righe:[
+    {k:'fr', t:'Consapevolezza del ruolo', q:['Le persone adulte dello staff hanno chiaro il proprio ruolo educativo?', 'Come accogliete e accompagnate chi è appena arrivato?']},
+    {k:'fi', t:'Formazione istituzionale', q:['A che punto è lo staff nel percorso di formazione (For.In, For.M, For.A, For.G)?', 'Chi sta facendo un Progetto Personale, e con quali scadenze? Come vi supporta il Gruppo?', 'Fate momenti di verifica e restituzione dopo i campi scuola e gli eventi formativi?']},
+    {k:'fp', t:'Formazione permanente', q:['Partecipate ai coordinamenti di Branca e agli eventi nazionali per adulti (Interbranca, OdP…)?', 'Su quali argomenti vorreste un momento formativo (PEE, strumenti del metodo, gestione dei conflitti, inclusione…)?', 'Preferite una formazione interna al Gruppo, di Sezione o cercate opportunità esterne?']}]},
+  {k:'G', n:'Gestionale', righe:[
+    {k:'gr', t:'Risorse Adulte', q:['Quante persone adulte ha lo staff, con quali ruoli e disponibilità? Il numero è adeguato?', 'Come vanno le dinamiche nello staff? Ci sono criticità da affrontare?', 'Impegni e responsabilità sono chiari a tutte le persone?']},
+    {k:'gg', t:'Genitori dei tesserati', q:['Com’è il rapporto con le famiglie? Come partecipano alla vita dell’Unità?', 'Ci sono genitori che potrebbero diventare una risorsa (competenze, supporto logistico, disponibilità)?', 'Che momenti di confronto organizzate (assemblee, eventi, comunicazioni)?']},
+    {k:'ge', t:'Gestione economica', q:['I costi delle attività sono accessibili per ragazzi e ragazze, e per gli adulti?', 'Ci sono famiglie che hanno bisogno di aiuto per le quote? Come lo gestite? (senza nomi)', 'L’Unità ha una cassa con un libro cassa aggiornato?']},
+    {k:'gm', t:'Gestione materiali', q:['Sapete che materiali avete? Sono inventariati (in particolare kit di soccorso e materiali di sicurezza)?', 'Sono in buono stato o servono manutenzioni?', 'Cosa serve comprare per primo?']},
+    {k:'gs', t:'Sede', q:['Avete una sede o uno spazio adeguato alle attività dell’Unità?', 'È sicura e a norma?', 'Ci sono interventi di manutenzione o miglioramento da programmare?']}]},
+  {k:'S', n:'Sviluppo', righe:[
+    {k:'sc', t:'Crescita equilibrata', q:['Quanti siete rispetto agli standard (32 Branco · 30 Reparto · 15 Compagnia)? Siete cresciuti rispetto all’anno scorso?', 'La distribuzione per età e genere è equilibrata?']},
+    {k:'sg', t:'Sviluppo qualitativo e quantitativo soci giovani', q:['Avete bisogno di crescere numericamente? In quali fasce d’età?', 'In quali momenti del percorso perdete ragazzi e ragazze (passaggi, età critiche, calo di motivazione)? Perché?', 'Come vi arriva il parere di chi partecipa e di chi lascia? Raccogliete i loro feedback su attività e campi?']},
+    {k:'sa', t:'Sviluppo qualitativo e quantitativo soci adulti', q:['Lo staff è numericamente adeguato? Ci sono criticità di sottodimensionamento?', 'Chi arriva viene accolto e formato adeguatamente?', 'Come sta lo staff nel suo insieme (motivazione, equilibrio tra servizio e vita privata)? Di quale sostegno avrebbe bisogno?']},
+    {k:'se', t:'Comunicazione all’esterno', q:['Come comunicate all’esterno e verso le famiglie (social, volantini, eventi pubblici, gruppi WhatsApp)?', 'La comunicazione raggiunge le persone giuste? L’Unità è riconoscibile sul territorio?']},
+    {k:'ss', t:'Successioni e passaggi di consegne', q:['Lo staff ha al suo interno chi può prendere il posto di Capo Unità?', 'Com’è lo staff dell’anno prossimo? Ci sono criticità da affrontare?', 'Come gestite i passaggi di consegne (affiancamento, formazione, accompagnamento)?']}]},
+  {k:'T', n:'Territoriale', righe:[
+    {k:'tt', t:'Territorio di competenza', q:['Ragazzi e ragazze vengono dalla zona del Gruppo? Come conoscono e vivono il loro territorio?', 'Quali caratteristiche del territorio (servizi, cultura, problematiche sociali, opportunità) influenzano la vostra azione educativa?']},
+    {k:'ti', t:'Interazioni con il Territorio', q:['Con quali enti e realtà collaborate (scuole, parrocchie, comuni, biblioteche, associazioni sportive o culturali)? Quali nuove collaborazioni vorreste attivare?', 'Fate attività sul territorio o uscite in città? Prendete parte a eventi e iniziative pubbliche?', 'L’Unità è conosciuta e vista come una risorsa dal territorio?']}]}
+];
+const CDU_RIGHE = CDU_ENT.flatMap(e => e.righe.map(x => Object.assign({e:e.k, en:e.n}, x)));
+const CDU_RK = new Set(CDU_RIGHE.map(x => x.k));
+const CDU_DISC = 'Nei Casi particolari puoi scrivere anche dati su ragazzi e ragazze, solo se servono al Gruppo per accompagnare l’Unità. Li leggono chi coordina il Piano di Gruppo (di norma il Capo Gruppo) e lo staff della tua Unità. Non entrano nel Piano né nel Progetto Personale.';
+const CDU_SEMS = {v:['●', 'tutto a posto'], g:['▲', 'ci pensiamo'], r:['■', 'ci serve una mano'], n:['–', 'non ci riguarda']};
+const CDU_LEG = {b1:'Chi siamo oggi', b2:'Educativa: passaggi di branca', b2a:'Su cosa lavoriamo', b2b:'Di cosa hanno più bisogno ragazzi e ragazze', b3:'Staff e formazione', b4:'Famiglie', b5:'Risorse', b6:'Sviluppo e territorio'};
+// una Carta è nel formato 2 se lo dice la versione o se ha un semaforo su una riga del PP (l’RPC dei semafori restituisce solo `s`)
+const cduNuova = d => !!d && Number(d.v) >= 2;
+const cduSNuova = s => !!s && typeof s === 'object' && Object.keys(s).some(k => CDU_RK.has(k) && s[k]);
+const cduBrOrd = {L:0, E:1, R:2};
+// il segno della Branca: colore + sigla, mai solo colore (il semaforo usa segno + parola, quindi giallo, verde e rosso non si confondono)
+function cduChip(br){ br = String(br || '').trim(); return GI_BR_NOME[br] ? `<span class="gi-ch gi-br-${esc(br)}"><span aria-hidden="true">${esc(br)} · </span>${esc(GI_BR_NOME[br])}</span>` : ''; }
+// U = [{u, br, s}]: matrice righe × Unità per le Carte nel formato 2, divisa per Branca; poi, se serve, la tabella delle Carte del formato precedente
+function cduMatriceHTML(U){
+  const E = esc; if(!U.length) return '';
+  const nu = U.filter(x => cduSNuova(x.s)), vec = U.filter(x => !cduSNuova(x.s));
+  const ord = L => L.slice().sort((a, b) => (cduBrOrd[a.br] == null ? 9 : cduBrOrd[a.br]) - (cduBrOrd[b.br] == null ? 9 : cduBrOrd[b.br]) || String(a.u).localeCompare(String(b.u), 'it'));
+  let h = '';
+  if(nu.length){ const L = ord(nu), cols = L.length + 1;
+    const cella = (s, k) => s && s[k] && CDU_SEMS[s[k]] ? `<td><span aria-hidden="true">${CDU_SEMS[s[k]][0]}</span> ${E(CDU_SEMS[s[k]][1])}</td>` : '<td><span class="pn-no">·</span></td>';
+    h += `<div class="pn-tw"><table class="pn-tab" aria-label="Segnali delle Unità, riga per riga"><thead><tr><th scope="col" style="text-align:left">Riga</th>${L.map(x => `<th scope="col">${cduChip(x.br)}<span style="display:block">${E(x.u)}</span></th>`).join('')}</tr></thead><tbody>`
+      + CDU_ENT.map(e => { const R = e.righe.filter(x => !x.amb || L.some(y => y.s && y.s[x.k])); if(!R.length) return '';
+        return `<tr><th scope="rowgroup" colspan="${cols}" style="text-align:left;background:#F4F4EE">${E(e.n)}</th></tr>` + R.map(x => `<tr><th scope="row" style="text-align:left">${E(x.t)}</th>${L.map(y => cella(y.s, x.k)).join('')}</tr>`).join(''); }).join('')
+      + `</tbody></table></div>`; }
+  const col = CDU_BLOCCHI.filter(b => b.sem);
+  if(vec.some(x => col.some(b => x.s && x.s[b.k]))){ const L = ord(vec);
+    h += `<p class="sh-hint" style="margin:10px 0 0">Carte consegnate nel formato precedente</p><div class="pn-tw"><table class="pn-tab" aria-label="Carte di Unità, formato precedente"><thead><tr><th scope="col" style="text-align:left">Unità</th>${col.map(b => `<th scope="col">${E(b.t)}</th>`).join('')}</tr></thead><tbody>`
+      + L.map(x => `<tr><th scope="row" style="text-align:left">${cduChip(x.br)} ${E(x.u)}</th>${col.map(b => x.s && CDU_SEMS[x.s[b.k]] ? `<td><span aria-hidden="true">${CDU_SEMS[x.s[b.k]][0]}</span> ${E(CDU_SEMS[x.s[b.k]][1])}</td>` : '<td><span class="pn-no">·</span></td>').join('')}</tr>`).join('') + `</tbody></table></div>`; }
+  return h;
+}
+const CDU_GUIDA = ['Si compila dopo il Momento di Unità, in circa 20 minuti.', 'Si fa con lo staff, comprese le persone appena arrivate.', 'Per ogni riga: si leggono le domande, ci si scambia due minuti, si sceglie come la sentite e si scrive una riga su cosa funziona e una su cosa serve. Se una riga non vi riguarda, scegliete «Non ci riguarda».', 'Niente nomi di ragazzi e ragazze (solo nei Casi particolari, se servono al Gruppo), niente giudizi sulle persone dello staff.', 'Il Capo Gruppo la legge accanto alle carte delle altre Unità: non è una classifica, serve a capire dove serve aiuto.'];
+const CDU_MOMENTO = [['5’', 'Perché lo facciamo: una Carta per il Gruppo, non un voto'], ['25’', 'Giro sulle righe, 2-3 minuti ciascuna'], ['10’', 'Una richiesta e un’offerta al Gruppo'], ['5’', 'Chi scrive la Carta']];
+const cduVuota = () => ({v:2, b:{}, s:{}, n:{}, r:{}});
 function cduGuidaHTML(){
   const E = esc;
   return `<details class="pn-det"><summary>Come si compila</summary><ol class="pn-ul">${CDU_GUIDA.map(x => `<li>${E(x)}</li>`).join('')}</ol>
@@ -20211,49 +20308,80 @@ function cduGuidaHTML(){
 // st = {b:{…}, s:{…}, n:{tot,m,f,staff}}; pre = dati letti dalla programmazione dell'Unità (o null); fn = nome della funzione che riceve le modifiche; px = prefisso degli id
 function cduFormHTML(o){
   const E = esc, st = o.st || cduVuota(), pre = o.pre || null, fn = o.fn, px = o.px || 'cdu', ro = !!o.ro, dis = ro ? ' disabled' : '';
+  const R = st.r || {}, S = st.s || {};
   const ta = (k, lab, ph, rows) => `<div><label class="sh-lb" for="${px}-${k}">${E(lab)}</label><textarea class="sh-in pn-ta" id="${px}-${k}" rows="${rows || 2}" maxlength="1200" placeholder="${E(ph || '')}" oninput="${fn}('b','${k}',this.value);pnGrow(this)"${dis}>${E((st.b || {})[k] || '')}</textarea></div>`;
+  const rta = (k, f, lab, ph) => `<div><label class="sh-lb" for="${px}-r-${k}-${f}">${E(lab)}</label><textarea class="sh-in pn-ta" id="${px}-r-${k}-${f}" rows="2" maxlength="1200" placeholder="${E(ph || '')}" oninput="${fn}('r','${k}|${f}',this.value);pnGrow(this)"${dis}>${E((R[k] || {})[f] || '')}</textarea></div>`;
   const num = (k, lab) => `<div><label class="sh-lb" for="${px}-n-${k}">${E(lab)}</label><input class="sh-in" type="number" inputmode="numeric" min="0" max="99" id="${px}-n-${k}" value="${E((st.n || {})[k] == null ? '' : (st.n || {})[k])}" oninput="${fn}('n','${k}',this.value)" style="max-width:120px"${dis}></div>`;
-  const sem = k => `<fieldset class="pn-fs"><legend class="sh-lb">Come la sentite?</legend><div class="pn-chips">${CDU_SEM.map(([v, t]) => `<label class="pn-chip${(st.s || {})[k] === v ? ' on' : ''}"><input type="radio" name="${px}-s-${k}" value="${v}" ${(st.s || {})[k] === v ? 'checked' : ''} onchange="${fn}('s','${k}','${v}');document.querySelectorAll('input[name=&quot;${px}-s-${k}&quot;]').forEach(i=>i.parentNode.classList.toggle('on',i.checked))"${dis}>${E(t)}</label>`).join('')}</div></fieldset>`;
+  const sem = k => `<fieldset class="pn-fs"><legend class="sh-lb">Come la sentite?</legend><div class="pn-chips">${CDU_SEM.map(([v, t]) => `<label class="pn-chip${S[k] === v ? ' on' : ''}"><input type="radio" name="${px}-s-${k}" value="${v}" ${S[k] === v ? 'checked' : ''} onchange="${fn}('s','${k}','${v}');document.querySelectorAll('input[name=&quot;${px}-s-${k}&quot;]').forEach(i=>i.parentNode.classList.toggle('on',i.checked));var m=document.getElementById('${px}-sm-${k}');if(m)m.textContent=' · ${E(t)}'"${dis}>${E(t)}</label>`).join('')}</div></fieldset>`;
   let h = '';
-  CDU_BLOCCHI.forEach(b => {
-    h += `<fieldset class="gi-carta"><legend><b>${b.n} · ${E(b.t)}</b></legend><p class="sh-hint" style="margin:0">${E(b.perche)}</p>`;
-    if(b.k === 'b1'){
-      if(pre && pre.num){ const x = pre.num; h += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla vostra programmazione</span><div>${x.tot ? `<b>${x.tot}</b> tra ragazzi e ragazze` : 'Totale non indicato'}${x.m || x.f ? ` (${x.m || 0} maschi, ${x.f || 0} femmine)` : ''}${(x.ann || []).some(v => v) ? `. Per anno: ${(x.ann || []).map((v, i) => (i + 1) + '° ' + (v || 0)).join(', ')}` : ''}.${pre.staff && pre.staff.n ? ` Staff: <b>${pre.staff.n}</b> ${pre.staff.n === 1 ? 'persona' : 'persone'}${pre.staff.ruoli && pre.staff.ruoli.length ? ' (' + E(pre.staff.ruoli.join(', ')) + ')' : ''}.` : ''}</div></div>`; }
-      else h += `<div><label class="sh-lb" for="${px}-n-nome">Nome dell’Unità</label><input class="sh-in" id="${px}-n-nome" maxlength="80" value="${E((st.n || {}).nome || '')}" oninput="${fn}('n','nome',this.value)"${dis}></div><div class="sh-g2">${num('tot', 'Quanti ragazzi e ragazze')}${num('staff', 'Quante persone di staff')}</div><div class="sh-g2">${num('m', 'di cui maschi')}${num('f', 'di cui femmine')}</div>`;
-      h += ta('b1', b.dom, 'Una riga basta');
-    } else if(b.k === 'b2'){
-      if(pre && pre.edu && pre.edu.length){ h += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla vostra programmazione (sola lettura)</span>${pre.edu.map(x => `<div class="cdu-ed"><b>${E(x.amb)}</b> · ${E(x.pri)}${x.nec ? `<div class="gi-tx">${E(x.nec)}</div>` : ''}${(x.ob || []).length ? `<ul class="pn-ul">${x.ob.map(t => `<li>${E(t)}</li>`).join('')}</ul>` : ''}</div>`).join('')}<p class="sh-hint" style="margin:6px 0 0">Controlla che non ci siano nomi di ragazzi e ragazze: se ci sono, correggi la programmazione prima di consegnare.</p></div>`; }
+  // numeri: dalla programmazione, oppure a mano
+  h += `<fieldset class="gi-carta"><legend><b>Chi siamo oggi</b></legend>`;
+  if(pre && pre.num){ const x = pre.num; h += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla vostra programmazione</span><div>${x.tot ? `<b>${x.tot}</b> tra ragazzi e ragazze` : 'Totale non indicato'}${x.m || x.f ? ` (${x.m || 0} maschi, ${x.f || 0} femmine)` : ''}${(x.ann || []).some(v => v) ? `. Per anno: ${(x.ann || []).map((v, i) => (i + 1) + '° ' + (v || 0)).join(', ')}` : ''}.${pre.staff && pre.staff.n ? ` Staff: <b>${pre.staff.n}</b> ${pre.staff.n === 1 ? 'persona' : 'persone'}${pre.staff.ruoli && pre.staff.ruoli.length ? ' (' + E(pre.staff.ruoli.join(', ')) + ')' : ''}.` : ''}</div></div>`; }
+  else h += `<div><label class="sh-lb" for="${px}-n-nome">Nome dell’Unità</label><input class="sh-in" id="${px}-n-nome" maxlength="80" value="${E((st.n || {}).nome || '')}" oninput="${fn}('n','nome',this.value)"${dis}></div><div class="sh-g2">${num('tot', 'Quanti ragazzi e ragazze')}${num('staff', 'Quante persone di staff')}</div><div class="sh-g2">${num('m', 'di cui maschi')}${num('f', 'di cui femmine')}</div>`;
+  h += `</fieldset>`;
+  // le cinque Minime Entità, con le stesse righe del PP del Capo Gruppo
+  CDU_ENT.forEach(e => {
+    h += `<fieldset class="gi-carta"><legend><b>${E(e.n)}</b></legend><p class="sh-hint" style="margin:0">Le righe sono le stesse del Progetto Personale del Capo Gruppo: ciò che scrivi arriva nella riga con lo stesso nome. Aprine una per volta; se non ti riguarda, scegli «Non ci riguarda».</p>`;
+    e.righe.forEach(x => {
+      const ed = x.amb && pre && pre.edu ? pre.edu.filter(y => y.amb === x.amb) : [], os = x.amb && pre && pre.oss ? pre.oss[x.k] : null;
+      const has = ed.length || os || S[x.k] || ((R[x.k] || {}).p || '').trim() || ((R[x.k] || {}).n || '').trim();
+      const sv = (CDU_SEM.find(z => z[0] === S[x.k]) || [])[1];
+      let b = '';
+      if(ed.length || os){ b += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla vostra programmazione (sola lettura)</span>${os && os.p ? `<div class="cdu-ed"><i>Aspetti positivi emersi</i><div class="gi-tx">${E(os.p)}</div></div>` : ''}${os && os.n ? `<div class="cdu-ed"><i>Necessità educative</i><div class="gi-tx">${E(os.n)}</div></div>` : ''}${ed.map(y => `<div class="cdu-ed">${E(y.pri)}${y.nec ? `<div class="gi-tx">${E(y.nec)}</div>` : ''}${(y.ob || []).length ? `<ul class="pn-ul">${y.ob.map(t => `<li>${E(t)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>`; }
       else {
-        h += `<p class="sh-hint" style="margin:0">${pre && pre.prev ? 'Non avete ancora scelto le priorità di quest’anno: rileggete gli appunti della programmazione precedente (nel menu, sotto «Capire») e rispondete.' : 'Qui non c’è una programmazione da cui leggere: rispondete con le vostre parole.'}</p>`;
-        h += ta('b2a', 'Su cosa lavoriamo', 'Le due o tre cose che occupano di più l’Unità', 2) + ta('b2b', 'Di cosa hanno più bisogno ora ragazzi e ragazze', 'In generale, senza nomi', 2);
+        b += `<ul class="pn-ul sh-hint" style="margin:0 0 6px">${x.q.map(q => `<li>${E(q)}</li>`).join('')}</ul>`;
+        if(x.disc) b += `<p class="sh-hint" style="margin:0 0 6px"><b>Attenzione.</b> ${E(CDU_DISC)}</p>`;
+        b += sem(x.k) + `<div class="sh-g2">${rta(x.k, 'p', 'Cosa funziona', 'Una riga basta')}${rta(x.k, 'n', 'Cosa serve', 'Una riga basta')}</div>`;
       }
-      h += ta('b2', b.dom, 'Una riga basta');
-    } else {
-      h += ta(b.k, b.dom, 'Una riga basta'); if(b.sem) h += sem(b.k);
-    }
+      h += `<details class="pn-det"${has ? ' open' : ''}><summary>${E(x.t)}<span class="sh-hint" id="${px}-sm-${x.k}" style="margin:0">${sv ? ' · ' + E(sv) : (ed.length || os) ? ' · dalla programmazione' : ''}</span></summary>${b}</details>`;
+    });
     h += `</fieldset>`;
   });
-  h += `<fieldset class="gi-carta"><legend><b>7 · Una richiesta e un’offerta al Gruppo</b></legend><p class="sh-hint" style="margin:0">La cosa che chiedereste al Gruppo e una che portereste volentieri al Gruppo.</p>${ta('b7r', 'Chiediamo al Gruppo', 'Una cosa sola')}${ta('b7o', 'Portiamo al Gruppo', 'Una cosa sola')}</fieldset>`;
+  h += `<fieldset class="gi-carta"><legend><b>Una richiesta e un’offerta al Gruppo</b></legend><p class="sh-hint" style="margin:0">La cosa che chiedereste al Gruppo e una che portereste volentieri al Gruppo.</p>${ta('b7r', 'Chiediamo al Gruppo', 'Una cosa sola')}${ta('b7o', 'Portiamo al Gruppo', 'Una cosa sola')}</fieldset>`;
+  // nessun dato si perde: le risposte del formato precedente restano visibili e consegnate com’erano
+  const leg = Object.keys(CDU_LEG).filter(k => String((st.b || {})[k] || '').trim());
+  if(leg.length) h += `<details class="pn-det" open><summary>Le tue risposte del formato precedente (${leg.length})</summary><p class="sh-hint" style="margin:0">Restano consegnate com’erano. Se vuoi, riportale nelle righe qui sopra e poi svuota questi campi.</p>${leg.map(k => ta(k, CDU_LEG[k], '', 2)).join('')}</details>`;
   return h;
 }
 // applica una modifica allo stato; restituisce true se è cambiato qualcosa
 function cduApplica(st, kind, k, v){
+  if(kind === 'r'){ const [rk, f] = String(k).split('|'); if(!CDU_RK.has(rk) || (f !== 'p' && f !== 'n')) return false; st.r = st.r || {}; (st.r[rk] = st.r[rk] || {})[f] = String(v).slice(0, 1200); return true; }
   const sec = kind === 'b' ? 'b' : kind === 's' ? 's' : 'n'; st[sec] = st[sec] || {};
   if(sec === 'n' && k === 'nome') st.n.nome = String(v).slice(0, 80);
   else if(sec === 'n'){ const t = String(v).trim(); st.n[k] = t === '' ? '' : Math.max(0, Math.min(99, parseInt(t, 10) || 0)); } else st[sec][k] = String(v).slice(0, 1200);
   return true;
 }
 // il contenuto consegnato all’Ascolto: numeri e parte educativa (letti dalla programmazione o scritti a mano) più le risposte dei blocchi
+// I dati che l'app già conosce (numeri, staff, formazione, tabella delle osservazioni, priorità) non si scrivono a mano: si ricavano dalla programmazione e restano sempre aggiornati (cduSyncRun)
+function cduDerivati(pre){
+  if(!pre) return null; const d = {};
+  if(pre.num) d.n = {tot:pre.num.tot || 0, m:pre.num.m || 0, f:pre.num.f || 0, ann:(pre.num.ann || []).map(x => parseInt(x, 10) || 0), staff:(pre.staff && pre.staff.n) || 0, ruoli:(pre.staff && pre.staff.ruoli) || []};
+  d.edu = (pre.edu || []).map(x => ({amb:x.amb, id:x.id || '', pri:x.pri, nec:String(x.nec || '').slice(0, 400), ob:(x.ob || []).slice(0, 4).map(t => String(t).slice(0, 300))}));
+  d.oss = {}; ['pp', 'pc', 'ps'].forEach(k => { const x = pre.oss && pre.oss[k]; if(x && (String(x.p || '').trim() || String(x.n || '').trim())) d.oss[k] = {p:String(x.p || '').slice(0, 1200), n:String(x.n || '').slice(0, 1200)}; });
+  d.form = pre.form || null;
+  return d;
+}
+function cduApplicaDer(o, d){
+  if(!d) return o;
+  if(d.n) o.n = d.n;
+  if(d.edu.length) o.edu = d.edu; else delete o.edu;
+  o.r = (o.r && typeof o.r === 'object') ? o.r : {};
+  ['pp', 'pc', 'ps'].forEach(k => { if(d.oss[k]) o.r[k] = {p:d.oss[k].p, n:d.oss[k].n, src:'pee'}; else if(o.r[k] && o.r[k].src === 'pee') delete o.r[k]; });
+  if(d.form) o.form = d.form; else delete o.form;
+  o.fonte = 'pee'; return o;
+}
+// il contenuto consegnato all’Ascolto: risposte scritte a mano (Carta) più i dati ricavati dalla programmazione
 function cduPayload(st, pre, nome){
-  const o = {v:1, unita:String(nome || ((st.n || {}).nome) || '').slice(0, 80), b:Object.assign({}, st.b || {}), s:Object.assign({}, st.s || {})};
-  if(pre && pre.num){ o.n = {tot:pre.num.tot || 0, m:pre.num.m || 0, f:pre.num.f || 0, ann:(pre.num.ann || []).map(x => parseInt(x, 10) || 0), staff:(pre.staff && pre.staff.n) || 0, ruoli:(pre.staff && pre.staff.ruoli) || []}; }
+  const r = {}; Object.keys(st.r || {}).forEach(k => { if(!CDU_RK.has(k)) return; const x = st.r[k] || {}, p = String(x.p || '').trim(), n = String(x.n || '').trim(); if(p || n) r[k] = {p:String(x.p || '').slice(0, 1200), n:String(x.n || '').slice(0, 1200)}; });
+  const o = {v:2, unita:String(nome || ((st.n || {}).nome) || '').slice(0, 80), b:Object.assign({}, st.b || {}), s:Object.assign({}, st.s || {}), r};
+  if(pre && pre.num){ /* i numeri arrivano dai dati derivati */ }
   else { const n = st.n || {}; o.n = {tot:parseInt(n.tot, 10) || 0, m:parseInt(n.m, 10) || 0, f:parseInt(n.f, 10) || 0, ann:[], staff:parseInt(n.staff, 10) || 0, ruoli:[]}; }
   // 27/11: la Carta si consegna solo dalla programmazione dell’Unità (la regola è anche nel database: fonte 'pee')
-  if(pre){ o.fonte = 'pee'; if(pre.edu && pre.edu.length) o.edu = pre.edu.map(x => ({amb:x.amb, pri:x.pri, nec:String(x.nec || '').slice(0, 400), ob:(x.ob || []).slice(0, 4).map(t => String(t).slice(0, 300))})); } else o.fonte = 'libera';
+  if(pre) cduApplicaDer(o, cduDerivati(pre)); else o.fonte = 'libera';
   return o;
 }
-function cduVuotaDel(st){ const b = st.b || {}; return !Object.keys(b).some(k => String(b[k] || '').trim()); }
-Object.assign(window, {cduFormHTML, cduApplica, cduPayload, cduGuidaHTML, cduVuota, cduVuotaDel, CDU_BLOCCHI, CDU_SEM});
+function cduVuotaDel(st){ const b = st.b || {}, r = st.r || {}, sm = st.s || {}; return !Object.keys(b).some(k => String(b[k] || '').trim()) && !Object.keys(r).some(k => String((r[k] || {}).p || '').trim() || String((r[k] || {}).n || '').trim()) && !Object.keys(sm).some(k => CDU_RK.has(k) && sm[k]); }
+Object.assign(window, {cduFormHTML, cduApplica, cduPayload, cduGuidaHTML, cduVuota, cduVuotaDel, CDU_BLOCCHI, CDU_SEM, CDU_ENT, CDU_RIGHE, CDU_RK, CDU_SEMS, CDU_DISC, cduDerivati, cduApplicaDer, cduChip, cduNuova, cduSNuova, giChip});
 
 // ── Carta di Unità nella pagina dell’Ascolto (27/11): qui si legge soltanto. La si scrive e si consegna dalla programmazione dell’Unità ──
 const giSonoCU = () => /^(cu|vcu|senior)$/.test((SH.prof || {}).ruolo || '') || !!unitaOf();
@@ -20279,11 +20407,8 @@ function giCduHTML(){
 function giCduSemHTML(){
   const E = esc, S = (GI.sem || []).filter(r => r && r.consegnato_il);
   if(!S.length) return '';
-  const SEM = {v:['●', 'tutto a posto'], g:['▲', 'ci pensiamo'], r:['■', 'ci serve una mano']};
-  const col = CDU_BLOCCHI.filter(b => b.sem);
-  return `<section class="pn-card" aria-labelledby="gi-sem-t"><h2 class="pn-h" id="gi-sem-t">Come stanno le Unità</h2><p class="sh-hint" style="margin:0">Non è una classifica: i segnali dicono dove serve aiuto. Il segno è accompagnato dalla parola.</p>
-    <div class="pn-tw"><table class="pn-tab" aria-label="Segnali delle Unità"><thead><tr><th scope="col" style="text-align:left">Unità</th>${col.map(b => `<th scope="col">${E(b.t)}</th>`).join('')}</tr></thead><tbody>
-    ${S.map(r => { const s = r.s || {}; return `<tr><th scope="row" style="text-align:left">${E(r.unita || 'Unità')}</th>${col.map(b => s[b.k] && SEM[s[b.k]] ? `<td><span aria-hidden="true">${SEM[s[b.k]][0]}</span> ${E(SEM[s[b.k]][1])}</td>` : '<td><span class="pn-no">·</span></td>').join('')}</tr>`; }).join('')}</tbody></table></div></section>`;
+  const U = S.map(r => ({u:r.unita || 'Unità', br:r.branca || '', s:(r.s && typeof r.s === 'object') ? r.s : {}}));
+  return `<section class="pn-card" aria-labelledby="gi-sem-t"><h2 class="pn-h" id="gi-sem-t">Come stanno le Unità</h2><p class="sh-hint" style="margin:0">Non è una classifica: i segnali dicono dove serve aiuto. Il segno è accompagnato dalla parola; il colore indica solo la Branca.</p>${cduMatriceHTML(U)}</section>`;
 }
 // dal piano alla programmazione dell’Unità (si salva il piano, si torna ai progetti; per creare si apre la finestra «Nuovo progetto»)
 window.giVaProg = async function(crea){
@@ -20292,8 +20417,14 @@ window.giVaProg = async function(crea){
   SH.rows = null; show('home');
   if(crea){ const nbp = noBranca((SH.prof || {}).ruolo); setTimeout(() => { try{ shNew(nbp ? 'EDU' : 'AN'); }catch(e){} }, 0); }
 };
-function giCduDett(c){ const E = esc, d = c.data || {}, b = d.b || {};
-  return `<details class="pn-det"><summary>${E(d.unita || c.autore_nome)}${(b.b7r || b.b7o) ? ' <span class="sh-hint" style="margin:0">· ha una richiesta o un’offerta</span>' : ''}</summary>
+function giCduDett(c){ const E = esc, d = c.data || {}, b = d.b || {}, r = (d.r && typeof d.r === 'object') ? d.r : {}, s = (d.s && typeof d.s === 'object') ? d.s : {};
+  const tx = v => String(v || '').trim();
+  const righe = (cduNuova(d) || cduSNuova(s)) ? CDU_ENT.map(e => { const L = e.righe.filter(x => CDU_SEMS[s[x.k]] || tx((r[x.k] || {}).p) || tx((r[x.k] || {}).n));
+    return L.length ? `<div class="gi-voce"><span class="sh-hint" style="margin:0">${E(e.n)}</span>${L.map(x => { const q = r[x.k] || {}, sm = CDU_SEMS[s[x.k]];
+      return `<div><b>${E(x.t)}</b>${sm ? ` <span class="sh-hint" style="margin:0"><span aria-hidden="true">${sm[0]}</span> ${E(sm[1])}</span>` : ''}${tx(q.p) ? `<div class="gi-tx"><i>Cosa funziona</i> · ${E(q.p)}</div>` : ''}${tx(q.n) ? `<div class="gi-tx"><i>Cosa serve</i> · ${E(q.n)}</div>` : ''}</div>`; }).join('')}</div>` : ''; }).join('') : '';
+  return `<details class="pn-det"><summary>${cduChip(c.autore_branca)} ${E(d.unita || c.autore_nome)}${(b.b7r || b.b7o) ? ' <span class="sh-hint" style="margin:0">· ha una richiesta o un’offerta</span>' : ''}</summary>
+      <p class="sh-hint" style="margin:0">${E(c.autore_nome || '')}${d.n && d.n.tot ? ' · ' + d.n.tot + ' tra ragazzi e ragazze' : ''}${d.n && d.n.staff ? ', ' + d.n.staff + ' di staff' : ''}</p>
+      ${righe}
       ${(d.edu || []).length ? `<div class="gi-voce"><span class="sh-hint" style="margin:0">Dalla programmazione</span>${d.edu.map(x => `<div><b>${E(x.amb)}</b> · ${E(x.pri)}${x.nec ? `<div class="gi-tx">${E(x.nec)}</div>` : ''}${(x.ob || []).length ? `<ul class="pn-ul">${x.ob.map(t => `<li>${E(t)}</li>`).join('')}</ul>` : ''}</div>`).join('')}</div>` : (b.b2a || b.b2b) ? `<div class="gi-voce">${b.b2a ? `<div><span class="sh-hint" style="margin:0">Su cosa lavoriamo</span><div class="gi-tx">${E(b.b2a)}</div></div>` : ''}${b.b2b ? `<div><span class="sh-hint" style="margin:0">Di cosa hanno più bisogno ora ragazzi e ragazze</span><div class="gi-tx">${E(b.b2b)}</div></div>` : ''}</div>` : ''}
       ${CDU_BLOCCHI.map(x => (b[x.k] || '').trim() ? `<div class="gi-voce"><span class="sh-hint" style="margin:0">${x.n} · ${E(x.t)}</span><div class="gi-tx">${E(b[x.k])}</div></div>` : '').join('')}
       ${b.b7r ? `<div class="gi-voce"><span class="sh-hint" style="margin:0">Chiede al Gruppo</span><div class="gi-tx">${E(b.b7r)}</div></div>` : ''}${b.b7o ? `<div class="gi-voce"><span class="sh-hint" style="margin:0">Porta al Gruppo</span><div class="gi-tx">${E(b.b7o)}</div></div>` : ''}</details>`; }
@@ -20304,10 +20435,7 @@ function giCduCoordHTML(){
   let h = `<section class="pn-card" aria-labelledby="gi-cc-t"><h2 class="pn-h" id="gi-cc-t">Le Carte di Unità</h2>`;
   const mieCarte = giMio('carte'); const leggibile = chiuso || (mieCarte && mieCarte.consegnato);
   if(!U.length){ h += `<p class="sh-sub" style="margin:0">${leggibile ? 'Nessuna Unità ha ancora consegnato la sua Carta.' : 'Consegna prima le tue carte: poi potrai leggere le Carte di Unità.'}</p></section>`; return h; }
-  const SEM = {v:['●', 'tutto a posto'], g:['▲', 'ci pensiamo'], r:['■', 'ci serve una mano']};
-  h += `<p class="sh-hint" style="margin:0">Non è una classifica: i segnali dicono dove serve aiuto. Il segno è accompagnato dalla parola.</p>
-    <div class="pn-tw"><table class="pn-tab" aria-label="Carte di Unità"><thead><tr><th scope="col" style="text-align:left">Unità</th>${CDU_BLOCCHI.filter(b => b.sem).map(b => `<th scope="col">${E(b.t)}</th>`).join('')}</tr></thead><tbody>
-    ${U.map(c => { const d = c.data || {}, s = d.s || {}; return `<tr><th scope="row" style="text-align:left">${E(d.unita || c.autore_nome)}<span class="sh-hint" style="display:block;margin:0">${E(c.autore_nome)} ${giChip(c)}${d.n && d.n.tot ? ' · ' + d.n.tot + ' tra ragazzi e ragazze' : ''}</span></th>${CDU_BLOCCHI.filter(b => b.sem).map(b => s[b.k] && SEM[s[b.k]] ? `<td><span aria-hidden="true">${SEM[s[b.k]][0]}</span> ${E(SEM[s[b.k]][1])}</td>` : '<td><span class="pn-no">·</span></td>').join('')}</tr>`; }).join('')}</tbody></table></div>`;
+  h += `<p class="sh-hint" style="margin:0">Non è una classifica: i segnali dicono dove serve aiuto. Il segno è accompagnato dalla parola; il colore indica solo la Branca.</p>${cduMatriceHTML(U.map(c => { const d = c.data || {}; return {u:d.unita || c.autore_nome, br:c.autore_branca, s:(d.s && typeof d.s === 'object') ? d.s : {}}; }))}`;
   h += U.map(giCduDett).join('');
   return h + `</section>`;
 }
@@ -20625,7 +20753,7 @@ function pnMenu(){
   // ordine di lavoro (27/11): Panoramica, Ascolto, Dove siamo, Obiettivi, Verifiche
   const G = g ? [{g:'Il Piano', it:[['pan', 'Panoramica', 'dash'], ['qua', 'Chi, cosa, quando', 'cal'], ['cal', 'Calendario', 'cal'], ...(calSezOk(SH.prof) ? [['cals', 'Tutti i calendari', 'cal']] : []), ['per', 'Chi fa parte', 'users']]}] : [{g:'Il Piano', it:[['pan', 'Panoramica', 'dash'], ['qua', 'Chi, cosa, quando', 'cal'], ['cal', 'Calendario', 'cal'], ...(calSezOk(SH.prof) ? [['cals', 'Tutti i calendari', 'cal']] : []), ['per', 'Chi fa parte', 'users']].concat(lavoro)}];
   if(g){
-    const it = [['g-giro', GI.g && GI.g.stato === 'aperto' ? 'Ascolto · aperto' : 'Ascolto', 'users']];
+    const gp = giPromemoria().map(x => x.k), it = [['g-giro', GI.g && GI.g.stato === 'aperto' ? (gp.includes('scaduto') ? 'Ascolto · scaduto' : gp.includes('vecchio') ? 'Ascolto · da chiudere' : 'Ascolto · aperto') : (gp.includes('apri') ? 'Ascolto · da aprire' : 'Ascolto'), 'users']];
     if(GI.g){
       const mia = giMio('carte'), chiuso = GI.g.stato === 'chiuso';
       it.push(['g-carte', 'Le tue carte', 'doc']);
@@ -20873,6 +21001,7 @@ window.pnScarica = async function(){
   }catch(e){ clToast('Impossibile creare il Word: ' + (e && e.message || e)); }
   finally{ UNIT_NAME = un; window._dFootOverride = fo; [GREEN, PALE, ONG, GRTXT] = tema; }
 };
+window.giAnnoG = giAnnoG; window.giEtichetta = giEtichetta; window.giPrecedente = giPrecedente; window.giAnnoScout = giAnnoScout;
 window.giVai = function(v){ return pnSez(v === 'giro' ? 'g-giro' : 'pan'); };
 function pnPaneHTML(id){
   const p = PN.p, d = PN.d, E = esc, tutto = pnTutto(), dis = tutto ? '' : ' disabled';
@@ -24711,19 +24840,88 @@ const CG_CDU_AMB = {Personale:'pp', Comunitario:'pc', Spirituale:'ps'};
 const CG_CDU_LAB = {b1:'Chi siamo oggi', b2:'Educativa: passaggi di branca', b2a:'Su cosa lavoriamo', b2b:'Di cosa hanno più bisogno ragazzi e ragazze', b3:'Staff e formazione', b4:'Famiglie', b5:'Risorse', b6:'Sviluppo e territorio'};
 const CG_CDU_SEM = {v:'tutto a posto', g:'ci pensiamo', r:'ci serve una mano'};
 const CGCDU = {pid:'', st:'', carte:[], g:null, mie:false, err:''};
+// Carte nel formato 2: la riga della Carta ha la stessa chiave della riga del PP, quindi nessuna mappatura (aderenza 1:1).
+// Si leggono ancora, con la vecchia mappatura e solo se il testo c'è, le Carte consegnate nel formato precedente (b1…b6): nessun dato si perde.
 function cgCduItems(r){
   const out = []; if(CGCDU.st !== 'ok') return out;
-  CGCDU.carte.forEach(c => { const d = c.data || {}, b = d.b || {}, u = String(d.unita || c.autore_nome || 'Unità').trim() || 'Unità', sem = d.s || {};
-    (CG_CDU_RIGHE[r] || []).forEach(k => { let t = String(b[k] || '').trim();
-      if(k === 'b1' && d.n && Number(d.n.tot) > 0) t = (Number(d.n.tot) + ' tra ragazzi e ragazze' + (d.n.staff ? ', ' + d.n.staff + ' di staff' : '') + (t ? '. ' : '')) + t;
-      if(t) out.push({u, k, lab:CG_CDU_LAB[k] || k, t, sem:CG_CDU_SEM[sem[k]] || ''}); });
-    (d.edu || []).forEach(x => { if(CG_CDU_AMB[x.amb] !== r) return; const t = [String(x.pri || '').trim(), String(x.nec || '').trim(), (x.ob || []).length ? 'Obiettivi: ' + x.ob.join('; ') : ''].filter(Boolean).join(' — ');
-      if(t) out.push({u, k:'edu', lab:'Dalla programmazione: ' + x.amb, t, sem:''}); }); });
+  const T = v => String(v || '').trim(), SE = window.CDU_SEMS || {}, ord = {L:0, E:1, R:2};
+  const C = CGCDU.carte.slice().sort((a, b) => (ord[a.autore_branca] == null ? 9 : ord[a.autore_branca]) - (ord[b.autore_branca] == null ? 9 : ord[b.autore_branca]) || String(a.data && a.data.unita || a.autore_nome).localeCompare(String(b.data && b.data.unita || b.autore_nome), 'it'));
+  C.forEach(c => { const d = c.data || {}, b = d.b || {}, u = String(d.unita || c.autore_nome || 'Unità').trim() || 'Unità', br = c.autore_branca || '', sem = d.s || {}, x = (d.r && d.r[r]) || {};
+    const sm = SE[sem[r]] && (window.CDU_RK && window.CDU_RK.has(r)) ? sem[r] : '';
+    if(T(x.p) || T(x.n) || sm) out.push({u, br, k:'r', lab:x.src === 'pee' ? 'Dalla programmazione' : '', p:T(x.p), n:T(x.n), sm, sem:sm ? SE[sm][1] : ''});
+    if(r === 'ce' && d.n && Number(d.n.tot) > 0) out.push({u, br, k:'num', lab:'Numeri', t:Number(d.n.tot) + ' tra ragazzi e ragazze' + (Number(d.n.m) || Number(d.n.f) ? ' (' + (Number(d.n.m) || 0) + ' maschi, ' + (Number(d.n.f) || 0) + ' femmine)' : ''), sem:''});
+    if(r === 'sa' && d.n && Number(d.n.staff) > 0) out.push({u, br, k:'num', lab:'Numeri', t:Number(d.n.staff) + (Number(d.n.staff) === 1 ? ' persona' : ' persone') + ' di staff', sem:''});
+    (CG_CDU_RIGHE[r] || []).forEach(k => { let t = T(b[k]); if(!t) return;
+      if(k === 'b1' && d.n && Number(d.n.tot) > 0) t = (Number(d.n.tot) + ' tra ragazzi e ragazze' + (d.n.staff ? ', ' + d.n.staff + ' di staff' : '') + '. ') + t;
+      out.push({u, br, k, lab:'Formato precedente · ' + (CG_CDU_LAB[k] || k), t, sem:CG_CDU_SEM[sem[k]] || ''}); });
+    (d.edu || []).forEach(y => { if(CG_CDU_AMB[y.amb] !== r) return; const t = [T(y.pri), T(y.nec), (y.ob || []).length ? 'Obiettivi: ' + y.ob.join('; ') : ''].filter(Boolean).join(' — ');
+      if(t) out.push({u, br, k:'edu', lab:'Dalla programmazione: ' + y.amb, t, sem:''}); }); });
   return out;
 }
+// Formazione dello staff: barre per Unità e per il Gruppo, dai conteggi anonimi della tabella dello staff (aggiornati a ogni salvataggio dell'Unità)
+function cgFormHTML(){
+  const ord = {L:0, E:1, R:2}, K = [['for_in', 'FOR.IN'], ['for_m', 'FOR.M'], ['for_a', 'FOR.A'], ['for_g', 'FOR.G']];
+  const C = CGCDU.carte.filter(c => c.data && c.data.form && Number(c.data.form.tot) > 0).slice().sort((a, b) => (ord[a.autore_branca] == null ? 9 : ord[a.autore_branca]) - (ord[b.autore_branca] == null ? 9 : ord[b.autore_branca]) || String((a.data || {}).unita || '').localeCompare(String((b.data || {}).unita || ''), 'it'));
+  if(!C.length) return '';
+  const chip = window.cduChip || (() => ''); const tot = {tot:0, dic:0, c:{}};
+  C.forEach(c => { const f = c.data.form; tot.tot += Number(f.tot) || 0; tot.dic += Number(f.dic) || 0; K.forEach(([k]) => { tot.c[k] = (tot.c[k] || 0) + (Number((f.c || {})[k]) || 0); }); });
+  const bar = (n, t) => `<div style="display:flex;align-items:center;gap:6px"><span aria-hidden="true" style="flex:1;min-width:40px;height:8px;background:#E4EDE6;border-radius:4px;overflow:hidden"><i style="display:block;height:8px;width:${t ? Math.min(100, Math.round(n / t * 100)) : 0}%;background:#1B5E42"></i></span><span style="font-size:12px;white-space:nowrap">${n} su ${t}</span></div>`;
+  const riga = (nome, br, f) => `<tr><th scope="row" style="text-align:left;font-size:12px;padding:4px 6px">${chip(br)} ${esc(nome)}<span style="display:block;font-size:11px;font-weight:400;color:${Number(f.dic) < Number(f.tot) ? '#8a5a00' : '#5f5f58'}">${f.dic} su ${f.tot} hanno indicato la formazione${Number(f.dic) < Number(f.tot) ? ': dato incompleto' : ''}</span></th>${K.map(([k]) => `<td style="padding:4px 6px">${bar(Number((f.c || {})[k]) || 0, Number(f.tot) || 0)}</td>`).join('')}</tr>`;
+  return `<div style="border:1px solid #D9CFE0;border-radius:8px;padding:8px 10px;margin:4px 0 8px;background:#FBF8FC"><div style="font-size:12px;font-weight:700;color:#7a3f8f">Formazione degli staff, dalle tabelle delle Unità</div><div style="font-size:11.5px;color:#5f5f58">Solo conteggi, mai nomi. Si aggiorna da sola quando le Unità salvano la loro programmazione, finché l’Ascolto è aperto.</div><div style="overflow-x:auto"><table style="border-collapse:collapse;width:100%;min-width:480px"><thead><tr><th scope="col" style="text-align:left;font-size:11px;padding:4px 6px">Unità</th>${K.map(([, t]) => `<th scope="col" style="text-align:left;font-size:11px;padding:4px 6px">${t}</th>`).join('')}</tr></thead><tbody>${C.map(c => riga(String((c.data || {}).unita || c.autore_nome || 'Unità'), c.autore_branca, c.data.form)).join('')}${C.length > 1 ? riga('Tutto il Gruppo', '', tot) : ''}</tbody></table></div></div>`;
+}
+// Obiettivi educativi comuni: incrocio dei percorsi scelti nelle programmazioni delle Unità (24 percorsi uguali per tutte le Branche, quindi il confronto è esatto)
+function cgEduGruppi(){
+  const M = {}, T = v => String(v || '').trim();
+  CGCDU.carte.forEach(c => { const d = c.data || {}, u = T(d.unita || c.autore_nome) || 'Unità', br = c.autore_branca || '';
+    (d.edu || []).forEach(x => { if(!T(x.pri)) return; const id = x.id || (x.amb + '|' + x.pri); const g = M[id] = M[id] || {id, amb:x.amb, pri:x.pri, units:[], ob:{}};
+      if(!g.units.some(y => y.u === u)) g.units.push({u, br});
+      (x.ob || []).forEach(t => { const o = g.ob[t] = g.ob[t] || {t, units:[]}; if(!o.units.some(y => y.u === u)) o.units.push({u, br}); }); }); });
+  const AO = {Personale:0, Comunitario:1, Spirituale:2};
+  return Object.values(M).map(g => Object.assign(g, {ob:Object.values(g.ob).sort((a, b) => b.units.length - a.units.length)})).sort((a, b) => (AO[a.amb] == null ? 9 : AO[a.amb]) - (AO[b.amb] == null ? 9 : AO[b.amb]) || b.units.length - a.units.length);
+}
+function cgEduHTML(){
+  const G = cgEduGruppi(), nU = CGCDU.carte.length; if(!G.length) return '';
+  const chip = window.cduChip || (() => ''), cu = L => L.map(y => chip(y.br) + ' ' + esc(y.u)).join(' · ');
+  let h = `<div style="border:1px solid #D9CFE0;border-radius:8px;padding:8px 10px;margin:4px 0 8px;background:#FBF8FC"><div style="font-size:12px;font-weight:700;color:#7a3f8f">Obiettivi educativi comuni, dalle programmazioni delle Unità</div><div style="font-size:11.5px;color:#5f5f58">Si ricava dai percorsi che ogni Unità ha scelto: si aggiorna da solo. «In comune» = scelto da almeno due Unità.</div>`;
+  ['Personale', 'Comunitario', 'Spirituale'].forEach(a => { const L = G.filter(g => g.amb === a); if(!L.length) return;
+    h += `<div style="font-size:12px;font-weight:700;margin-top:6px">${a}</div>` + L.map((g, i) => `<div style="font-size:12.5px;line-height:1.5;margin:3px 0"><b>${esc(g.pri)}</b>${g.units.length > 1 ? ` <span style="font-weight:700;color:#1B5E42">· in comune (${g.units.length} Unità su ${nU})</span>` : ''}<div style="font-size:11.5px">${cu(g.units)}</div>${g.ob.length ? `<ul class="pn-ul" style="margin:2px 0">${g.ob.map(o => `<li>${esc(o.t)}${o.units.length > 1 ? ` <b style="color:#1B5E42">· in comune</b>` : ''}${o.units.length > 1 || g.ob.length > 0 ? `<span style="display:block;font-size:11px;color:#5f5f58">${cu(o.units)}</span>` : ''}</li>`).join('')}</ul>` : ''}${g.units.length > 1 ? `<button type="button" class="btn-ghost" style="min-height:36px;font-size:12px" data-edu="${esc(g.id)}" onclick="cgCduPortaEdu(this.dataset.edu)">Porta tra le necessità</button>` : ''}</div>`).join(''); });
+  return h + `</div>`;
+}
+window.cgCduPortaEdu = function(id){
+  const g = cgEduGruppi().find(x => x.id === id); if(!g) return; const e = CG_ENT.find(z => z.righe.some(x => x[0] === 'pee')); if(!e) return;
+  const a = cg2().analisi; a.pee = a.pee || {pos:'', nec:''}; const cur = String(a.pee.nec || ''), riga = 'Obiettivo educativo comune: ' + g.pri + ' (' + g.units.map(u => u.u).join(', ') + ')';
+  if(cur.includes(riga)){ clToast('Questa riga c’è già.'); return; }
+  a.pee.nec = (cur.replace(/\s+$/, '') ? cur.replace(/\s+$/, '') + '\n' : '') + riga;
+  const ta = document.getElementById('cg-an-pee-nec'); if(ta) ta.value = a.pee.nec;
+  saveDataDebounced(); cgScRefresh(e.k); clToast('Portato tra le necessità.');
+};
+// Passaggi di Branca e RIS: contati dai numeri per anno che le Unità scrivono nella loro programmazione (4 annate Branco e Reparto, 3 Compagnia).
+// «Passano» = ultimo anno di Branco/Reparto; «RIS» = rover del terzo anno (Percorso «Rover Servizio in unità»: strumento per il singolo, non obbligatorio).
+function cgNumAnn(c, i){ const n = (c.data || {}).n || {}, a = Array.isArray(n.ann) ? n.ann : []; if(!a.length || !a.some(v => Number(v) > 0)) return null; return Number(a[i]) || 0; }
+function cgPassaggiHTML(){
+  const ord = {L:0, E:1, R:2}, chip = window.cduChip || (() => '');
+  const C = CGCDU.carte.filter(c => (c.autore_branca === 'L' || c.autore_branca === 'E') && cgNumAnn(c, 3) != null).slice().sort((a, b) => ord[a.autore_branca] - ord[b.autore_branca] || String((a.data || {}).unita || '').localeCompare(String((b.data || {}).unita || ''), 'it'));
+  if(!C.length) return '';
+  const sum = {L:0, E:0}; C.forEach(c => { sum[c.autore_branca] += cgNumAnn(c, 3); });
+  const riga = c => { const v = cgNumAnn(c, 3), dest = c.autore_branca === 'L' ? 'Reparto' : 'Compagnia'; return `<li style="margin:2px 0">${chip(c.autore_branca)} ${esc(String((c.data || {}).unita || c.autore_nome || 'Unità'))}: <b>${v}</b> ${v === 1 ? 'passa' : 'passano'} in ${dest}</li>`; };
+  const tot = [sum.L || C.some(c => c.autore_branca === 'L') ? `dal Branco al Reparto: <b>${sum.L}</b>` : '', sum.E || C.some(c => c.autore_branca === 'E') ? `dal Reparto alla Compagnia: <b>${sum.E}</b>` : ''].filter(Boolean).join(' · ');
+  return `<div style="border:1px solid #D9CFE0;border-radius:8px;padding:8px 10px;margin:4px 0 8px;background:#FBF8FC"><div style="font-size:12px;font-weight:700;color:#7a3f8f">Chi passa alla Branca successiva a fine anno scout</div><div style="font-size:12.5px;margin-top:4px">${tot}</div><ul style="margin:4px 0 0;padding-left:18px;font-size:12px;list-style:none;padding-left:0">${C.map(riga).join('')}</ul><div style="font-size:11.5px;color:#5f5f58;margin-top:4px">Sono i ragazzi e le ragazze dell’ultimo anno di Branco o Reparto, dai numeri per anno scritti dalle Unità. Solo conteggi, nessun nome; non conta anticipi o permanenze decise caso per caso.</div></div>`;
+}
+function cgRisHTML(){
+  const C = CGCDU.carte.filter(c => c.autore_branca === 'R' && cgNumAnn(c, 2) != null); if(!C.length) return '';
+  const chip = window.cduChip || (() => ''), tot = C.reduce((t, c) => t + cgNumAnn(c, 2), 0);
+  return `<div style="border:1px solid #D9CFE0;border-radius:8px;padding:8px 10px;margin:4px 0 8px;background:#FBF8FC"><div style="font-size:12px;font-weight:700;color:#7a3f8f">Rover che potrebbero fare Servizio in Unità (RIS)</div><div style="font-size:12.5px;margin-top:4px"><b>${tot}</b> ${tot === 1 ? 'rover' : 'rover'} al terzo anno${C.length > 1 ? ' (' + C.map(c => chip('R') + ' ' + esc(String((c.data || {}).unita || c.autore_nome || 'Compagnia')) + ': ' + cgNumAnn(c, 2)).join(' · ') + ')' : ' in ' + esc(String((C[0].data || {}).unita || C[0].autore_nome || 'Compagnia'))}</div><div style="font-size:11.5px;color:#5f5f58;margin-top:4px">È il numero di chi potrebbe farlo, non di chi lo farà: il Servizio in Unità è uno strumento per il singolo, non è obbligatorio e non serve a coprire staff in difficoltà. Lo decide il Consiglio di Gruppo, sentito il Capo Compagnia.</div></div>`;
+}
 function cgCduRigaHTML(r){
-  const L = cgCduItems(r); if(!L.length) return '';
-  return `<details style="margin:2px 0 8px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#7a3f8f;min-height:32px;padding:6px 0">Dalle Carte di Unità (${L.length})</summary>${L.map((x, i) => `<div style="border-left:3px solid #C9B3D3;padding:4px 0 4px 10px;margin:6px 0"><div style="font-size:11px;color:#5f5f58">«${esc(x.u)}» · ${esc(x.lab)}${x.sem ? ' · ' + esc(x.sem) : ''}</div><div style="font-size:12.5px;line-height:1.5;white-space:pre-wrap">${esc(x.t)}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><button type="button" class="btn-ghost" style="min-height:36px;font-size:12px" onclick="cgCduPorta('${r}','pos',${i})">Porta tra gli aspetti positivi</button><button type="button" class="btn-ghost" style="min-height:36px;font-size:12px" onclick="cgCduPorta('${r}','nec',${i})">Porta tra le necessità</button></div></div>`).join('')}</details>`;
+  const L = cgCduItems(r), extra = r === 'fi' ? cgFormHTML() : r === 'pee' ? cgEduHTML() : r === 'pb' ? cgPassaggiHTML() : r === 'cp' ? cgRisHTML() : ''; if(!L.length) return extra;
+  const SE = window.CDU_SEMS || {}, chip = window.cduChip || (() => '');
+  const cnt = {}; L.forEach(x => { if(x.sm) cnt[x.sm] = (cnt[x.sm] || 0) + 1; });
+  const riep = ['v', 'g', 'r', 'n'].filter(k => cnt[k]).map(k => SE[k][0] + ' ' + cnt[k] + ' ' + SE[k][1]).join(' · ');
+  const cp = r === 'cp';
+  const bt = (f, i, t) => cp ? '' : `<button type="button" class="btn-ghost" style="min-height:36px;font-size:12px" onclick="cgCduPorta('${r}','${f}',${i})">${t}</button>`;
+  return extra + `<details style="margin:2px 0 8px"><summary style="cursor:pointer;font-size:12px;font-weight:700;color:#7a3f8f;min-height:32px;padding:6px 0">Dalle Carte di Unità (${L.length})${riep ? ' · ' + esc(riep) : ''}</summary>${cp ? `<p style="font-size:11.5px;color:#8a5a00;margin:4px 0">I Casi particolari si leggono qui ma non si portano: scrivi tu una sintesi senza dati personali, perché il Progetto Personale viaggia per mail e Word.</p>` : ''}${L.map((x, i) => `<div style="border-left:3px solid #C9B3D3;padding:4px 0 4px 10px;margin:6px 0"><div style="font-size:11px;color:#5f5f58">${chip(x.br)} «${esc(x.u)}»${x.lab ? ' · ' + esc(x.lab) : ''}${x.sem ? ' · <span aria-hidden="true">' + esc((SE[x.sm] || [''])[0]) + '</span> ' + esc(x.sem) : ''}</div>${x.k === 'r'
+      ? `${x.p ? `<div style="font-size:12.5px;line-height:1.5;white-space:pre-wrap"><i>Cosa funziona</i> · ${esc(x.p)}</div><div style="margin-top:4px">${bt('pos', i, 'Porta tra gli aspetti positivi')}</div>` : ''}${x.n ? `<div style="font-size:12.5px;line-height:1.5;white-space:pre-wrap;margin-top:4px"><i>Cosa serve</i> · ${esc(x.n)}</div><div style="margin-top:4px">${bt('nec', i, 'Porta tra le necessità')}</div>` : ''}`
+      : `<div style="font-size:12.5px;line-height:1.5;white-space:pre-wrap">${esc(x.t)}</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">${bt('pos', i, 'Porta tra gli aspetti positivi')}${bt('nec', i, 'Porta tra le necessità')}</div>`}</div>`).join('')}</details>`;
 }
 function cgCduTopHTML(){
   const st = CGCDU.st, n = CGCDU.carte.length, g = CGCDU.g;
@@ -24735,7 +24933,7 @@ function cgCduTopHTML(){
   if(st === 'nogiro') return box('Il Piano di Gruppo non ha ancora un Ascolto: quando lo apri, le Unità consegnano la loro Carta.');
   if(st === 'err') return box(esc(CGCDU.err || 'Non riesco a leggere le Carte.') + ` <button type="button" class="btn-ghost" style="min-height:36px" onclick="cgCduCarica(true)">Riprova</button>`);
   if(!n) return box(g && g.stato === 'aperto' && !CGCDU.mie ? 'Le Carte delle Unità si leggono dopo aver consegnato le tue carte nell’Ascolto del Piano, oppure quando l’Ascolto è chiuso.' : 'Nessuna Unità ha ancora consegnato la sua Carta.') ;
-  return box(`${n} ${n === 1 ? 'Carta consegnata' : 'Carte consegnate'} nell’Ascolto ${esc(String(g.n))} (${g.stato === 'chiuso' ? 'chiuso' : 'aperto'}). Sotto le righe trovi cosa hanno scritto le Unità: non si copia niente da solo, scegli tu cosa portare e dove. Prima di portare un testo, controlla che non ci siano nomi di ragazzi e ragazze. <button type="button" class="btn-ghost" style="min-height:36px" onclick="cgCduCarica(true)">Aggiorna</button>`);
+  return box(`${n} ${n === 1 ? 'Carta consegnata' : 'Carte consegnate'} nell’Ascolto ${esc(window.giAnnoG ? window.giAnnoG(g) : String(g.n))} (${g.stato === 'chiuso' ? 'chiuso' : 'aperto'}). Sotto le righe trovi cosa hanno scritto le Unità: non si copia niente da solo, scegli tu cosa portare e dove. Prima di portare un testo, controlla che non ci siano nomi di ragazzi e ragazze. <button type="button" class="btn-ghost" style="min-height:36px" onclick="cgCduCarica(true)">Aggiorna</button>`);
 }
 function cgCduRiempi(){
   const top = document.getElementById('cg-cdu-top'); if(!top) return;
@@ -24763,8 +24961,10 @@ window.cgCduCarica = cgCduCarica;
 // aggiunge una riga agli appunti, senza toccare ciò che c'è già e senza ripetere la stessa riga
 window.cgCduPorta = function(r, f, i){
   const it = cgCduItems(r)[i]; if(!it || (f !== 'pos' && f !== 'nec')) return;
+  if(r === 'cp'){ clToast('I Casi particolari non si portano: scrivi tu una sintesi senza dati personali.'); return; }
   const e = CG_ENT.find(z => z.righe.some(x => x[0] === r)); if(!e) return;
-  const a = cg2().analisi; a[r] = a[r] || {pos:'', nec:''}; const cur = String(a[r][f] || ''), riga = '«' + it.u + '»: ' + it.t;
+  const tx = it.k === 'r' ? (f === 'pos' ? it.p : it.n) : it.t; if(!tx){ clToast('Qui non c’è niente da portare.'); return; }
+  const a = cg2().analisi; a[r] = a[r] || {pos:'', nec:''}; const cur = String(a[r][f] || ''), riga = '«' + it.u + '»: ' + tx;
   if(cur.includes(riga)){ clToast('Questa riga c’è già.'); return; }
   a[r][f] = (cur.replace(/\s+$/, '') ? cur.replace(/\s+$/, '') + '\n' : '') + riga;
   const ta = document.getElementById('cg-an-' + r + '-' + f); if(ta) ta.value = a[r][f];
@@ -26750,8 +26950,17 @@ function cduPre(){
   const hasNum = !!(num.tot || num.ann.some(v => v));
   let staff = {n:0, ruoli:[]}; try{ const t = (staffTab() || []).filter(r => String(r.nome || '').trim()); staff = {n:t.length, ruoli:t.map(r => String(r.ruolo || '').trim()).filter(Boolean)}; }catch(e){}
   const edu = []; try{ priSel().forEach((id, k) => { const a = id[0], P = (DB[a] || []).find(x => x.id === id), pr = (scheda.priorita || [])[k] || {};
-    edu.push({amb:CDU_AMB[a] || a, pri:priLabel(id), nec:String(pr.necessita || '').trim(), ob:(pr.obiettivi || []).map(j => P && P.obiettivi && P.obiettivi[j]).filter(Boolean)}); }); }catch(e){}
-  return {num:hasNum ? num : null, staff, edu:edu.length ? edu : null, prev:!!SH._prev};
+    edu.push({amb:CDU_AMB[a] || a, id, pri:priLabel(id), nec:String(pr.necessita || '').trim(), ob:(pr.obiettivi || []).map(j => P && P.obiettivi && P.obiettivi[j]).filter(Boolean)}); }); }catch(e){}
+  const oss = {}; try{ [['P', 'pp'], ['C', 'pc'], ['S', 'ps']].forEach(([a, k]) => { const o = ((scheda.osservazione || {})[a]) || {}, p = String(o.positivi || '').trim(), n = String(o.necessita || '').trim(); if(p || n) oss[k] = {p, n}; }); }catch(e){}
+  return {num:hasNum ? num : null, staff, edu:edu.length ? edu : null, oss:Object.keys(oss).length ? oss : null, form:cduFormCount(), prev:!!SH._prev};
+}
+// formazione dello staff: solo conteggi anonimi, ricavati dalla tabella dello staff (mai i nomi). «dic» = quante persone hanno indicato qualcosa.
+function cduFormCount(){
+  try{ const t = (staffTab() || []).filter(r => String(r.nome || '').trim()); if(!t.length) return null;
+    const c = {for_in:0, for_m:0, for_a:0, for_g:0, for_c:0, for_s:0, pe_fad:0, nessuna:0}; let dic = 0;
+    t.forEach(r => { const st = formStateRow(r); if(st.c.length || String(st.n || '').trim()) dic++; st.c.forEach(x => { const k = /^for_m_/.test(x) ? 'for_m' : x; if(k in c) c[k]++; }); });
+    return {tot:t.length, dic, c};
+  }catch(e){ return null; }
 }
 function cduUnitaNome(){ const n = String(typeof UNIT_NAME !== 'undefined' ? UNIT_NAME : '').trim(); return n || (FASCIA === 'L' ? 'Branco' : FASCIA === 'R' ? 'Compagnia' : 'Reparto'); }
 function cduPageHTML(){
@@ -26760,10 +26969,10 @@ function cduPageHTML(){
   return `<div class="sh-dh"><div><h1>Carta di Unità</h1><p class="sh-sub" style="margin:4px 0 0;max-width:70ch">Una pagina per dire al Gruppo come sta la vostra Unità, perché il Capo Gruppo possa scrivere il Piano di Gruppo partendo da voi. Non è una classifica.</p></div></div>
     <section class="sh-card2 wide" aria-labelledby="cdu-h"><h3 id="cdu-h">Compilala con lo staff</h3>${cduGuidaHTML()}
     <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">${cduFormHTML({st:c, pre:cduPre(), fn:'cduSet', px:'cdu', ro})}</div>
-    <p class="sh-hint" id="cdu-st" role="status" aria-live="polite" style="margin:10px 0 0">${cons ? E('Consegnata il ' + cons.il.split('-').reverse().join('/') + ' all’Ascolto ' + cons.g + ' di «' + (cons.t || 'Piano di Gruppo') + '».') + (mod ? ' Hai cambiato la Carta dopo la consegna: consegnala di nuovo.' : '') : ''}</p>
+    <p class="sh-hint" id="cdu-st" role="status" aria-live="polite" style="margin:10px 0 0">${cons ? E('Consegnata il ' + cons.il.split('-').reverse().join('/') + ' all’Ascolto ' + (cons.ga || cons.g) + ' di «' + (cons.t || 'Piano di Gruppo') + '».') + (mod ? ' Hai cambiato la Carta dopo la consegna: consegnala di nuovo.' : '') : ''}</p>
     ${ro ? '' : `<div id="cdu-dest" style="margin-top:8px"></div>`}</section>`;
 }
-window.shCdU = function(){ ensurePanels(); SH.ppv = 'cdu'; ownOff(); $('panel-pp').innerHTML = cduPageHTML(); own('panel-pp'); if(!window.BRO) cduLoadDest(); };
+window.shCdU = function(){ ensurePanels(); SH.ppv = 'cdu'; ownOff(); $('panel-pp').innerHTML = cduPageHTML(); own('panel-pp'); if(!window.BRO){ cduLoadDest(); try{ cduSyncDer(); }catch(e){} } };
 window.cduSet = function(kind, k, v){
   if(window.BRO) return; const c = scheda.cdu || (scheda.cdu = cduVuota()); cduApplica(c, kind, k, v); c.mod = Date.now(); saveDataDebounced();
   const e = $('cdu-st'); if(e && c.cons) e.textContent = 'Hai cambiato la Carta dopo la consegna: consegnala di nuovo.';
@@ -26779,21 +26988,37 @@ async function cduLoadDest(){
     for(const p of piani){ const g = (await PIANI.giri(p.id)).find(x => x.stato === 'aperto'); if(g) out.push({p, g}); }
     SH._cduG = out; const b2 = $('cdu-dest'); if(SH.ppv !== 'cdu' || !b2) return;
     if(!out.length){ b2.innerHTML = `<p class="sh-hint">${piani.length ? 'Il Capo Gruppo non ha ancora aperto l’Ascolto. Quando lo apre, consegni la Carta da qui.' : 'Non vedi ancora nessun Piano di Gruppo: chiedi al Capo Gruppo di invitarti con la tua email.'}</p>`; return; }
-    b2.innerHTML = `${out.length > 1 ? `<label class="sh-lb" for="cdu-dsel">A quale Piano la consegni?</label><select class="sh-in" id="cdu-dsel" style="max-width:420px">${out.map(x => `<option value="${esc(x.g.id)}">${esc((x.p.titolo || 'Piano di Gruppo') + ' · Ascolto ' + x.g.n)}</option>`).join('')}</select>` : `<p class="sh-hint" style="margin:0 0 6px">Ascolto ${out[0].g.n} di «${esc(out[0].p.titolo || 'Piano di Gruppo')}»${out[0].g.scadenza ? ', scadenza ' + esc(out[0].g.scadenza.split('-').reverse().join('/')) : ''}.</p>`}
+    b2.innerHTML = `${out.length > 1 ? `<label class="sh-lb" for="cdu-dsel">A quale Piano la consegni?</label><select class="sh-in" id="cdu-dsel" style="max-width:420px">${out.map(x => `<option value="${esc(x.g.id)}">${esc((x.p.titolo || 'Piano di Gruppo') + ' · ' + (window.giEtichetta ? window.giEtichetta(x.g, []) : 'Ascolto ' + x.g.n))}</option>`).join('')}</select>` : `<p class="sh-hint" style="margin:0 0 6px">${esc(window.giEtichetta ? window.giEtichetta(out[0].g, []) : 'Ascolto ' + out[0].g.n)} di «${esc(out[0].p.titolo || 'Piano di Gruppo')}»${out[0].g.scadenza ? ', scadenza ' + esc(out[0].g.scadenza.split('-').reverse().join('/')) : ''}.</p>`}
       <div class="anv-act"><button type="button" class="sh-btn" id="cdu-go" onclick="cduDeliver()">Consegna all’Ascolto del Piano di Gruppo</button></div>`;
   }catch(e){ const b3 = $('cdu-dest'); if(b3) b3.innerHTML = '<p class="sh-hint">' + esc(typeof pianoErr === 'function' ? pianoErr(e) : clErr(e)) + '</p>'; }
 }
+// La Carta consegnata resta sempre aggiornata: a ogni salvataggio della programmazione, se i dati ricavati (numeri, staff, formazione, osservazioni, priorità) sono cambiati,
+// si riscrivono nella Carta già consegnata. Le risposte scritte a mano restano quelle consegnate (si cambiano solo riconsegnando). A Ascolto chiuso la Carta è ferma.
+window.cduSyncDer = function(){ try{ const c = scheda && scheda.cdu; if(!c || !c.cons || window.BRO) return; }catch(e){ return; } clearTimeout(SH._cduSyT); SH._cduSyT = setTimeout(cduSyncRun, 2500); };
+async function cduSyncRun(){
+  try{
+    const c = scheda.cdu; if(window.BRO || MODE === 'staff' || !c || !c.cons || !c.cons.gid || !CL.sb || !CL.user || !giPuoConsegnareCU()) return;
+    if(c.cons.uid && c.cons.uid !== CL.user.id) return;
+    const der = cduDerivati(cduPre()); if(!der) return; const sig = JSON.stringify(der); if(c.cons.sig === sig) return;
+    if(!(await PIANI.giriPronti())) return;
+    const gi = (await PIANI.giri(c.cons.pid)).find(x => x.id === c.cons.gid); if(!gi || gi.stato !== 'aperto') return;
+    const mio = (await PIANI.contributi(c.cons.gid)).find(x => x.tipo === 'unita' && x.autore_id === CL.user.id && x.consegnato); if(!mio) return;
+    await PIANI.contributoSalva(c.cons.gid, 'unita', cduApplicaDer(JSON.parse(JSON.stringify(mio.data || {})), der), true);
+    c.cons.sig = sig; scheda.cdu = c; saveData(true);
+  }catch(e){}
+}
+window.cduSyncRun = cduSyncRun;
 window.cduDeliver = async function(){
   if(window.BRO || !giPuoConsegnareCU()) return; const c = scheda.cdu || cduVuota();
   if(cduVuotaDel(c)){ showToast('La Carta è vuota: scrivi almeno una riga prima di consegnare.'); return; }
   const L = SH._cduG || []; if(!L.length){ showToast('Non c’è un Ascolto aperto a cui consegnarla.'); return; }
   const sel = $('cdu-dsel'); const it = (sel && L.find(x => x.g.id === sel.value)) || L[0];
   if(c.cons && c.cons.gid === it.g.id && c.cons.uid && CL.user && c.cons.uid !== CL.user.id){ showToast('La Carta è già stata consegnata da ' + (c.cons.dn || 'un’altra persona dello staff') + ': per cambiarla deve riconsegnarla lei o lui.'); return; }
-  if(!confirm('Consegni la Carta di Unità all’Ascolto ' + it.g.n + ' di «' + (it.p.titolo || 'Piano di Gruppo') + '»?\n\nControlla che non ci siano nomi di ragazzi e ragazze né giudizi sulle persone. Puoi consegnarla di nuovo fino alla chiusura dell’Ascolto.')) return;
+  if(!confirm('Consegni la Carta di Unità all’Ascolto ' + (window.giAnnoG ? window.giAnnoG(it.g) : it.g.n) + ' di «' + (it.p.titolo || 'Piano di Gruppo') + '»?\n\nControlla che non ci siano nomi di ragazzi e ragazze (ammessi solo nei Casi particolari, se servono) né giudizi sulle persone. Puoi consegnarla di nuovo fino alla chiusura dell’Ascolto.')) return;
   const b = $('cdu-go'); if(b) b.disabled = true;
   try{
     await PIANI.contributoSalva(it.g.id, 'unita', cduPayload(c, cduPre(), cduUnitaNome()), true);
-    c.cons = {gid:it.g.id, pid:it.p.id, g:it.g.n, t:it.p.titolo || '', il:isoOggi(), ts:Date.now(), uid:(CL.user && CL.user.id) || '', dn:clMyName() || ''}; scheda.cdu = c; saveData(true);
+    c.cons = {gid:it.g.id, pid:it.p.id, g:it.g.n, ga:(window.giAnnoG ? window.giAnnoG(it.g) : ''), t:it.p.titolo || '', il:isoOggi(), ts:Date.now(), uid:(CL.user && CL.user.id) || '', dn:clMyName() || '', sig:JSON.stringify(cduDerivati(cduPre()))}; scheda.cdu = c; saveData(true);
     showToast('Carta di Unità consegnata.'); if(SH.ppv === 'cdu') shCdU();
   }catch(e){ if(b) b.disabled = false; showToast(typeof pianoErr === 'function' ? pianoErr(e) : clErr(e)); }
 };

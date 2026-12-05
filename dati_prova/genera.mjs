@@ -52,11 +52,22 @@ const carteCG = {v: 1, a: {
   gestionale: {v: 'Le famiglie aiutano.', c: 'Manca un inventario dei materiali.', p: 'Giornata di manutenzione con le famiglie.', b: false},
   sviluppo: {v: 'Il Branco è affiatato.', c: 'Poche nuove iscrizioni.', p: 'Un open day.', b: false},
   territorio: {v: 'Buon rapporto con il parco.', c: 'Il quartiere ci conosce poco.', p: 'Una festa di quartiere.', b: false}}};
+const rr = (p, n) => ({p: p || '', n: n || ''});
 const cartaUnita = {
-  prova_reparto: {v: 1, unita: 'Reparto Aquile (prova)', b: {b1: 'Siamo cresciuti: tre persone nuove da settembre.', b2: 'Il passaggio in Clan preoccupa le più grandi.', b2a: 'Tecniche di campo e autonomia delle squadriglie.', b2b: 'Più fiducia in sé e decisioni condivise.', b3: 'Servono formatori per le persone appena arrivate.', b4: 'Poche famiglie presenti alle riunioni.', b5: 'Il locale ha un’infiltrazione.', b6: 'Perdiamo ragazzi e ragazze intorno ai 14 anni.', b7r: 'Un aiuto per sistemare il locale.', b7o: 'Un weekend di tecniche di campo per tutto il Gruppo.'}, s: {b3: 'r', b4: 'g', b5: 'r', b6: 'g'}, n: {tot: 22, m: 11, f: 11, staff: 5},
-    edu: [{amb: 'Personale', pri: 'P1 Autonomia', nec: 'Fiducia in sé nelle decisioni', ob: ['Gestire in autonomia un compito assegnato']}, {amb: 'Comunitario', pri: 'C3 Leadership collaborativa', nec: '', ob: ['Relazionarsi nei gruppi di appartenenza in modo costruttivo.']}]},
-  prova_branco: {v: 1, unita: 'Branco Fiore Rosso (prova)', b: {b1: 'Siamo 24 tra Lupetti e Lupette; lo staff è completo.', b2: 'Il passaggio al Reparto è la nostra preoccupazione principale.', b3: 'Due persone di staff devono ancora fare il campo scuola.', b4: 'Le famiglie partecipano molto.', b5: 'Mancano materiali per i giochi.', b6: 'Abbiamo una lista d’attesa di 5 bambini e bambine.', b7r: 'Un percorso condiviso per il passaggio.', b7o: 'Una giornata di giochi aperta alle famiglie.'}, s: {b3: 'g', b4: 'v', b5: 'g', b6: 'v'}, n: {tot: 24, m: 12, f: 12, staff: 4}, edu: []},
-  prova_clan: {v: 1, unita: 'Compagnia Alfa (prova)', b: {b1: 'Siamo 11, di cui 3 in servizio nelle altre Unità.', b2: 'Il passaggio dal Reparto: accoglienza da organizzare.', b3: 'Lo staff è giovane e ha poca formazione.', b5: 'Una sede propria per le riunioni.', b6: 'Collaboriamo con la parrocchia e la biblioteca.'}, s: {b3: 'r', b5: 'g', b6: 'v'}, n: {tot: 11, m: 6, f: 5, staff: 3}, edu: []}};
+  prova_reparto: {v: 2, unita: 'Reparto Aquile (prova)', b: {b7r: 'Un aiuto per sistemare il locale.', b7o: 'Un weekend di tecniche di campo per tutto il Gruppo.'},
+    s: {ce: 'v', pb: 'r', fi: 'r', gr: 'g', gg: 'g', gs: 'r', sg: 'g', cp: 'g'},
+    r: {ce: rr('Siamo cresciuti: tre persone nuove da settembre.'), pb: rr('', 'Il passaggio in Compagnia preoccupa le più grandi.'), fi: rr('', 'Servono formatori per le persone appena arrivate.'), gg: rr('', 'Poche famiglie presenti alle riunioni.'), gs: rr('', 'Il locale ha un’infiltrazione.'), sg: rr('', 'Perdiamo ragazzi e ragazze intorno ai 14 anni.'), cp: rr('', 'Una persona con BES: serve un’educatrice di supporto.'),
+      pp: {p: 'Tecniche di campo e autonomia delle squadriglie.', n: 'Più fiducia in sé e decisioni condivise.', src: 'pee'}},
+    n: {tot: 22, m: 11, f: 11, ann: [8, 6, 5, 3], staff: 5}, form: {tot: 5, dic: 5, c: {for_in: 4, for_m: 2, for_a: 1, for_g: 0, for_c: 0, for_s: 0, pe_fad: 1, nessuna: 1}},
+    edu: [{amb: 'Personale', id: 'P1', pri: 'P1 Autonomia', nec: 'Fiducia in sé nelle decisioni', ob: ['Gestire in autonomia un compito assegnato']}, {amb: 'Comunitario', id: 'C3', pri: 'C3 Leadership collaborativa', nec: '', ob: ['Relazionarsi nei gruppi di appartenenza in modo costruttivo.']}], fonte: 'pee'},
+  prova_branco: {v: 2, unita: 'Branco Fiore Rosso (prova)', b: {b7r: 'Un percorso condiviso per il passaggio.', b7o: 'Una giornata di giochi aperta alle famiglie.'},
+    s: {ce: 'v', pb: 'r', fi: 'g', gg: 'v', gm: 'g', sg: 'v'},
+    r: {ce: rr('Siamo 24 tra Lupetti e Lupette; lo staff è completo.'), pb: rr('', 'Il passaggio al Reparto è la nostra preoccupazione principale.'), fi: rr('', 'Due persone di staff devono ancora fare il campo scuola.'), gg: rr('Le famiglie partecipano molto.'), gm: rr('', 'Mancano materiali per i giochi.'), sg: rr('Abbiamo una lista d’attesa di 5 bambini e bambine.')},
+    n: {tot: 24, m: 12, f: 12, ann: [8, 7, 5, 4], staff: 4}, form: {tot: 4, dic: 4, c: {for_in: 4, for_m: 2, for_a: 0, for_g: 0, for_c: 0, for_s: 0, pe_fad: 0, nessuna: 0}}, edu: [], fonte: 'libera'},
+  prova_clan: {v: 2, unita: 'Compagnia Alfa (prova)', b: {},
+    s: {ce: 'v', pb: 'g', fi: 'r', gs: 'g', ti: 'v', cp: 'v'},
+    r: {ce: rr('Siamo 11, di cui 3 rover del terzo anno.'), pb: rr('', 'Il passaggio dal Reparto: accoglienza da organizzare.'), fi: rr('', 'Lo staff è giovane e ha poca formazione.'), gs: rr('', 'Una sede propria per le riunioni.'), ti: rr('Collaboriamo con la parrocchia e la biblioteca.'), cp: rr('Tre rover del terzo anno pronti per il servizio in unità.')},
+    n: {tot: 11, m: 6, f: 5, ann: [4, 4, 3], staff: 3}, form: {tot: 3, dic: 2, c: {for_in: 2, for_m: 0, for_a: 0, for_g: 0, for_c: 0, for_s: 0, pe_fad: 0, nessuna: 1}}, edu: [], fonte: 'libera'}};
 
 // PP del Capo Gruppo
 const A = (pos, nec) => ({pos: pos || '', nec: nec || ''});
@@ -116,12 +127,12 @@ ${risposte.map(r => `  insert into public.pee_piani_risposte (piano_id, azione_i
   -- Ascolto aperto: le tue carte (consegnate: così puoi leggere le Carte di Unità) e la Carta del «Reparto Aquile (prova)»
   insert into public.pee_piani_giri (piano_id, n, ritmo, fase, stato, aperto_da) values (v_piano, 1, 'standard', 'giro1', 'aperto', v_uid) returning id into v_giro;
   insert into public.pee_piani_contributi (giro_id, piano_id, autore_id, autore_nome, tipo, data, consegnato) values (v_giro, v_piano, v_uid, 'Capo Gruppo di prova', 'carte', ${J(carteCG)}, true);
-  insert into public.pee_piani_contributi (giro_id, piano_id, autore_id, autore_nome, tipo, data, consegnato) values (v_giro, v_piano, v_uid, 'Capo Unità del Reparto (prova)', 'unita', ${J(cartaUnita.prova_reparto)}, true);
+  insert into public.pee_piani_contributi (giro_id, piano_id, autore_id, autore_nome, autore_branca, tipo, data, consegnato) values (v_giro, v_piano, v_uid, 'Capo Unità del Reparto (prova)', 'E', 'unita', ${J(cartaUnita.prova_reparto)}, true);
   if v_u2 is not null then
-    insert into public.pee_piani_contributi (giro_id, piano_id, autore_id, autore_nome, tipo, data, consegnato) values (v_giro, v_piano, v_u2, 'Capo Unità del Branco (prova)', 'unita', ${J(cartaUnita.prova_branco)}, true);
+    insert into public.pee_piani_contributi (giro_id, piano_id, autore_id, autore_nome, autore_branca, tipo, data, consegnato) values (v_giro, v_piano, v_u2, 'Capo Unità del Branco (prova)', 'L', 'unita', ${J(cartaUnita.prova_branco)}, true);
   end if;
   if v_u3 is not null then
-    insert into public.pee_piani_contributi (giro_id, piano_id, autore_id, autore_nome, tipo, data, consegnato) values (v_giro, v_piano, v_u3, 'Capo Unità del Clan (prova)', 'unita', ${J(cartaUnita.prova_clan)}, true);
+    insert into public.pee_piani_contributi (giro_id, piano_id, autore_id, autore_nome, autore_branca, tipo, data, consegnato) values (v_giro, v_piano, v_u3, 'Capo Unità del Clan (prova)', 'R', 'unita', ${J(cartaUnita.prova_clan)}, true);
   end if;
   raise notice 'Fatto. Piano % · PP % · Ascolto %', v_piano, v_pp, v_giro;
 end $$;

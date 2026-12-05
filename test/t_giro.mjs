@@ -48,7 +48,7 @@ const sc7 = await luca.ev(() => document.getElementById('gi-sc').value);
 ok(sc4 < sc7, 'cambiando ritmo cambia la scadenza proposta (' + sc4 + ' → ' + sc7 + ')');
 await luca.P.click('#gi-apri'); await sleep(1500);
 ok(db.t.pee_piani_giri.length === 1 && db.t.pee_piani_giri[0].stato === 'aperto' && db.t.pee_piani_giri[0].ritmo === 'standard' && db.t.pee_piani_giri[0].scadenza === sc7, 'il giro è aperto, ritmo standard, con la scadenza');
-ok(/Ascolto 1 · ritmo standard/.test(await txt(luca, '#gi-t')) && await cnt(luca, '#gi-pas-t') === 1, 'la pagina mostra il giro e «I tuoi passi»');
+ok(/Ascolto \d{4}-\d{2} · ritmo standard/.test(await txt(luca, '#gi-t')) && await cnt(luca, '#gi-pas-t') === 1, 'la pagina mostra il giro e «I tuoi passi»');
 await sez(luca, 'g-carte');
 ok(await cnt(luca, '.gi-carta') >= 5, 'le carte ci sono');
 await sez(luca, 'g-giro');
