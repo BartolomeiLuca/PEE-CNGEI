@@ -61,5 +61,13 @@ ok(dv.a === 'Dal Progetto di Sezione: lavorare sull’inclusione' && dv.e === 1,
 // tolti gli Appunti: spariscono dalla Carta
 const dv2 = await ev(() => { scheda.pp.appPdg = ''; const o = cduApplicaDer({v:2, b:{}, s:{}, r:{}, appPdg:'vecchio'}, cduDerivati(cduPre())); return 'appPdg' in o; });
 ok(dv2 === false, 'senza Appunti, il dato non resta nella Carta');
+// Formativa: fr, fi (blocco dai conteggi o domanda), fp
+const g = (b, f) => ev(([b, f]) => cduFormHTML({st:cduVuota(), pre:{br:b, edu:null, oss:null, num:null, staff:{n:0, ruoli:[]}, form:f}, fn:'x', px:'z'}).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), [b, f]);
+const fF = await g('E', {tot:5, dic:4, c:{for_in:4, for_m:2, for_a:1, for_g:0}}), fG = await g('E', null);
+ok(/Come sostenete la crescita nel ruolo di chi è appena arrivato\?/.test(fG) && !/Come accogliete e accompagnate/.test(fG), 'fr: crescita nel ruolo dei neo-inseriti');
+ok(/4 persone su 5 hanno indicato la formazione: FOR\.IN 4, FOR\.M 2, FOR\.A 1, FOR\.G 0\. Dato incompleto: mancano 1 persona/.test(fF) && !/A che punto è lo staff nel percorso di formazione/.test(fF), 'fi: con i dati dello staff, blocco con conteggi e senza la prima domanda');
+ok(/A che punto è lo staff nel percorso di formazione/.test(fG), 'fi: senza dati, la prima domanda resta');
+ok(/non hanno in programma il campo scuola\? Perché\? \(solo i motivi, senza nomi\)/.test(fF) && /Di che supporto avete bisogno dal Gruppo\?/.test(fF) && /verifica e restituzione dopo campi scuola ed eventi formativi\? Funzionano\?/.test(fF), 'fi: campi scuola, Progetto Personale, verifica: allineate alla fonte');
+ok(/coordinamenti di Branca regionali e agli eventi nazionali/.test(fG) && /risorse formative online/.test(fG) && /competenze tecniche \(primo soccorso, HACCP…\)\? Chi le ha già\?/.test(fG), 'fp: regionali, risorse online, competenze tecniche');
 ok(errs.length === 0, 'nessun errore di pagina ' + errs.join(' | '));
 await br.close(); summary(); process.exit(0);
