@@ -1,0 +1,20 @@
+// Il file PROVA_PP_Capo_Gruppo.json si carica con «Carica un progetto (JSON)» e il PP si apre.
+import { FakeDB, serve, launch, person, loginAs, sleep, ok, summary } from './harness.mjs';
+process.env.SITE = process.env.SITE || '/tmp/site_sh';
+const base = (await serve()) + 'anteprima/'; const br = await launch(process.argv[2] || 'chromium');
+const db = new FakeDB(); db.sql14 = true;
+const A = db.addUser('anna@x.it', 'password123', 'Anna Rossi');
+db.t.pee_profili.push({user_id:A.id, nome:'Anna Rossi', ruolo:'cg', branca:'', sezione:'Pesaro', gruppo:'2', area_rcdf:'altoadriatico', dashboard:{}});
+const pa = await person(br, db, {ctx:{viewport:{width:1280, height:900}}}); const P = pa.page, ev = (f, a) => P.evaluate(f, a);
+const errs = []; P.on('pageerror', e => errs.push(String(e).slice(0, 200)));
+await loginAs(P, base, A); await sleep(1800);
+await P.setInputFiles('input[type=file][onchange*="shImportJson"]', '/home/claude/pee-cngei/dati_prova/PROVA_PP_Capo_Gruppo.json'); await sleep(800);
+ok(await ev(() => /Il file contiene 1 progetto/.test(document.body.innerText)), 'il file è riconosciuto: 1 progetto');
+await ev(() => document.getElementById('cl-rall').click()); await sleep(2500);
+ok(db.t.pee_archivi.some(r => /PROVA · PP del Capo Gruppo/.test(r.titolo) && r.user_id === A.id), 'il progetto è nell’archivio dell’account');
+await ev(() => { try{ document.getElementById('cl-ov').classList.remove('show'); shGoHome(); }catch(e){} }); await sleep(1200);
+const id = db.t.pee_archivi.find(r => /PROVA/.test(r.titolo)).id;
+await ev(i => shOpen(i, 0), id); await sleep(3500); await ev(() => shPP('1')); await sleep(600);
+ok(await ev(() => ['E', 'F', 'G', 'S'].every(k => document.getElementById('cg-bd-' + k).textContent.trim() === 'Pronta') && document.getElementById('cg-bd-T').textContent.trim() === 'In corso'), 'PP aperto: E, F, G, S pronte; T in corso');
+ok(errs.length === 0, 'nessun errore di pagina' + (errs.length ? ': ' + errs.join(' | ') : ''));
+await br.close(); process.exit(summary() ? 1 : 0);

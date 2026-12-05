@@ -128,3 +128,25 @@ end $$;
 `;
 fs.writeFileSync(new URL('../supabase_dati_di_prova_5dicembre.sql', import.meta.url), sql);
 console.log('SQL', sql.length, 'caratteri');
+
+// ── Variante 2: il PP come file JSON (si carica da «Carica un progetto (JSON)») e lo script con SOLO il Piano ──
+fs.writeFileSync(new URL('./PROVA_PP_Capo_Gruppo.json', import.meta.url), JSON.stringify({app: 'PEE CNGEI', esportato: '2026-12-05T08:00:00.000Z', progetti: [{anno: 2026, titolo: TIT_PP, meta: metaPP, data: datiPP}]}, null, 1));
+const sql2 = `-- ══ DATI DI PROVA (fittizi) · solo il Piano di Gruppo · 5 dicembre 2026 ══
+-- Crea nel tuo account il Piano «${TIT_PIANO}», già deliberato (5 Obiettivi, 9 Azioni, alcune con le Branche). Niente Ascolto, niente Carte, niente risposte delle Branche:
+-- quelle si fanno dal vivo con gli altri account. Si può rilanciare: ricrea da capo solo questo Piano.
+-- Scrivi la tua email (l'account che fa il Capo Gruppo) nella riga v_email.
+do $$
+declare
+  v_email text := 'INSERISCI-LA-TUA-EMAIL';
+  v_uid uuid; v_piano uuid;
+begin
+  select id into v_uid from auth.users where lower(email) = lower(trim(v_email));
+  if v_uid is null then raise exception 'Nessun account con l''email «%»: scrivi la tua email esatta nella riga v_email.', v_email; end if;
+  delete from public.pee_piani where owner_id = v_uid and titolo = ${q(TIT_PIANO)};
+  insert into public.pee_piani (owner_id, owner_email, tipo, titolo, anno_inizio, durata, stato, data, updated_by_nome)
+  values (v_uid, lower(trim(v_email)), 'gruppo', ${q(TIT_PIANO)}, 2026, 3, 'deliberato', ${J(piano)}, 'Dati di prova') returning id into v_piano;
+  raise notice 'Fatto. Piano %', v_piano;
+end $$;
+`;
+fs.writeFileSync(new URL('../supabase_dati_di_prova_5dicembre_solo_piano.sql', import.meta.url), sql2);
+console.log('SQL2', sql2.length);
