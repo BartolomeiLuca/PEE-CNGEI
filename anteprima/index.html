@@ -20551,6 +20551,21 @@ function numSemaforo(cur, prev){
 const numUShort = (n, b) => { n = String(n || ''); const w = GI_BR_NOME[b] || ''; return w && n.toLowerCase().startsWith(w.toLowerCase() + ' ') ? n.slice(w.length + 1) : n; };
 window.numUShort = numUShort;
 window.numCalcola = numCalcola; window.numSemaforo = numSemaforo; window.numCarte = numCarte;
+// Indicatore di Risultato agganciato a un numero del Gruppo (PP del Capo Gruppo, Sezioni 2-3): solo numeri interi che si sommano tra le Unità.
+// Niente livelli (non si fa la media del Gruppo), niente testi, niente rapporti: sono dati su cui un Obiettivo di Gruppo può avere un traguardo.
+const NUM_AG = [['tot', 'Ragazzi e ragazze'], ['m', 'Maschi'], ['f', 'Femmine'], ['patt', 'Pattuglie o equipaggi del Reparto'], ['occ', 'Occasioni osservative fatte'], ['idrv', 'Indicatori di risultato delle Unità valutati'], ['idra', 'Indicatori delle Unità a livello Presente o Consolidato'],
+  ['staff', 'Adulti nello staff'], ['fin', 'Persone dello staff con For.In'], ['fm', 'Persone dello staff con For.M'], ['fa', 'Persone dello staff con For.A'], ['fg', 'Persone dello staff con For.G'], ['fnes', 'Persone dello staff senza formazione indicata'],
+  ['rcu', 'Capi Unità e Capi Compagnia'], ['rvcu', 'Vice Capi Unità e Vice Capi Compagnia'], ['e30', 'Adulti sotto i 30 anni'], ['e50', 'Adulti tra i 30 e i 49 anni'], ['eo', 'Adulti da 50 anni in su'],
+  ['urs', 'Riunioni programmate'], ['ugi', 'Uscite in giornata'], ['ubi', 'Bivacchi'], ['uca', 'Campi'], ['unn', 'Notti fuori sede'], ['uso', 'Spese delle uscite (euro)']];
+// elenco per la tendina, raggruppato per Minima Entità (la stessa della pagina Numeri del Gruppo)
+window.numAgLista = function(){ return NUM_AG.map(([id, lab]) => { const ind = NUM_IND.find(x => x.id === id); return ind ? {id, lab, e:ind.e, ent:NUM_ENT_NOME[ind.e] || ''} : null; }).filter(Boolean); };
+window.numAgLab = id => (NUM_AG.find(x => x[0] === id) || [id, ''])[1];
+// valore del Gruppo ora: {v, n, tot} (v = null se nessuna Unità ha il dato)
+window.numAgRaw = function(id, cur){
+  const ind = NUM_AG.some(x => x[0] === id) && NUM_IND.find(x => x.id === id); if(!ind || !cur || !cur.length) return null;
+  const n = cur.filter(c => numVal(ind, c) != null).length, g = numGruppo(ind, cur);
+  return {v:typeof g === 'number' && isFinite(g) ? g : null, n, tot:cur.length};
+};
 // quali indicatori si leggono sotto quale riga del PP del Capo Gruppo (Sezione 1)
 const NUM_RIGHE = {pee:['occ', 'ult', 'idrv', 'idra', 'clcostruita', 'ugi', 'ubi', 'uca', 'unn'], pp:['livP'], pc:['livC'], ps:['livS'], fi:['fin', 'fm', 'fa', 'fg', 'fnes', 'fdic', 'rcu', 'rvcu'], gr:['staff', 'vcr', 'rapp', 'e30', 'e50', 'eo'], ge:['uso'], sc:['tot', 'm', 'f', 'rif', 'patt', 'a0', 'a1', 'a2', 'a3'], sg:['tot', 'rif']};
 const numMapRow = x => ({id:x.ind.id, lab:x.ind.lab, sub:!!x.ind.sub, nog:!!x.ind.nog, g:x.ind.nog || x.g == null ? null : numFmt(x.ind, x.g), gp:x.gp == null ? null : numFmt(x.ind, x.gp), d:numDelta(x.ind, x.gc, x.gp), parita:x.gp != null && x.nM < x.nU ? x.nM + ' su ' + x.nU : '',
@@ -25132,6 +25147,7 @@ function cgCduTopHTML(){
   return box(`${n} ${n === 1 ? 'Carta consegnata' : 'Carte consegnate'} nell’Ascolto ${esc(window.giAnnoG ? window.giAnnoG(g) : String(g.n))} (${g.stato === 'chiuso' ? 'chiuso' : 'aperto'}). Sotto le righe trovi cosa hanno scritto le Unità: non si copia niente da solo, scegli tu cosa portare e dove. Prima di portare un testo, controlla che non ci siano nomi di ragazzi e ragazze. <button type="button" class="btn-ghost" style="min-height:36px" onclick="cgCduCarica(true)">Aggiorna</button>`);
 }
 function cgCduRiempi(){
+  try{ document.querySelectorAll('[data-cg-ag]').forEach(el => { el.innerHTML = cgAgOggiHTML(el.getAttribute('data-cg-ag')); }); }catch(e){}
   const top = document.getElementById('cg-cdu-top'); if(!top) return;
   top.innerHTML = cgCduTopHTML();
   CG_ENT.forEach(e => e.righe.forEach(x => { const b = document.getElementById('cg-cdu-' + x[0]); if(b) b.innerHTML = cgCduRigaHTML(x[0]); }));
@@ -25213,6 +25229,49 @@ window.cgObPrio = function(id, v){ const o = cg2().obiettivi.find(x => x.id === 
 window.cgIdrNew = function(id){ const o = cg2().obiettivi.find(x => x.id === id); if(!o) return; (o.idr = o.idr || []).push({id:cgId(), testo:'', data:''}); saveDataDebounced(); cgRe('2'); };
 window.cgIdrDel = function(id, iid){ const o = cg2().obiettivi.find(x => x.id === id); if(!o) return; o.idr = (o.idr || []).filter(i => i.id !== iid); saveDataDebounced(); cgRe('2'); };
 window.cgIdrSet = function(id, iid, f, v){ const o = cg2().obiettivi.find(x => x.id === id); const i = o && (o.idr || []).find(z => z.id === iid); if(!i) return; i[f] = v; saveDataDebounced(); };
+// ── Indicatore agganciato a un numero del Gruppo ──
+// i.ag = {id:'ugi', op:'ge'|'le'|'eq', v:'12', auto:'testo scritto da solo'}. Si legge il numero dalle Carte dell’Ascolto: ogni anno il dato nuovo, senza cambiare nulla.
+const CG_AG_OP = {ge:'almeno', le:'al massimo', eq:'esattamente'};
+const cgAgTesto = a => { const n = a && a.v !== '' && a.v != null ? Number(a.v) : NaN; return a && a.id && isFinite(n) && window.numAgLab ? window.numAgLab(a.id) + ', in tutto il Gruppo: ' + (CG_AG_OP[a.op] || 'almeno') + ' ' + n : ''; };
+function cgAgCerca(iid){ const c = cg2(); for(const o of (c.obiettivi || [])){ const i = (o.idr || []).find(z => z.id === iid); if(i) return {o, i}; } return null; }
+// {v, n, tot, ok, diff} se il numero si può leggere; altrimenti null
+function cgAgLeggi(i){
+  const a = i && i.ag; if(!a || !a.id || CGCDU.st !== 'ok' || !window.numAgRaw) return null;
+  const r = window.numAgRaw(a.id, window.numCarte(CGCDU.carte)); if(!r) return null;
+  const t = Number(a.v); if(r.v == null || !isFinite(t) || a.v === '') return Object.assign({}, r, {ok:null, diff:null});
+  const ok = a.op === 'le' ? r.v <= t : a.op === 'eq' ? r.v === t : r.v >= t;
+  return Object.assign({}, r, {ok, diff:Math.abs(r.v - t)});
+}
+function cgAgOggiHTML(iid){
+  const f = cgAgCerca(iid); const i = f && f.i; const a = i && i.ag; if(!a || !a.id) return '';
+  const st = CGCDU.st;
+  const nota = t => `<div style="font-size:12px;color:#5f5f58;line-height:1.45">${t}</div>`;
+  if(st === 'carica' || !st) return nota('Leggo i numeri delle Unità…');
+  if(st === 'nopiano') return nota('Collega il Piano di Gruppo (in alto, Sezione 2) per leggere qui il numero di oggi.');
+  if(st !== 'ok') return nota('Il numero di oggi non si legge adesso.');
+  const r = cgAgLeggi(i); if(!r) return '';
+  if(r.v == null) return nota('Nessuna Unità ha ancora consegnato questo dato nella Carta.');
+  const fonte = cgNumFonte();
+  const chip = r.ok == null ? '' : r.ok ? ' <span class="sh-pill sh-pill-ok">Raggiunto</span>' : ` <span class="sh-pill sh-pill-wait">${a.op === 'le' ? 'Oltre di ' : a.op === 'eq' ? 'Differenza ' : 'Mancano '}${r.diff}</span>`;
+  return `<div style="font-size:12.5px;line-height:1.5"><b>Oggi: ${esc(String(r.v).replace(/\B(?=(\d{3})+(?!\d))/g, '.'))}</b>${chip}<br><span style="font-size:11.5px;color:#5f5f58">Dato di ${r.n} su ${r.tot} Unità che hanno consegnato la Carta${fonte ? ' · ' + esc(fonte) : ''}. Si aggiorna da solo.</span></div>`;
+}
+function cgAgBoxHTML(o, i){
+  const L = window.numAgLista ? window.numAgLista() : []; if(!L.length) return '';
+  const a = i.ag || null;
+  const gr = ['E', 'F', 'G'].map(e => { const x = L.filter(y => y.e === e); return x.length ? `<optgroup label="${esc(x[0].ent)}">${x.map(y => `<option value="${y.id}" ${a && a.id === y.id ? 'selected' : ''}>${esc(y.lab)}</option>`).join('')}</optgroup>` : ''; }).join('');
+  const sel = `<select class="cl-in cg-sel" style="min-height:36px" aria-label="Numero del Gruppo a cui agganciare l’Indicatore" onchange="cgAgSet('${o.id}','${i.id}','id',this.value)"><option value="">— nessun numero —</option>${gr}</select>`;
+  const opz = a ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><select class="cl-in cg-sel" style="width:auto;min-height:36px" aria-label="Traguardo" onchange="cgAgSet('${o.id}','${i.id}','op',this.value)">${Object.keys(CG_AG_OP).map(k => `<option value="${k}" ${(a.op || 'ge') === k ? 'selected' : ''}>${CG_AG_OP[k]}</option>`).join('')}</select><input type="number" min="0" max="999999" step="1" inputmode="numeric" class="cl-in" style="width:110px;min-height:36px" aria-label="Valore del traguardo" value="${esc(String(a.v == null ? '' : a.v))}" onchange="cgAgSet('${o.id}','${i.id}','v',this.value)"></div><div data-cg-ag="${i.id}" style="margin-top:6px">${cgAgOggiHTML(i.id)}</div>` : '';
+  return `<div style="flex:1 1 100%;min-width:0;border-top:1px dashed #D8D8D0;padding-top:6px"><label class="cl-lb" style="margin-top:0">Numero del Gruppo da misurare <span style="text-transform:none;letter-spacing:0;font-weight:600">(facoltativo)</span></label>${sel}${opz}</div>`;
+}
+window.cgAgSet = function(oid, iid, f, v){
+  const o = cg2().obiettivi.find(x => x.id === oid); const i = o && (o.idr || []).find(z => z.id === iid); if(!i) return;
+  if(f === 'id'){ if(!v || !window.numAgLab || !window.numAgLab(v)){ delete i.ag; } else { const a = i.ag && typeof i.ag === 'object' ? i.ag : {op:'ge', v:''}; a.id = v; i.ag = a; } }
+  else if(i.ag && f === 'op' && CG_AG_OP[v]){ i.ag.op = v; }
+  else if(i.ag && f === 'v'){ i.ag.v = String(v == null ? '' : v).replace(/[^0-9]/g, '').slice(0, 6); }
+  if(i.ag){ const t = cgAgTesto(i.ag); if(t && (!cgT(i.testo) || i.testo === i.ag.auto)){ i.testo = t; i.ag.auto = t; } }
+  saveDataDebounced(); cgRe('2');
+  setTimeout(() => { try{ cgCduCarica(false); }catch(e){} }, 0);
+};
 // collegamento con un Obiettivo del Piano: il testo arriva dal Piano (tranne l'Educativa, che si sceglie dal PEE)
 window.cgObPdg = function(id, v){ const o = cg2().obiettivi.find(x => x.id === id); if(!o) return; o.pdg = v || '';
   if(v && o.ent !== 'E'){ const p = cgPiano().obiettivi.find(x => x.id === v); if(p) o.testo = p.testo || ''; }
@@ -25362,7 +25421,7 @@ function cgObHTML(o){
   const pd = cgPdgDi(o);
   const testo = E ? cgPeeBoxHTML(o)
     : `<label class="cl-lb">Obiettivo</label>${o.pdg && pd ? `<div class="cl-in" style="background:#F4F4EE;min-height:40px;line-height:1.45;font-size:13px">${esc(o.testo || pd.testo)}</div><div style="font-size:11.5px;color:#5f5f58;margin-top:3px">Arriva dal Piano di Gruppo: per cambiarlo, cambialo nel Piano.</div>` : `<textarea class="cl-in" rows="2" aria-label="Obiettivo" placeholder="Cosa vuoi raggiungere con il tuo Gruppo?" oninput="cgObSet('${o.id}','testo',this.value)">${esc(o.testo || '')}</textarea>${o.pdg && !pd ? '<div style="font-size:11.5px;color:#8a5a00;margin-top:3px">Questo Obiettivo non c’è più nel Piano. Scegline un altro o tienilo come proposta.</div>' : ''}`}`;
-  const idr = E ? '' : (o.idr || []).map((i, ix) => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:6px"><textarea class="cl-in" style="flex:1 1 240px;min-width:0;width:auto" rows="2" aria-label="Indicatore di Risultato ${ix + 1}" placeholder="Indicatore di Risultato ${ix + 1}" oninput="cgIdrSet('${o.id}','${i.id}','testo',this.value)">${esc(i.testo || '')}</textarea><div style="flex:0 0 160px"><input type="date" class="cl-in" aria-label="Entro quando (Indicatore ${ix + 1})" value="${esc(i.data || '')}" onchange="cgIdrSet('${o.id}','${i.id}','data',this.value);cgRe('2')">${cgOltre3(i.data) ? '<div style="font-size:11px;color:#8a5a00;margin-top:3px">Oltre i 3 anni: l’incarico di Capo Gruppo dura 3 anni. Controlla che rientri nel tuo mandato.</div>' : ''}${cgIdrAvviso(o, i.data)}</div><button type="button" class="btn-ghost" style="min-height:40px" aria-label="Togli l’Indicatore" onclick="cgIdrDel('${o.id}','${i.id}')">✕</button></div>`).join('');
+  const idr = E ? '' : (o.idr || []).map((i, ix) => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:6px"><textarea class="cl-in" style="flex:1 1 240px;min-width:0;width:auto" rows="2" aria-label="Indicatore di Risultato ${ix + 1}" placeholder="Indicatore di Risultato ${ix + 1}" oninput="cgIdrSet('${o.id}','${i.id}','testo',this.value)">${esc(i.testo || '')}</textarea><div style="flex:0 0 160px"><input type="date" class="cl-in" aria-label="Entro quando (Indicatore ${ix + 1})" value="${esc(i.data || '')}" onchange="cgIdrSet('${o.id}','${i.id}','data',this.value);cgRe('2')">${cgOltre3(i.data) ? '<div style="font-size:11px;color:#8a5a00;margin-top:3px">Oltre i 3 anni: l’incarico di Capo Gruppo dura 3 anni. Controlla che rientri nel tuo mandato.</div>' : ''}${cgIdrAvviso(o, i.data)}</div><button type="button" class="btn-ghost" style="min-height:40px" aria-label="Togli l’Indicatore" onclick="cgIdrDel('${o.id}','${i.id}')">✕</button>${cgAgBoxHTML(o, i)}</div>`).join('');
   return `<div style="border:1px solid #D8D8D0;border-radius:12px;padding:12px;margin-top:10px;background:#FAFAF6"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${pill}<span style="font-size:11.5px;color:#5f5f58">anno ${esc((o.anni || []).slice(-1)[0] || cgAnnoCorr())}</span><span style="flex:1"></span><label style="font-size:12px;display:flex;align-items:center;gap:6px">Priorità <select class="cl-in cg-sel" style="width:auto;min-height:34px" aria-label="Priorità" onchange="cgObPrio('${o.id}',this.value)">${prio}</select></label></div>
   <label class="cl-lb">Necessità a cui risponde</label><select class="cl-in cg-sel" aria-label="Necessità a cui risponde" onchange="cgObSet('${o.id}','nec',this.value)">${optN}</select>${nec.length ? '' : '<div style="font-size:11px;color:#5f5f58;margin-top:3px">Scegli prima le necessità nella Sezione 1: le trovi qui.</div>'}
   <label class="cl-lb">Dal Piano di Gruppo</label><select class="cl-in cg-sel" aria-label="Obiettivo del Piano di Gruppo" onchange="cgObPdg('${o.id}',this.value)">${optP}</select>${P.id ? '' : '<div style="font-size:11px;color:#5f5f58;margin-top:3px">Collega il Piano in alto per scegliere tra i suoi Obiettivi.</div>'}
@@ -25567,7 +25626,7 @@ function cgObBox(p){
     <select class="cl-in cg-sel" aria-label="Obiettivo del percorso" onchange="cgPercOb('${p.tipo}',this.value)"><option value="">— scegli l’Obiettivo —</option>${opts}</select>
     ${L.length ? '' : `<div style="font-size:12px;color:#8a5a00;margin-top:4px">Non c’è ancora nessun Obiettivo ${E ? 'educativo' : 'di queste Minime Entità'} scritto: lo scrivi nella <a href="#" onclick="shPP('2');return false">Sezione 2</a>.</div>`}
     ${manca ? `<div style="font-size:12.5px;background:#FFF8E6;border-radius:8px;padding:8px 10px;margin-top:8px;line-height:1.45">L’Obiettivo scelto non c’è più nella Sezione 2. Resta scritto qui: «${esc(p.obTesto)}». Scegline un altro, o riscrivilo nella Sezione 2.</div>` : ''}
-    ${o ? `<div style="font-size:12.5px;margin-top:8px;line-height:1.45"><b>Indicatori di Risultato</b> (dalla Sezione 2)${idr.length ? '<ul style="margin:4px 0 0 18px;padding:0">' + idr.map(i => `<li>${esc(i.testo)}${i.data ? ' · entro il ' + esc(fmtDL(i.data)) : ''}</li>`).join('') + '</ul>' : '<div style="color:#5f5f58">Nessun Indicatore scritto ancora.</div>'}</div>` : ''}`;
+    ${o ? `<div style="font-size:12.5px;margin-top:8px;line-height:1.45"><b>Indicatori di Risultato</b> (dalla Sezione 2)${idr.length ? '<ul style="margin:4px 0 0 18px;padding:0">' + idr.map(i => `<li>${esc(i.testo)}${i.data ? ' · entro il ' + esc(fmtDL(i.data)) : ''}${i.ag && i.ag.id ? `<div data-cg-ag="${i.id}" style="margin-top:2px">${cgAgOggiHTML(i.id)}</div>` : ''}</li>`).join('') + '</ul>' : '<div style="color:#5f5f58">Nessun Indicatore scritto ancora.</div>'}</div>` : ''}`;
 }
 function cgCarBox(p){
   const CAR = cgPerc()[0].car;
@@ -25854,6 +25913,10 @@ async function exportCgDocx(mode){
   const fin = mode ? mode === 'completo' : (Object.keys(c.verifica || {}).length > 0 || T_((c.valutazione || {}).complessiva));
   const dmy = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '—';
   const hdr = (h, w) => dCell(dPara(h, {size:17, bold:true, color:ONG, after:0}), {w:w, fill:GREEN, border:GREEN});
+  let sn = ''; try{ sn = await cgNumPronti(); }catch(e){ sn = 'err'; }
+  // riga «numero del Gruppo» per un Indicatore agganciato: i numeri del Word sono una fotografia, per questo c'è la data
+  const agW = i => { try{ if(!i.ag || !i.ag.id) return ''; const t = cgAgTesto(i.ag), r = sn === 'ok' ? cgAgLeggi(i) : null; const pre = t && i.testo !== i.ag.auto ? 'numero del Gruppo: ' + t : '';
+    const ora = r && r.v != null ? 'numero del Gruppo al ' + todayIso().replace(/-/g, '/') + ': ' + r.v + (r.ok ? ', raggiunto' : '') : ''; const x = [pre, pre && ora ? ora.replace(/^numero del Gruppo /, '') : ora].filter(Boolean).join('; '); return x ? ' [' + x + ']' : ''; }catch(e){ return ''; } };
   const ch = [];
   ch.push(...dTitleBlock('Scheda di Programmazione del Piano di Gruppo', 'Progetto Personale del Capo Gruppo · ' + (fin ? 'versione completa (Sezioni 1–5)' : 'prima consegna (Sezioni 1–3)') + ' · Generato il ' + todayIt()));
   ch.push(dKV([['Compilata da', plain(pp.nome) || '—'], ['Sezione', plain(pp.sezione) || '—'], ['Gruppo', plain(grpLabel(pp.gruppo)) || '—'], ['Anno scout', plain(scheda.annoScout) || '—']]));
@@ -25883,7 +25946,7 @@ async function exportCgDocx(mode){
       const nec = o.nec && (e.righe.find(x => x[0] === o.nec) || null);
       rows.push([dCell(dPara('Priorità ' + (n + 1) + (o.pdg && cgPdgDi(o) ? ' · Obiettivo del Piano di Gruppo' : o.pdg ? ' · tolto dal Piano di Gruppo' : ' · proposta da portare al Piano di Gruppo'), {size:17, bold:true, color:ONG, after:0}), {w:CW, span:4, fill:GREEN, border:GREEN})]);
       rows.push([dCell(dPara('Necessità', {size:17, bold:true, after:0}), {w:w2[0], fill:PALE}), dCell(dMulti(nec ? nec[1] + ': ' + cgRiga(e.k, o.nec).nec : '', {size:17}), {w:CW - w2[0], span:3})]);
-      const idr = (o.idr || []).filter(i => T_(i.testo)).map((i, k) => dPara((k + 1) + '. ' + plain(i.testo).replace(/\s+/g, ' ').trim() + (i.data ? ' (entro il ' + dmy(i.data) + ')' : ''), {size:17, after:40}));
+      const idr = (o.idr || []).filter(i => T_(i.testo)).map((i, k) => dPara((k + 1) + '. ' + plain(i.testo).replace(/\s+/g, ' ').trim() + (i.data ? ' (entro il ' + dmy(i.data) + ')' : '') + agW(i), {size:17, after:40}));
       rows.push([dCell(dPara('Obiettivo', {size:17, bold:true, after:0}), {w:w2[0], fill:PALE}), dCell(dMulti(o.testo, {size:17}), {w:w2[1]}), dCell(dPara('Indicatori di risultato', {size:17, bold:true, after:0}), {w:w2[2], fill:PALE}), dCell(idr.length ? idr : [dPara('—', {size:17, after:0})], {w:w2[3]})]);
     });
     ch.push(dTable(rows, w2, true));
@@ -25891,7 +25954,7 @@ async function exportCgDocx(mode){
   ch.push(dH2('Sezione 3 — ' + CG_SEZ_L[2]));
   { const P3 = cgPerc(); const w3 = [2300, CW - 2300]; const kv = (k, v) => [dCell(dPara(k, {size:17, bold:true, after:0}), {w:w3[0], fill:PALE}), dCell(dMulti(v, {size:17}), {w:w3[1]})];
     const brs = a => a.length === 3 ? 'Tutto il Gruppo (le tre Unità)' : a.map(cgBrN).join(', ');
-    const obRows = p => { const o = cgPercObj(p); const t = o ? o.testo : p.obTesto; const idr = o ? (o.idr || []).filter(i => T_(i.testo)).map((i, k) => (k + 1) + '. ' + plain(i.testo).replace(/\s+/g, ' ').trim() + (i.data ? ' (entro il ' + dmy(i.data) + ')' : '')).join('\n') : '';
+    const obRows = p => { const o = cgPercObj(p); const t = o ? o.testo : p.obTesto; const idr = o ? (o.idr || []).filter(i => T_(i.testo)).map((i, k) => (k + 1) + '. ' + plain(i.testo).replace(/\s+/g, ' ').trim() + (i.data ? ' (entro il ' + dmy(i.data) + ')' : '') + agW(i)).join('\n') : '';
       return [kv('Minima Entità', o ? cgEnt(o.ent).n : '—'), kv('Obiettivo', t || '—'), kv('Indicatori di risultato', idr || '—')]; };
     // Percorso 1: educativo
     const pE = P3[0]; ch.push(dH3('Percorso 1 — Educativo'));
@@ -25922,7 +25985,7 @@ async function exportCgDocx(mode){
       if(z.kind === 'form'){ rows.push(kv('Materiali', z.f.mat || '—'), kv('Attenzioni', z.f.att || '—')); }
       ch.push(dPara('Azione ' + (n + 1), {size:19, bold:true, before:100, after:40, keepNext:true})); ch.push(dTable(rows, w3, true)); }); }
   if(fin){ ch.push(dH2('Sezione 4 — ' + CG_SEZ_L[3])); ch.push(dNote('Sezione in preparazione nell’app.')); ch.push(dH2('Sezione 5 — ' + CG_SEZ_L[4])); ch.push(dNote('Sezione in preparazione nell’app.')); }
-  { let sn = ''; try{ sn = await cgNumPronti(); if(sn === 'ok') ch.push(...cgNumAppendice()); }catch(e){ sn = 'err'; }
+  { try{ if(sn === 'ok') ch.push(...cgNumAppendice()); }catch(e){ sn = 'err'; }
     if(sn === 'err' || sn === 'nosql' || sn === 'noaccesso') showToast('Non riesco a leggere i numeri del Gruppo: il Word esce senza l’appendice.'); }
   try{ await dSave(dDocument(ch, 'Scheda di Programmazione del Piano di Gruppo'), `Scheda_PdG_${((pp.nome || 'Capo_Gruppo') + '').replace(/[^\w]+/g, '_')}_${fin ? 'PP_completo' : 'PP_consegna1'}_${todayIso()}.docx`); }
   catch(e){ showToast('Errore nella creazione del .docx: ' + e.message); }
@@ -25933,8 +25996,8 @@ window.__cg = {cg2, cgStato, cgNecScelte, cgObOk, cgEntStato1, cgObStato, cgObsO
 function cgHTML(v){
   if(v === '0') return cgHomeHTML();
   if(v === '1'){ setTimeout(() => { try{ cgCduCarica(false); }catch(e){} }, 0); return cgSez1HTML(); }
-  if(v === '2') return cgSez2HTML();
-  if(v === '3') return cgSez3HTML();
+  if(v === '2'){ if(cg2().obiettivi.some(o => (o.idr || []).some(i => i.ag && i.ag.id))) setTimeout(() => { try{ cgCduCarica(false); }catch(e){} }, 0); return cgSez2HTML(); }
+  if(v === '3'){ if(cg2().obiettivi.some(o => (o.idr || []).some(i => i.ag && i.ag.id))) setTimeout(() => { try{ cgCduCarica(false); }catch(e){} }, 0); return cgSez3HTML(); }
   if(v === '4' || v === '5') return cgStubHTML(+v);
   if(v === 'c') return cgChkHTML();
   if(v === 'i') return cgIterHTML();
