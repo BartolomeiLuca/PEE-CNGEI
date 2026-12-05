@@ -69,5 +69,15 @@ ok(/4 persone su 5 hanno indicato la formazione: FOR\.IN 4, FOR\.M 2, FOR\.A 1, 
 ok(/A che punto è lo staff nel percorso di formazione/.test(fG), 'fi: senza dati, la prima domanda resta');
 ok(/non hanno in programma il campo scuola\? Perché\? \(solo i motivi, senza nomi\)/.test(fF) && /Di che supporto avete bisogno dal Gruppo\?/.test(fF) && /verifica e restituzione dopo campi scuola ed eventi formativi\? Funzionano\?/.test(fF), 'fi: campi scuola, Progetto Personale, verifica: allineate alla fonte');
 ok(/coordinamenti di Branca regionali e agli eventi nazionali/.test(fG) && /risorse formative online/.test(fG) && /competenze tecniche \(primo soccorso, HACCP…\)\? Chi le ha già\?/.test(fG), 'fp: regionali, risorse online, competenze tecniche');
+// Gestionale
+const h = (st) => ev(o => cduFormHTML({st:cduVuota(), pre:o, fn:'x', px:'z'}).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '), st);
+const gS = await h({br:'E', edu:null, oss:null, num:{tot:24, m:0, f:0, ann:[], patt:5}, staff:{n:3, ruoli:['CU', 'VCU', 'CC']}, q:{st:{eta:{u30:1, u50:1, o50:0}, prof:['Insegnante'], disp:['Un weekend al mese', 'Estate']}}});
+const gN = await h({br:'E', edu:null, oss:null, num:null, staff:{n:0, ruoli:[]}});
+ok(/3 persone, ruoli: CU, VCU, CC\. Età indicata per 2 su 3\. 1 professioni e 2 disponibilità indicate\. 1 Vice Capi Reparto con 5 pattuglie \(Regolamento E\.2\.1/.test(gS) && !/Anna|Marco|Insegnante|weekend/.test(gS), 'gr: blocco in sola lettura con conteggi, senza nomi né testi');
+ok(/Il numero è adeguato\?/.test(gS) && !/Quante persone adulte ha lo staff/.test(gS), 'gr: con i dati resta solo «Il numero è adeguato?»');
+ok(/Quante persone adulte ha lo staff, con quali ruoli, professioni e disponibilità\?/.test(gN), 'gr: senza dati, la domanda intera');
+ok(/dei patti chiari con le persone dello staff su impegni e responsabilità/.test(gN) && !/contratti/.test(gN), 'gr: «patti» al posto di «contratti»');
+ok(/fondo solidarietà, riduzione quote…\)\? \(senza nomi\)/.test(gN) && /Se c’è una cassa di Gruppo, vi è utile\?/.test(gN) && /Usate fondi di Sezione \(contributo sedi, fondo solidarietà\)\?/.test(gN), 'ge: esempi sulle quote, cassa di Gruppo, fondi di Sezione');
+ok(/Vi servono materiali particolari\? Quali sono le priorità\?/.test(gN) && /gestione della sede \(pulizie, manutenzione, accesso\)\?/.test(gN), 'gm e gs: allineate alla fonte');
 ok(errs.length === 0, 'nessun errore di pagina ' + errs.join(' | '));
 await br.close(); summary(); process.exit(0);
