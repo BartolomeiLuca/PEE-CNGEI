@@ -79,5 +79,22 @@ ok(/Quante persone adulte ha lo staff, con quali ruoli, professioni e disponibil
 ok(/dei patti chiari con le persone dello staff su impegni e responsabilità/.test(gN) && !/contratti/.test(gN), 'gr: «patti» al posto di «contratti»');
 ok(/fondo solidarietà, riduzione quote…\)\? \(senza nomi\)/.test(gN) && /Se c’è una cassa di Gruppo, vi è utile\?/.test(gN) && /Usate fondi di Sezione \(contributo sedi, fondo solidarietà\)\?/.test(gN), 'ge: esempi sulle quote, cassa di Gruppo, fondi di Sezione');
 ok(/Vi servono materiali particolari\? Quali sono le priorità\?/.test(gN) && /gestione della sede \(pulizie, manutenzione, accesso\)\?/.test(gN), 'gm e gs: allineate alla fonte');
+// Sviluppo
+const sN = await h({br:'E', edu:null, oss:null, num:{tot:24, m:12, f:12, ann:[8, 6, 5, 3], patt:5}, staff:{n:0, ruoli:[]}, q:{per:{n:3, att:4, cl:{costruita:[2, 1, 0]}}}});
+const sS = await h({br:'E', edu:null, oss:null, num:{tot:40, m:0, f:0, ann:[], patt:0}, staff:{n:0, ruoli:[]}});
+const sV = await h({br:'E', edu:null, oss:null, num:null, staff:{n:0, ruoli:[]}});
+ok(/24 tra ragazzi e ragazze · nell’intervallo 10-36 del Regolamento \(E\.1\.2\)\. 12 maschi, 12 femmine\. Per anno: 1° 8, 2° 6, 3° 5, 4° 3\. 5 pattuglie/.test(sN), 'sc: blocco con i numeri sull’intervallo del Regolamento');
+ok(/Siete cresciuti rispetto all’anno scorso\? Come leggete questi numeri\?/.test(sN) && /distribuzione per età e genere è equilibrata/.test(sN) && !/Quanti siete rispetto agli intervalli/.test(sN), 'sc: con i dati, due domande');
+ok(/sopra il massimo di 36 del Regolamento \(E\.1\.2\): ammesso per un breve periodo/.test(sS), 'sc: sopra il massimo, dichiarato senza giudizio');
+ok(/Quanti siete rispetto agli intervalli del Regolamento/.test(sV), 'sc: senza dati, la domanda sui numeri resta');
+ok(/su 3 percorsi valutati, 2 sì, 1 in parte, 0 no/.test(sN) && !/partecipano attivamente alla co-costruzione/.test(sN), 'sg: co-costruzione dai percorsi, senza domanda');
+ok(/partecipano attivamente alla co-costruzione delle attività\?/.test(sV) && /strategie di reclutamento usate o potreste attivare/.test(sV) && /migliorare la ritenzione/.test(sV) && /Come lo misurate\?/.test(sV), 'sg: senza percorsi, la domanda sulla co-costruzione; reclutamento, ritenzione, soddisfazione');
+ok(/criticità di sottodimensionamento dello staff/.test(sV) && !/Lo staff è numericamente adeguato/.test(sV) && /strategie di reclutamento di nuovi adulti/.test(sV) && !/pensando di lasciare/.test(sV), 'sa: sottodimensionamento, reclutamento adulti; niente domanda su chi lascia');
+ok(/reputazione sul territorio\?/.test(sV) && /newsletter, gruppi WhatsApp, incontri/.test(sV) && /ricambio generazionale a medio termine \(3-5 anni\)/.test(sV), 'se e ss: reputazione, famiglie, ricambio generazionale');
+// Territoriale
+const tU = await h({br:'E', edu:null, oss:null, num:null, staff:{n:0, ruoli:[]}, q:{usc:{sede:10, giorno:3, bivacco:1, campo:1}}});
+const tT = await ev(() => cduFormHTML({st:cduVuota(), pre:{br:'E', edu:null, oss:null, num:null, staff:{n:0, ruoli:[]}}, fn:'x', px:'z'}).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
+ok(/10 riunioni, 3 uscite in giornata, 1 bivacco, 1 campo/.test(tU) && !/Usate la città per uscite in giornata/.test(tU), 'ti: uscite in giornata dal calendario, senza domanda');
+ok(/Usate la città per uscite in giornata ed esplorazione del territorio\?/.test(tT) && /conosciuta e visibile sul territorio\? Ha bisogno di più contatti e visibilità\?/.test(tT) && /Fate almeno due attività all’anno sul territorio\? Quali\?/.test(tT) && /Come integrate il territorio nella programmazione educativa/.test(tT) && /percepita come una risorsa dal territorio/.test(tT), 'ti: senza calendario, domanda sulle uscite; visibilità, due attività, integrazione, risorsa');
 ok(errs.length === 0, 'nessun errore di pagina ' + errs.join(' | '));
 await br.close(); summary(); process.exit(0);

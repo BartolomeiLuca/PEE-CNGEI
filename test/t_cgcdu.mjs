@@ -38,7 +38,7 @@ ok(dom.ent.length === 3 && /Aspetti positivi e necessità educative/.test(dom.en
 ok(dom.li === 100, '100 domande in tutto, come nella Scheda (' + dom.li + ')');
 const T0 = await ev(() => document.getElementById('panel-pp').textContent.replace(/\s+/g, ' '));
 ok(/Quanti sono i lupi e gli esplo che passano alla fine dell'anno\?/.test(T0), 'domanda verbatim (passaggi di branca)');
-ok(/Il numero dei ragazzi rispetta gli standard\? \[32 Branco - 30 Reparto - 15 Compagnia\]/.test(T0), 'domanda verbatim con numeri (crescita equilibrata)');
+ok(/Il numero dei ragazzi rispetta gli intervalli del Regolamento\? \[Branco 10-36 · Reparto 10-36 in 2-6 pattuglie · Compagnia 6-18\]/.test(T0) && !/32 Branco/.test(T0), 'domanda sui numeri allineata al Regolamento (crescita equilibrata)');
 ok(!(await ev(() => !!document.querySelector('#panel-pp textarea[aria-label="Aspetti positivi emersi: Sviluppo Personale"]') && /Sviluppo Personale\s*Domande guida/.test(document.getElementById('panel-pp').innerText.replace(/\n/g, ' ')))), 'nessuna domanda guida sulle righe Personale/Comunitario/Spirituale (la Scheda non le ha)');
 ok(await ev(() => document.querySelectorAll('#panel-pp textarea').length === 23 * 2 + 5), 'campi di scrittura invariati (23 righe x2 + 5 spiegazioni)');
 await fuori('domande guida');
