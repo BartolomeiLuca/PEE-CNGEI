@@ -35,6 +35,10 @@ try { await db.exec(sql); } catch(e){ e1 = e; }
 ok(!e1, 'lo script gira a vuoto' + (e1 ? ': ' + e1.message : ''));
 try { await db.exec(sql); } catch(e){ e2 = e; }
 ok(!e2, 'si può rieseguire senza errori' + (e2 ? ': ' + e2.message : ''));
+// 6/12: il conflitto di salvataggio ha un codice proprio (PE409): con 40001 il server restava senza risposta
+const sql2 = fs.readFileSync(new URL('../supabase_aggiornamento_6dicembre_conflitto_piani.sql', import.meta.url), 'utf8');
+let e3 = null, e4 = null; try { await db.exec(sql2); } catch(e){ e3 = e; } try { await db.exec(sql2); } catch(e){ e4 = e; }
+ok(!e3 && !e4, 'lo script del 6 dicembre gira, anche due volte' + (e3 ? ': ' + e3.message : ''));
 
 // esegue come una persona collegata; ritorna {rows} oppure {err}
 async function as(who, q, p = []){
@@ -88,7 +92,7 @@ const upd = (who, set, rev) => as(who, `update pee_piani set ${set}, rev = ${rev
 let r = await upd('luca', `titolo = 'Piano 26-29'`, 1);
 ok(!r.err && r.rows[0].rev === 2, 'il titolare salva: rev passa a 2');
 r = await upd('luca', `titolo = 'Vecchio salvataggio'`, 1);
-ok(r.err && r.code === '40001', 'salvare con una versione vecchia è rifiutato (40001)');
+ok(r.err && r.code === 'PE409', 'salvare con una versione vecchia è rifiutato (PE409)');
 ok((await db.query(`select titolo from pee_piani where id = $1`, [P])).rows[0].titolo === 'Piano 26-29', '…e il lavoro già salvato resta');
 r = await upd('vice', `data = '{"obiettivi":[{"id":1},{"id":2}],"analisi":{}}'::jsonb`, 2);
 ok(!r.err && r.rows[0].rev === 3 && r.rows[0].updated_by_nome === 'Nome vice', 'il co-titolare modifica il contenuto');
