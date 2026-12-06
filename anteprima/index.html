@@ -9191,7 +9191,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612052222'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612061215'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -26017,6 +26017,11 @@ function cgNumAppendice(){
 async function exportCgDocx(mode){
   try{ showToast('Preparo la Scheda…'); await needDocx(); }
   catch(e){ showToast('Impossibile generare il .docx: ' + e.message); return; }
+  // 6/12: il Word del Capo Gruppo è blu (il blu del Capo Gruppo nell'app), non il verde di Branca; il tema si rimette a posto alla fine
+  const tema0 = [GREEN, PALE, ONG, GRTXT]; GREEN = '2C3E7A'; PALE = 'EEF0FB'; ONG = 'FFFFFF'; GRTXT = '2C3E7A';
+  try{ await exportCgDocx2(mode); } finally { [GREEN, PALE, ONG, GRTXT] = tema0; }
+}
+async function exportCgDocx2(mode){
   const pp = scheda.pp || {}, c = cg2(); const T_ = t => (t || '').trim().length > 0;
   const fin = mode ? mode === 'completo' : (Object.keys(c.verifica || {}).length > 0 || T_((c.valutazione || {}).complessiva));
   const dmy = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '—';
