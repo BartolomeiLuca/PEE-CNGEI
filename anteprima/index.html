@@ -9191,7 +9191,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612061215'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612061520'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -25804,7 +25804,11 @@ window.cgPercVerifica = async function(){
   const P = cgPiano(); if(!P.id || CG_PN.busy) return; CG_PN.busy = true; cgPnMsg('Controllo cosa vede il Piano…');
   try{
     const l = await PIANI.percorsoCG(P.id), me = (typeof CL !== 'undefined' && CL.user) ? CL.user.id : '', mio = l.find(x => x && x.autore_id === me);
-    cgPnMsg(mio ? 'Chi legge il Piano vede il tuo percorso, salvato il ' + fmtDL(String(mio.aggiornato).slice(0, 10)) + '.' : 'Il Piano non vede ancora il tuo percorso: attendi qualche secondo che il progetto si salvi nel cloud e riprova.');
+    // 6/12: dice cosa trova il Piano e, se manca, perché e cosa fare (prima prometteva «attendi qualche secondo», anche quando non sarebbe arrivato nulla)
+    let quando = ''; try{ const d = new Date(mio && mio.aggiornato); if(mio && !isNaN(d)) { const z = n => String(n).padStart(2, '0'); quando = fmtDL(d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate())) + ' alle ' + z(d.getHours()) + ':' + z(d.getMinutes()); } }catch(e){ if(mio) quando = fmtDL(String(mio.aggiornato).slice(0, 10)); }
+    cgPnMsg(mio ? 'Il Piano ha il tuo percorso, aggiornato il ' + quando + '.'
+      : !cg2().vetrina ? 'Il Piano non ha ancora il tuo percorso: non è ancora stato preparato. Fai una piccola modifica al progetto, poi ricontrolla.'
+      : 'Il Piano non ha ancora il tuo percorso. Guarda in alto: quando c’è scritto «Salvato», ricontrolla. Se resta così, fai una piccola modifica e riprova.');
   }catch(e){ cgPnMsg(e && (e.code === 'PGRST202' || /Could not find the function|does not exist/i.test(String(e.message || ''))) ? 'Manca ancora un aggiornamento del database (SQL del 4 dicembre «percorso del Capo Gruppo nel Piano»): finché non c’è, il Piano non può leggere il percorso.' : typeof pianoErr === 'function' ? pianoErr(e) : (e.message || 'Non riesco a controllare.')); }
   CG_PN.busy = false; cgRe('3');
 };
@@ -25847,15 +25851,39 @@ function cgAuto(kind){
 window.cgChk = function(id, f, v){ const it = cg2().chk.items; it[id] = it[id] || {v:'', note:''}; it[id][f] = v; saveDataDebounced(); };
 window.cgChkV = function(id, v){ const it = cg2().chk.items; it[id] = it[id] || {v:'', note:''}; it[id].v = it[id].v === v ? '' : v; saveDataDebounced(); cgRe('c'); };
 window.cgChkHead = function(f, v){ cg2().chk[f] = String(v || '').slice(0, 80); saveDataDebounced(); };
+// Check-list del progetto (6/12): per chi presenta il progetto è l'elenco di cosa c'è e cosa manca, Sezione per Sezione (come nel PP del Capo Unità).
+// I 15 criteri con cui valuta il formatore non si mostrano qui: li usa l'ICdF per conto suo. I dati già salvati in c.chk restano dove sono.
+function cgChecks(){
+  const c = cg2(), pp = scheda.pp || {}, out = [];
+  const add = (sez, l, ok, det) => out.push({sez, l, ok: !!ok, det: det || ''});
+  const au = (sez, l, k) => { const a = cgAuto(k); if(a) add(sez, l, a.ok, a.t); };
+  add(0, 'Dati: nome, Sezione e Gruppo', cgT(pp.nome) && cgT(pp.sezione) && cgT(pp.gruppo));
+  au(1, 'Analisi di ogni Minima Entità', 'an');
+  au(1, 'Aspetti positivi e necessità per ogni Minima Entità', 'bil');
+  { const n = CG_ENT.filter(e => { const x = cgEntStato1(e.k); return x.sc && x.sp; }).length; add(1, 'Necessità scelte e spiegazione della scelta, per ogni Minima Entità', n === CG_ENT.length, n + ' Minime Entità su ' + CG_ENT.length); }
+  au(2, 'Almeno un Obiettivo per ogni Minima Entità', 'ob');
+  au(2, 'Ogni Obiettivo collegato a una necessità scelta', 'coe');
+  { const o = c.obiettivi.filter(x => cgT(x.testo)), n = o.filter(cgObOk).length; add(2, 'Ogni Obiettivo con almeno 2 Indicatori di Risultato e la data della verifica', o.length > 0 && n === o.length, n + ' Obiettivi su ' + o.length); }
+  { const P = cgPerc(), pE = P[0], pA = P[1]; add(3, 'Percorso Educativo Esperienziale completo (attività con Lancio, Sviluppo e Conclusione)', cgPercOk(pE), pE.attivita.length + ' attività');
+    add(3, 'Percorso di azioni completo', cgPercOk(pA), pA.azioni.length + (pA.azioni.length === 1 ? ' azione' : ' azioni')); }
+  au(3, 'Da 3 a 4 attività, con la rielaborazione scritta', 'att');
+  au(3, 'Tempi e persone indicati', 'tp');
+  au(3, 'Strumenti del Metodo per ogni Branca scelta', 'str');
+  au(3, 'Caratteristiche richieste al percorso educativo', 'car');
+  return out;
+}
 function cgChkHTML(){
-  const st = cg2().chk; let tot = 0, si = 0, pz = 0, no = 0;
-  CG_CHK.forEach(g => g.items.forEach(i => { tot++; const v = (st.items[i.id] || {}).v; if(v === 'si') si++; else if(v === 'parz') pz++; else if(v === 'no') no++; }));
-  const B = (id, v, lbl, cur) => `<button type="button" class="${cur === v ? 'btn-primary' : 'btn-ghost'}" style="min-height:36px;padding:4px 12px" aria-pressed="${cur === v}" onclick="cgChkV('${id}','${v}')">${lbl}</button>`;
-  let h = cgHead('', 'Check-list del progetto', 'I criteri con cui il formatore valuta il Progetto. Puoi usarla per rivederti prima dell’invio.') + `<div class="sh-card2"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"><label class="cl-lb" style="margin:0">Formatore/trice<input class="cl-in" maxlength="80" value="${esc(st.formatore || '')}" oninput="cgChkHead('formatore',this.value)"></label><label class="cl-lb" style="margin:0">Revisione n°<input class="cl-in" maxlength="10" value="${esc(st.rev || '')}" oninput="cgChkHead('rev',this.value)"></label></div><div style="font-size:12px">Compilate <b>${si + pz + no}/${tot}</b> · Sì ${si} · In parte ${pz} · No ${no}</div>`;
-  CG_CHK.forEach(g => { h += `<div style="margin:12px 0 2px;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#5f5f58">${esc(g.sec)}</div>`;
-    g.items.forEach(i => { const cur = st.items[i.id] || {v:'', note:''}; const au = i.auto ? cgAuto(i.auto) : null;
-      h += `<div style="border:1px solid #D8D8D0;border-radius:10px;padding:10px 12px;margin:6px 0;background:#fff"><div style="font-size:13px;line-height:1.4">${esc(i.q)}</div>${au ? `<div style="font-size:11.5px;margin-top:4px;color:${au.ok ? '#1d6b46' : '#8a5a00'}">Nell’app: ${esc(au.t)}</div>` : ''}<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${B(i.id, 'si', 'Sì', cur.v)}${B(i.id, 'parz', 'In parte', cur.v)}${B(i.id, 'no', 'No', cur.v)}</div><textarea class="cl-in" rows="2" style="margin-top:8px" placeholder="Note e indicazioni" oninput="cgChk('${i.id}','note',this.value)">${esc(cur.note || '')}</textarea></div>`; }); });
-  return h + '</div>';
+  let L = []; try{ L = cgChecks(); }catch(e){}
+  const n = L.filter(x => x.ok).length, done = L.length > 0 && n === L.length;
+  const vai = x => x.sez ? ` <button type="button" class="btn-ghost" style="min-height:30px;padding:2px 10px;font-size:12px;margin-left:6px" onclick="shPP('${x.sez}')">Vai alla Sezione ${x.sez}</button>` : '';
+  const righe = L.map(x => x.ok
+    ? `<div style="font-size:12.5px;margin:3px 0;color:#2E6B35">✓ ${esc(x.l)}${x.det ? ` <span style="color:#5f5f58">(${esc(x.det)})</span>` : ''}</div>`
+    : `<div style="font-size:12.5px;margin:5px 0;padding:6px 10px;font-weight:700;color:#1b1b18;background:#FFF4E5;border-left:3px solid #E65100">○ ${esc(x.l)}${x.det ? ` <span style="font-weight:400;color:#3D3D38">(${esc(x.det)})</span>` : ''}${vai(x)}</div>`).join('');
+  const s4 = cgStato(4), s5 = cgStato(5);
+  return cgHead('', 'Check-list del progetto', 'Cosa hai già scritto e cosa ti manca, Sezione per Sezione. È un aiuto per non dimenticare nulla: non finisce nel Word.')
+    + `<div class="sh-card2" style="border-color:${done ? '#2E7D32' : '#D8D8D0'}"><h3 style="margin:0 0 6px">${done ? '✓' : '○'} Sezioni 1–3 · prima di realizzare il percorso <span style="font-weight:600;color:${done ? '#2E7D32' : '#5f5f58'}">· ${n}/${L.length}</span></h3>${righe}</div>`
+    + `<div class="sh-card2"><h3 style="margin:0 0 6px">○ Sezioni 4 e 5 · dopo aver realizzato il percorso</h3><div style="font-size:12.5px;line-height:1.5;color:#3D3D38">Verifica delle Azioni: ${esc(s4.toLowerCase())}. Valutazione Finale: ${esc(s5.toLowerCase())}. Queste due Sezioni sono in preparazione nell’app: appena ci sono, i controlli compaiono qui.</div></div>`
+    + `<div class="sh-card2"><h3 style="margin:0 0 4px">Il documento</h3><div class="sub" style="font-size:12.5px;color:#3D3D38;line-height:1.5">Il Word riporta le Sezioni delle Linee Guida nello stesso ordine dell’app. Le voci ancora aperte qui sopra sono solo un aiuto: non finiscono nel documento.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn-export" onclick="exportSchedaDocx('parziale')">↓ Scheda Sezioni 1–3 (Word)</button><button type="button" class="btn-export" onclick="exportSchedaDocx('completo')">↓ Scheda completa (Word)</button></div></div>`;
 }
 // ── Invii del PP del Capo Gruppo (iter delle LG: avvio, presa in carico, sviluppo col Commissario, primo invio, invio finale) ──
 function cgGruppoTxt(){ const g = String((scheda.pp || {}).gruppo || '').trim(); if(!g) return '[Gruppo]'; return /^\d+$/.test(g) ? 'Gruppo ' + g : g; }
