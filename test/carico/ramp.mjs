@@ -8,9 +8,10 @@ const N = +process.argv[2] || 10, DUR = (+process.argv[3] || 120) * 1000;
 const IMIN = +(process.env.IMIN || 4000), IMAX = +(process.env.IMAX || 10000), KB = +(process.env.KB || 100), GR = 5;
 const S = JSON.parse(fs.readFileSync('/home/claude/stress/sessions.json'));
 const ora = () => new Date().toISOString().slice(11, 19) + 'Z';
-const st = { salva: new Stat('salva'), conflitto: new Stat('conflitto(PE409)'), ricarica: new Stat('ricarica'), apri: new Stat('apri piano'), elenco: new Stat('elenco'), rt: new Stat('ritardo realtime') };
+const RET = process.env.RET, EVT = process.env.EVT, PRE = process.env.PRE;
+const st = { pre: new Stat('pre-controllo'), salva: new Stat('salva'), conflitto: new Stat('conflitto(PE409)'), ricarica: new Stat('ricarica'), apri: new Stat('apri piano'), elenco: new Stat('elenco'), rt: new Stat('ritardo realtime') };
 const salvatoA = new Map();      // piano|rev -> istante in cui il salvataggio è tornato
-let finestraErr = 0, finito = false, conta = { salvati: 0, conflitti: 0, riprese: 0, fallite: 0, eventi: 0 };
+let finestraErr = 0, finito = false, conta = { salvati: 0, conflitti: 0, riprese: 0, fallite: 0, eventi: 0, pre: 0, evtUsati: 0, evtSenzaDati: 0 };
 
 async function accedi(i) {
   const sb = mk(); const { error } = await sb.auth.setSession({ access_token: S[i].access_token, refresh_token: S[i].refresh_token });
@@ -47,7 +48,7 @@ async function lavora(i, gi, g) {
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'pee_piani', filter: 'id=eq.' + PID }, async ev => {
       const n = ev && ev.new; if (!n) return; conta.eventi++;
       const t = salvatoA.get(PID + '|' + n.rev); if (t) st.rt.ok(Math.max(0, performance.now() - t));
-      if (n.rev === loc.rev || salvando) return; await ricarica();
+      if (n.rev === loc.rev || salvando) return; if (EVT) { if (n.data && n.rev > loc.rev) { loc = n; conta.evtUsati++; return; } conta.evtSenzaDati++; } await ricarica();
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'pee_piani_giri', filter: 'piano_id=eq.' + PID }, () => {});
   if(ch) await new Promise(res => { const to = setTimeout(res, 15000); ch.subscribe(s => { if (s === 'SUBSCRIBED') { clearTimeout(to); res(); } }); });
@@ -58,9 +59,10 @@ async function lavora(i, gi, g) {
     if (Date.now() >= fine || stopped()) break;
     salvando = true; let ok = false;
     for (let tent = 0; tent < 6 && !ok && !stopped(); tent++) {
+      if (PRE) { const pr = await timed(st.pre, sg => sb.from('pee_piani').select('rev').eq('id', PID).abortSignal(sg).maybeSingle()); if (pr && pr.data && pr.data.rev !== loc.rev) { conta.pre++; await ricarica(); } }
       const d = JSON.parse(JSON.stringify(loc.data)); d.mie = d.mie || {}; d.mie['u' + i] = 'modifica ' + (++mod) + ' ' + 'x'.repeat(200);
-      const r = await timed(tent ? st.salva : st.salva, s => sb.from('pee_piani').update({ data: d, rev: loc.rev }).eq('id', PID).abortSignal(s).select('*').maybeSingle());
-      if (r && r.data) { loc = r.data; salvatoA.set(PID + '|' + r.data.rev, performance.now()); conta.salvati++; if (tent) conta.riprese++; ok = true; }
+      const r = await timed(tent ? st.salva : st.salva, s => sb.from('pee_piani').update({ data: d, rev: loc.rev }).eq('id', PID).abortSignal(s).select(RET ? 'id,rev,updated_at' : '*').maybeSingle());
+      if (r && r.data) { loc = RET ? Object.assign({}, loc, { data: d, rev: r.data.rev, updated_at: r.data.updated_at }) : r.data; salvatoA.set(PID + '|' + r.data.rev, performance.now()); conta.salvati++; if (tent) conta.riprese++; ok = true; }
       else if (r && r.error && (r.error.code === 'PE409' || /modificato da un.altra persona/i.test(r.error.message || ''))) { conta.conflitti++; st.conflitto.ok(0); await ricarica(); await sleep(200 + Math.random() * 800); }
       else { conta.fallite++; await sleep(1500); }
     }
@@ -80,8 +82,9 @@ const mon = setInterval(() => {
 const tutti = []; gruppi.forEach((g, gi) => g.ids.forEach(i => tutti.push(lavora(i, gi, g).catch(e => console.log('lavoratore', i, 'errore:', e.message)))));
 await Promise.all(tutti); clearInterval(mon); finito = true;
 console.log(`[${ora()}] fine carico`);
+console.log('varianti: RET=' + !!RET + ' EVT=' + !!EVT + ' PRE=' + !!PRE);
 for (const k of Object.keys(st)) console.log(st[k].riga());
-console.log(`totali: salvati ${conta.salvati} · conflitti ${conta.conflitti} (risolti al tentativo successivo ${conta.riprese}) · fallite ${conta.fallite} · eventi ricevuti ${conta.eventi}`);
+console.log(`totali: salvati ${conta.salvati} · conflitti ${conta.conflitti} (risolti al tentativo successivo ${conta.riprese}) · fallite ${conta.fallite} · eventi ricevuti ${conta.eventi} · eventi usati al posto della rilettura ${conta.evtUsati} · eventi SENZA dati ${conta.evtSenzaDati} · pre-controlli che hanno evitato una scrittura ${conta.pre}`);
 // pulizia
 for (const g of gruppi) await g.own.from('pee_piani').delete().eq('id', g.p.id);
 console.log(`[${ora()}] piani eliminati`);
