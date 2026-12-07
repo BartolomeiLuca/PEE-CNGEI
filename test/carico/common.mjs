@@ -57,3 +57,13 @@ export function dati(kb, seme) {
   for (const a of ['educativa', 'formativa', 'gestionale', 'sviluppo', 'territorio', 'extra']) o.aree[a] = Array.from({ length: n }, (_, j) => ({ id: a + j, t: riga + j }));
   return o;
 }
+
+// Piano con la struttura reale: sezioni a elenco con id, più i campi piccoli. kb ≈ peso totale.
+export function datiP(kb, seme) {
+  const liste = ['analisi', 'obiettivi', 'azioni', 'uniti', 'spunti', 'disp', 'spg', 'tappe', 'cal'];
+  const riga = 'Testo di prova per il Piano di Gruppo: continuità tra le Unità, formazione dei capi e uso del PEE. ';
+  const per = Math.max(1, Math.floor(kb * 1024 / liste.length / (riga.length + 40)));
+  const o = { v: 1, swot: { s: [], w: [], o: [], t: [] }, persone: {}, delibera: { data: '', luogo: '' }, sezione: 'Sezione Prova', gruppo: 'Gruppo Prova', seme };
+  for (const k of liste) o[k] = Array.from({ length: per }, (_, j) => ({ id: k + j, t: riga + j }));
+  return o;
+}

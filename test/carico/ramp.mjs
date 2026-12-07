@@ -2,13 +2,13 @@
 // Ogni persona: apre il piano, si abbona al tempo reale, salva a intervalli casuali (stile salvataggio automatico),
 // su conflitto PE409 rilegge e riprova (come pnUnisci), su evento realtime di altri rilegge (come pnRicarica).
 import fs from 'node:fs';
-import { mk, Stat, sleep, stopped, dati } from './common.mjs';
+import { mk, Stat, sleep, stopped, dati, datiP } from './common.mjs';
 
 const N = +process.argv[2] || 10, DUR = (+process.argv[3] || 120) * 1000;
 const IMIN = +(process.env.IMIN || 4000), IMAX = +(process.env.IMAX || 10000), KB = +(process.env.KB || 100), GR = 5;
 const S = JSON.parse(fs.readFileSync('/home/claude/stress/sessions.json'));
 const ora = () => new Date().toISOString().slice(11, 19) + 'Z';
-const RET = process.env.RET, EVT = process.env.EVT, PRE = process.env.PRE;
+const STRUCT = process.env.STRUCT || process.env.PATCH, PATCH = process.env.PATCH, RET = process.env.RET, EVT = process.env.EVT, PRE = process.env.PRE;
 const st = { pre: new Stat('pre-controllo'), salva: new Stat('salva'), conflitto: new Stat('conflitto(PE409)'), ricarica: new Stat('ricarica'), apri: new Stat('apri piano'), elenco: new Stat('elenco'), rt: new Stat('ritardo realtime') };
 const salvatoA = new Map();      // piano|rev -> istante in cui il salvataggio è tornato
 let finestraErr = 0, finito = false, conta = { salvati: 0, conflitti: 0, riprese: 0, fallite: 0, eventi: 0, pre: 0, evtUsati: 0, evtSenzaDati: 0 };
@@ -30,7 +30,7 @@ const gruppi = [];
 for (let g = 0; g * GR < N; g++) {
   const ids = []; for (let k = 0; k < GR && g * GR + k < N; k++) ids.push(g * GR + k);
   const own = await accedi(ids[0]);
-  const { data: p, error } = await own.from('pee_piani').insert({ tipo: 'gruppo', titolo: 'Carico ' + g, anno_inizio: 2026, durata: 3, data: dati(KB, 'g' + g) }).select('*').single();
+  const { data: p, error } = await own.from('pee_piani').insert({ tipo: 'gruppo', titolo: 'Carico ' + g, anno_inizio: 2026, durata: 3, data: STRUCT ? datiP(KB, 'g' + g) : dati(KB, 'g' + g) }).select('*').single();
   if (error) throw new Error('crea piano ' + g + ': ' + error.message);
   for (const i of ids.slice(1)) { const r = await own.from('pee_piani_membri').insert({ piano_id: p.id, email: S[i].email, ruolo: 'collaboratore' }); if (r.error) throw new Error('invito: ' + r.error.message); }
   gruppi.push({ p, ids, own });
@@ -60,9 +60,11 @@ async function lavora(i, gi, g) {
     salvando = true; let ok = false;
     for (let tent = 0; tent < 6 && !ok && !stopped(); tent++) {
       if (PRE) { const pr = await timed(st.pre, sg => sb.from('pee_piani').select('rev').eq('id', PID).abortSignal(sg).maybeSingle()); if (pr && pr.data && pr.data.rev !== loc.rev) { conta.pre++; await ricarica(); } }
-      const d = JSON.parse(JSON.stringify(loc.data)); d.mie = d.mie || {}; d.mie['u' + i] = 'modifica ' + (++mod) + ' ' + 'x'.repeat(200);
-      const r = await timed(tent ? st.salva : st.salva, s => sb.from('pee_piani').update({ data: d, rev: loc.rev }).eq('id', PID).abortSignal(s).select(RET ? 'id,rev,updated_at' : '*').maybeSingle());
-      if (r && r.data) { loc = RET ? Object.assign({}, loc, { data: d, rev: r.data.rev, updated_at: r.data.updated_at }) : r.data; salvatoA.set(PID + '|' + r.data.rev, performance.now()); conta.salvati++; if (tent) conta.riprese++; ok = true; }
+      const d = JSON.parse(JSON.stringify(loc.data)); if (STRUCT) { d.spunti = (d.spunti || []).filter(x => x.id !== 'u' + i).concat([{ id: 'u' + i, t: 'modifica ' + (++mod) + ' ' + 'x'.repeat(200) }]); } else { d.mie = d.mie || {}; d.mie['u' + i] = 'modifica ' + (++mod) + ' ' + 'x'.repeat(200); }
+      let r;
+      if (PATCH) { r = await timed(st.salva, s => sb.rpc('pee_piano_salva_chiavi', { p_id: PID, p_rev: loc.rev, p_chiavi: { spunti: d.spunti }, p_togli: [] }).abortSignal(s)); if (r && r.data && r.data.length) r = { data: { id: PID, rev: r.data[0].nuova_rev, updated_at: r.data[0].nuovo_ts } }; else if (r && !r.error) r = { error: { code: 'vuoto', message: 'nessuna riga' } }; }
+      else r = await timed(st.salva, s => sb.from('pee_piani').update({ data: d, rev: loc.rev }).eq('id', PID).abortSignal(s).select(RET ? 'id,rev,updated_at' : '*').maybeSingle());
+      if (r && r.data) { loc = (RET || PATCH) ? Object.assign({}, loc, { data: d, rev: r.data.rev, updated_at: r.data.updated_at }) : r.data; salvatoA.set(PID + '|' + r.data.rev, performance.now()); conta.salvati++; if (tent) conta.riprese++; ok = true; }
       else if (r && r.error && (r.error.code === 'PE409' || /modificato da un.altra persona/i.test(r.error.message || ''))) { conta.conflitti++; st.conflitto.ok(0); await ricarica(); await sleep(200 + Math.random() * 800); }
       else { conta.fallite++; await sleep(1500); }
     }
@@ -82,7 +84,7 @@ const mon = setInterval(() => {
 const tutti = []; gruppi.forEach((g, gi) => g.ids.forEach(i => tutti.push(lavora(i, gi, g).catch(e => console.log('lavoratore', i, 'errore:', e.message)))));
 await Promise.all(tutti); clearInterval(mon); finito = true;
 console.log(`[${ora()}] fine carico`);
-console.log('varianti: RET=' + !!RET + ' EVT=' + !!EVT + ' PRE=' + !!PRE);
+console.log('varianti: STRUCT=' + !!STRUCT + ' PATCH=' + !!PATCH + ' RET=' + !!RET + ' EVT=' + !!EVT + ' PRE=' + !!PRE);
 for (const k of Object.keys(st)) console.log(st[k].riga());
 console.log(`totali: salvati ${conta.salvati} · conflitti ${conta.conflitti} (risolti al tentativo successivo ${conta.riprese}) · fallite ${conta.fallite} · eventi ricevuti ${conta.eventi} · eventi usati al posto della rilettura ${conta.evtUsati} · eventi SENZA dati ${conta.evtSenzaDati} · pre-controlli che hanno evitato una scrittura ${conta.pre}`);
 // pulizia

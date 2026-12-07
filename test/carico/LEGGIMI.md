@@ -12,3 +12,4 @@ Installare prima: `npm i @supabase/supabase-js`.
 - `ascolto.mjs N` un Ascolto con N persone: carte di ambito, Mazzo persona anonimo, letture, chiusura.
 - `relogin.mjs` rinnova le sessioni di `sessions.json` (durano 1 ora); a scaglioni per il limite di 30 accessi ogni 5 minuti per IP.
 - `ramp.mjs` varianti: `RET=1` (dopo il salvataggio chiede solo id, rev, updated_at), `EVT=1` (usa i dati dell'evento in tempo reale al posto della rilettura), `PRE=1` (controlla la rev prima di scrivere: non serve). Nota: il file `/tmp/STOP` lasciato da un arresto automatico blocca le prove successive: cancellarlo.
+- `ramp.mjs` con `STRUCT=1` usa un Piano con la struttura reale (sezioni a elenco con id) e modifica una sola sezione; con `PATCH=1` salva solo quella sezione con la funzione `pee_piano_salva_chiavi` (SQL in `supabase_prova_salva_per_sezione.sql`, da eseguire SOLO sulla copia).
