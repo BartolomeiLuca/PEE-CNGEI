@@ -9191,7 +9191,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612082300'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612082310'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -14957,7 +14957,7 @@ async function exportPPDocx(mode){
   const SOLOGR0 = mode === 'griglia';
   const ch = [];
   const PPm = isPP();
-  ch.push(...dTitleBlock('Scheda di Programmazione Educativa Esperienziale', `${FASCIA_LABEL?FASCIA_LABEL+' · ':''}${SOLOGR0?'Griglia osservativa (Allegato 1)':PPm?'Progetto Personale · '+(fin?'versione completa (Sezioni 1–5)':'prima consegna (Sezioni 1–3)'):(fin?'Sezioni 1–5':'Sezioni 1–3')} · Generato il ${todayIt()}`));
+  ch.push(...dTitleBlock('Scheda di Programmazione Educativa Esperienziale', `${FASCIA_LABEL?FASCIA_LABEL+' · ':''}${SOLOGR0?'Griglia osservativa (Allegato 1)':PPm?'Progetto Personale · '+(fin?'versione completa (Sezioni 1–5)':'prima consegna (Sezioni 1–3)'):(fin?'Sezioni 1–5':'Sezioni 1–3')} · ${todayIt()}`));
   ch.push(dKV([
     ['Compilata da', plain(pp.nome)||'—'],
     ['Sezione', plain(pp.sezione)||'—'],
@@ -26152,7 +26152,9 @@ async function exportCgDocx(mode){
 }
 async function exportCgDocx2(mode){
   const pp = scheda.pp || {}, c = cg2(); const T_ = t => (t || '').trim().length > 0;
-  const fin = mode ? mode === 'completo' : (Object.keys(c.verifica || {}).length > 0 || T_((c.valutazione || {}).complessiva));
+  // 8/12: finché le Sezioni 4–5 non sono costruite il Word è solo Sezioni 1–3 (niente «versione completa», niente segnaposto); si mette true quando ci sono
+  const S45 = false;
+  const fin = S45 && (mode ? mode === 'completo' : (Object.keys(c.verifica || {}).length > 0 || T_((c.valutazione || {}).complessiva)));
   const dmy = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '—';
   const hdr = (h, w) => dCell(dPara(h, {size:17, bold:true, color:ONG, after:0}), {w:w, fill:GREEN, border:GREEN});
   let sn = ''; try{ sn = await cgNumPronti(); }catch(e){ sn = 'err'; }
@@ -26164,7 +26166,7 @@ async function exportCgDocx2(mode){
   const gOra = String(pp.gruppo || '').trim(), gTxt = !gOra || gOra === 'unico' ? '' : /^\d+$/.test(gOra) ? ' del Gruppo ' + gOra : ' · ' + plain(gOra);
   const nomeCG = plain(pp.nome).trim(), sezCG = plain(pp.sezione).trim();
   const intest = 'Progetto Personale' + (nomeCG ? '. ' + nomeCG : '') + ' - Capo Gruppo' + gTxt + (sezCG ? ', Sezione di ' + sezCG : '');
-  ch.push(...dTitleBlock(intest, 'Progetto Personale' + (nomeCG ? ' di ' + nomeCG : '') + ' · ' + (fin ? 'versione completa (Sezioni 1–5)' : 'prima consegna (Sezioni 1–3)') + ' · ' + todayIt()));
+  ch.push(...dTitleBlock(intest, 'Progetto Personale' + (nomeCG ? ' di ' + nomeCG : '') + ' · ' + (fin ? 'versione completa (Sezioni 1–5)' : S45 ? 'prima consegna (Sezioni 1–3)' : 'Sezioni 1–3') + ' · ' + todayIt()));
   ch.push(dKV([['Compilata da', plain(pp.nome) || '—'], ['Sezione', plain(pp.sezione) || '—'], ['Gruppo', plain(grpLabel(pp.gruppo)) || '—'], ['Anno scout', plain(scheda.annoScout) || '—']]));
   // ── Sezione 1 ──
   ch.push(dH2('Sezione 1 — ' + CG_SEZ_L[0]));

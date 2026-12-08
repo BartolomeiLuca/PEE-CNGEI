@@ -110,7 +110,7 @@ await ev(() => { scheda.cg2.obiettivi = scheda.cg2.obiettivi.filter(o => o.id !=
 ok(/non c’è più nella Sezione 2/.test(await txt()) && /Sede più accogliente/.test(await txt()), 'Obiettivo tolto dalla Sezione 2: avviso e testo conservato');
 // check-list con controlli automatici
 await ev(() => shPP('c')); await sleep(300); t = await txt();
-ok(/Nell’app: 3 attività, rielaborazione scritta in 3/.test(t) || /Nell’app: 3 attività/.test(t), 'check-list: controllo automatico delle attività');
+ok(/3 attività, rielaborazione scritta in \d/.test(t), 'check-list: controllo automatico delle attività (testo aggiornato 8/12: era «Nell’app: …»)');
 ok(/Strumenti del Metodo per ogni Branca scelta/.test(t), 'check-list: controllo Strumenti del Metodo');
 ok(/tempistica e persone/.test(t), 'check-list: controllo tempistiche e persone');
 ok(/da controllare/.test(t), 'check-list: voce delle 3-4 attività segnata «da controllare»');
