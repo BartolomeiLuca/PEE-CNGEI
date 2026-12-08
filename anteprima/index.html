@@ -9191,7 +9191,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612061520'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612081244'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -15754,6 +15754,19 @@ function pjBarUpdate(){ try{ const b=document.getElementById('pj-bar'); if(!b) r
     h='Progetto: <b>'+clEsc(c.anno)+' · '+clEsc(c.titolo)+'</b>'+(t?' <span class="pj-o">· '+t+'</span>':'')+(c.ruolo?' <span class="pj-o">· di '+clEsc(c.owner||'un’altra persona')+'</span>':''); }
   else if(typeof clHasLocal==='function'&&clHasLocal()) h='<span class="pj-o">Lavoro su questo dispositivo — non ancora nel tuo archivio</span>';
   b.innerHTML=h; b.style.display=h?'':'none'; }catch(e){} }
+// 6/12: il database rifiuta il carattere nullo e le «mezze emoji» (una emoji tagliata a metà dal limite dei caratteri): il salvataggio falliva
+// per sempre con «il file non è un JSON valido». Prima di inviare, i testi vengono ripuliti di quei soli caratteri; tutto il resto passa identico.
+function clPulisciTesto(t){ if(typeof t !== 'string' || !/[\u0000\ud800-\udfff]/.test(t)) return t; let o = ''; for(let i = 0; i < t.length; i++){ const c = t.charCodeAt(i);
+    if(c === 0) continue;
+    if(c >= 0xd800 && c <= 0xdbff){ const n = t.charCodeAt(i + 1); if(n >= 0xdc00 && n <= 0xdfff){ o += t[i] + t[i + 1]; i++; } continue; }
+    if(c >= 0xdc00 && c <= 0xdfff) continue;
+    o += t[i]; } return o; }
+function clPulisciVal(v){ if(typeof v === 'string') return clPulisciTesto(v); if(Array.isArray(v)){ for(let i = 0; i < v.length; i++) v[i] = clPulisciVal(v[i]); return v; }
+  if(v && typeof v === 'object'){ for(const k of Object.keys(v)){ const n = clPulisciTesto(k); const x = clPulisciVal(v[k]); if(n !== k){ delete v[k]; v[n] = x; } else v[k] = x; } } return v; }
+function clFetchPulito(url, opt){ try{
+    if(opt && typeof opt.body === 'string' && /\\u(0000|d[89a-f][0-9a-f]{2})/i.test(opt.body)){ const j = JSON.parse(opt.body); const b = JSON.stringify(clPulisciVal(j)); if(b !== opt.body) opt = Object.assign({}, opt, {body: b}); }
+  }catch(e){}
+  return fetch(url, opt); }
 function clSetStatus(s){
   CL.status = s; pjBarUpdate();
   const cls = {ok:'ok', sync:'sync', off:'off'}[s] || '';
@@ -15791,7 +15804,7 @@ async function clInit(){
       sc.onload = res; sc.onerror = () => rej(new Error('offline'));
       document.head.appendChild(sc);
     });
-    CL.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}});
+    CL.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}, global:{fetch: clFetchPulito}});
     CL.sb.auth.onAuthStateChange((ev, session) => {
       const was = CL.user; CL.user = session ? session.user : null;
       if(ev === 'SIGNED_OUT' && was && !CL._manualOut && !window.BRO){ window._nacOut = true; setTimeout(() => { try{ nacStrip(); clToast('Sei uscita/o dall’account: il lavoro non va più nel cloud. Rientra per salvarlo.'); }catch(e){} }, 0); }
@@ -16312,7 +16325,8 @@ const pianoRuoloNome = r => r === 'titolare' ? 'Titolare' : (PIANI_RUOLI.find(x 
 const ascoltoTxt = m => String(m || '').replace(/\bIl giro\b/g, 'L’Ascolto').replace(/\bil giro\b/g, 'l’Ascolto').replace(/\bdel giro\b/g, 'dell’Ascolto').replace(/\bun giro\b/g, 'un Ascolto').replace(/\bal giro\b/g, 'all’Ascolto').replace(/\bGiro\b/g, 'Ascolto').replace(/\bgiro\b/g, 'Ascolto');
 function pianoErr(e){
   const m = String(e && (e.message || e.code) || e), c = String(e && e.code || '');
-  if(c === '40001' || /modificato da un.altra persona/i.test(m)) return 'Il piano è stato modificato da un’altra persona: ho ricaricato l’ultima versione, rifai la modifica.';
+  if(c === 'timeout') return m;
+  if(c === '40001' || c === 'PE409' || /modificato da un.altra persona/i.test(m)) return 'Il piano è stato modificato da un’altra persona: ho ricaricato l’ultima versione, rifai la modifica.';
   if(c === 'PGRST202' || /pee_piano_giro|pee_piani_(giri|contributi|voci)/i.test(m)) return 'Per gli Ascolti serve aggiornare il database (script SQL del 24 novembre): chiedi a chi cura l’app.';
   if(c === 'P0001' && /giro|risposte anonime|già risposto|titolare o un co-titolare|Capo Unità|programmazione dell|segnali delle Unità/i.test(m)) return ascoltoTxt(m);
   if(c === '42P01' || c === 'PGRST205' || /pee_piani.*(does not exist|schema cache)|does not exist.*pee_piani/i.test(m)) return 'Per i piani serve aggiornare il database (script SQL del 28 novembre «Presidente, Tesoriere, Senior»): chiedi a chi cura l’app.';
@@ -16368,8 +16382,13 @@ const PIANI = {
   // restituisce il piano aggiornato; se un'altra persona ha salvato prima lancia un errore con .conflitto = true
   async salva(p, patch){
     if(patch && patch.data !== undefined && JSON.stringify(patch.data).length > 2000000){ const e = new Error('pee_piani_data_check 2000000'); throw e; }
-    const {data, error} = await CL.sb.from('pee_piani').update(Object.assign({}, patch, {rev:p.rev})).eq('id', p.id).select('*').maybeSingle();
-    if(error){ if(error.code === '40001' || /modificato da un.altra persona/i.test(error.message || '')){ const e = new Error(error.message); e.code = '40001'; e.conflitto = true; throw e; } throw error; }
+    // 6/12: se il server non risponde (visto in prova con due schede aperte) il salvataggio restava «Salvo…» per sempre: dopo 25 secondi si interrompe e si riprova
+    const ac = typeof AbortController === 'function' ? new AbortController() : null, to = ac ? setTimeout(() => ac.abort(), 25000) : 0;
+    let q = CL.sb.from('pee_piani').update(Object.assign({}, patch, {rev:p.rev})).eq('id', p.id).select('*'); if(ac && q.abortSignal) q = q.abortSignal(ac.signal);
+    let res; try{ res = await q.maybeSingle(); }catch(e){ throw (ac && ac.signal.aborted) ? Object.assign(new Error('Il server non ha risposto in tempo: riprovo tra poco.'), {code:'timeout'}) : e; } finally { clearTimeout(to); }
+    const {data, error} = res;
+    if(ac && ac.signal.aborted && error) throw Object.assign(new Error('Il server non ha risposto in tempo: riprovo tra poco.'), {code:'timeout'});
+    if(error){ if(error.code === '40001' || error.code === 'PE409' || /modificato da un.altra persona/i.test(error.message || '')){ const e = new Error(error.message); e.code = '40001'; e.conflitto = true; throw e; } throw error; }
     if(!data) throw Object.assign(new Error('row-level security'), {code:'42501'});
     data.ruolo = p.ruolo; return data;
   },
@@ -16829,7 +16848,8 @@ function clViewRestore(v){
     if(el && el.tagName === v.focus.tag && !el.disabled){
       // Safari sposta la pagina quando rimette il cursore (anche con preventScroll): ricordo dov'era e la rimetto subito
       const y = window.scrollY, x = window.scrollX, st = el.scrollTop;
-      try{ if(document.activeElement !== el) el.focus({preventScroll:true}); if(v.focus.s != null && el.setSelectionRange && (el.selectionStart !== v.focus.s || el.selectionEnd !== v.focus.e)) el.setSelectionRange(v.focus.s, v.focus.e); }catch(e){}
+      try{ if(document.activeElement !== el){ el.focus({preventScroll:true}); if(!el.isConnected && document.activeElement && document.activeElement.tagName === v.focus.tag) el = document.activeElement; }   /* il campo a riga singola può essere stato sostituito al focus */
+        if(v.focus.s != null && el.setSelectionRange && (el.selectionStart !== v.focus.s || el.selectionEnd !== v.focus.e)) el.setSelectionRange(v.focus.s, v.focus.e); }catch(e){}
       if(el.scrollTop !== st) el.scrollTop = st;
       if(window.scrollY !== y || window.scrollX !== x) window.scrollTo({top:y, left:x, behavior:'instant'}); } };
   const expd = () => (v.exp || []).forEach(id => { const e = document.getElementById(id); if(e && !e.classList.contains('expanded')) e.classList.add('expanded'); });
@@ -19851,7 +19871,7 @@ function pnCarica(p){
   ['analisi', 'obiettivi', 'azioni', 'uniti', 'spunti', 'disp', 'spg', 'tappe', 'cal'].forEach(k => { if(!Array.isArray(v[k])) v[k] = []; });
   if(!v.delibera || typeof v.delibera !== 'object') v.delibera = {data:'', luogo:''};
   if(!PN.p || PN.p.id !== p.id) { PERDA.org = ''; PN.membri = null; PN.sez = "pan"; PN.ap = true; PN.qf = {}; PN.pds = null; PN.pdg = null; PN.pdgOk = false; PN.ric = null; PN.ricOk = false; PN.pdc = null; PN.pdcOk = false; PN.perc = null; PN.percOk = false; }
-  Object.assign(PN, {p, d:v, base:pnClone(v), meta:{titolo:p.titolo, stato:p.stato}, baseMeta:{titolo:p.titolo, stato:p.stato}, ruolo:pnRuoloEff(p), dirty:false, saving:false, again:false, st:'', sel:{}});
+  Object.assign(PN, {p, d:v, base:pnClone(v), meta:{titolo:p.titolo, stato:p.stato}, baseMeta:{titolo:p.titolo, stato:p.stato}, ruolo:pnRuoloEff(p), dirty:false, saving:false, again:false, st:'', sel:{}, perso:null});
 }
 
 // ── salvataggio (automatico) ──
@@ -19878,10 +19898,31 @@ async function pnSave(){
   }catch(e){
     PN.saving = false;
     if(e && e.conflitto){ try{ await pnUnisci(); return; }catch(e2){ e = e2; } }
+    if(e && (e.code === '42501' || /row-level security|permission denied/i.test(e.message || ''))){ if(await pnPermessoCambiato()) return; }   // 6/12: ruolo tolto o cambiato mentre la pagina era aperta
     PN.st = 'Non salvato: ' + pianoErr(e).replace(/^Il piano è stato modificato.*$/, 'riprovo tra poco') ; PN.timer = setTimeout(pnSave, 8000);
   }
   pnStato();
 }
+// 6/12: se mi tolgono il ruolo (o l'accesso) mentre il piano è aperto, il salvataggio non può più riuscire:
+// rileggo il ruolo, passo alla sola lettura, fermo i tentativi e dico chiaramente che le ultime modifiche non sono state salvate.
+// Il testo che avevo scritto resta in pagina e «Scarica il piano» lo porta nel Word.
+async function pnPermessoCambiato(){
+  try{
+    const rem = await PIANI.apri(PN.p.id);
+    const nuovo = rem ? (rem.ruolo ? pnRuoloEff(rem) : PN.ruolo) : 'lettore';
+    if(rem && nuovo === PN.ruolo) return false;   // il rifiuto non dipende dal ruolo: resta il comportamento di prima
+    clearTimeout(PN.timer); PN.saving = false; PN.again = false; PN.st = '';
+    PN.ruolo = nuovo; if(rem) PN.p.ruolo = rem.ruolo; PN.perso = rem ? 'ruolo' : 'accesso';
+    pnLiveStop(); pnRender();
+    clToast(rem ? 'Il tuo ruolo in questo piano è cambiato: ora puoi solo leggerlo. Le ultime modifiche non sono state salvate.' : 'Non hai più accesso a questo piano. Le ultime modifiche non sono state salvate.');
+    return true;
+  }catch(e){ return false; }
+}
+// «Ricarica la versione salvata»: scarta le modifiche non salvate e rilegge il piano
+window.pnScarta = async function(){
+  if(!PN.p) return; if(!confirm('Le modifiche non salvate di questa pagina andranno perse. Ricarico la versione salvata del piano?')) return;
+  try{ const p = await PIANI.apri(PN.p.id); if(!p){ clToast('Il piano non è più disponibile per te.'); pnBack(); return; } PN.dirty = false; PN.perso = null; pnCarica(p); pnRender(); pnLiveStart(); }catch(e){ clToast('Non riesco a rileggere il piano: ' + pianoErr(e)); }
+};
 // un'altra persona ha salvato prima di me: unisco le sue modifiche alle mie
 async function pnUnisci(){
   const rem = await PIANI.apri(PN.p.id); if(!rem) throw new Error('Il piano non esiste più.');
@@ -20942,6 +20983,8 @@ window.pnTappaDel = function(id){ if(!pnTutto()) return; const t = PN.d.tappe.fi
 function pnRender(){
   const r = $('sh-root'); if(!r || SH.view !== 'piano' || !PN.p) return;
   const sc = r.scrollTop; const ae = document.activeElement; const fid = ae && ae.id && r.contains(ae) ? ae.id : null;
+  // 6/12: se un'altra persona salva mentre sei in un campo, il cursore non deve saltare all'inizio (le lettere finivano davanti al testo)
+  let fsel = null; try{ if(fid && /^(INPUT|TEXTAREA)$/.test(ae.tagName) && ae.selectionStart != null) fsel = {s:ae.selectionStart, e:ae.selectionEnd, t:ae.scrollTop}; }catch(e){}
   const p = PN.p, d = PN.d, E = esc, tutto = pnTutto(), ro = PN.ruolo === 'lettore';
   const dis = tutto ? '' : ' disabled';
   const rolo = PN.ruolo === 'titolare' ? 'Sei il titolare del piano' : 'Il tuo ruolo: ' + pianoRuoloNome(PN.ruolo).toLowerCase();
@@ -20954,13 +20997,15 @@ function pnRender(){
     <p class="sh-sub" style="margin:0">${E(pnPeriodo(p))} · <b>${E(pnAnnoTxt(p))}</b> · ${E(rolo)}</p>
     <div class="pn-bar"><span class="pn-st" id="pn-st" role="status" aria-live="polite"></span>
       <button class="sh-btn sm gh" type="button" onclick="pnShare()">Chi ha accesso</button><button class="sh-btn sm gh" type="button" onclick="pnStorico()">Storico</button><button class="sh-btn sm gh" type="button" onclick="pnScarica()">Scarica il piano</button></div>
+    ${PN.perso ? `<div class="pn-avv" role="alert"><b>${PN.perso === 'accesso' ? 'Non hai più accesso a questo piano.' : 'Il tuo ruolo in questo piano è cambiato: ora puoi solo leggerlo.'}</b> Le tue ultime modifiche non sono state salvate e restano qui sotto: «Scarica il piano» le porta in un Word. Poi <button class="sh-btn sm gh" type="button" onclick="pnScarta()">Ricarica la versione salvata</button></div>` : ''}
     ${ro ? (pnRoTipo(p) ? `<p class="sh-hint" role="note" style="margin:0">Questo piano è in sola lettura: con il tuo ruolo attuale (${E(VERB_RL[(SH.prof || {}).ruolo] || 'ruolo')}) non scrivi più ${E(PIANI_TIPI[p.tipo])}. Non hai perso nulla: si modifica di nuovo se torni al ruolo di prima, e chi ne ha il ruolo può scriverlo.</p>` : '<p class="sh-hint" style="margin:0">Puoi leggere il piano. I pareri si raccolgono in presenza: qui non si modifica.</p>') : ''}
   </section>`;
   h += `<div class="pn-lay">${pnSideHTML(sez)}<div class="pn-pane" id="pn-pane" tabindex="-1">${pnRiprendiHTML(sez)}${pnPaneHTML(sez)}</div></div></main>`;
   r.innerHTML = h;
   pnRefresh(); pnStato(); r.querySelectorAll('.pn-ta').forEach(pnGrow); pnSelBtn();
   { const sd = r.querySelector('.pn-side'), on = sd && sd.querySelector('.sh-si.on'); if(sd && on && sd.scrollWidth > sd.clientWidth + 4) sd.scrollLeft = Math.max(0, on.offsetLeft - 24); }   // sul telefono il menu scorre di lato: la voce attiva resta in vista
-  r.scrollTop = sc; if(fid){ const n = $(fid); if(n){ try{ n.focus({preventScroll:true}); }catch(e){} } }
+  r.scrollTop = sc; if(fid){ const n = $(fid); if(n){ try{ n.focus({preventScroll:true}); const m = $(fid) || n;   /* al focus un campo a riga singola viene sostituito da un campo che si allunga: la selezione va rimessa su quello nuovo */
+    if(fsel && m.setSelectionRange){ const L = (m.value || '').length; m.setSelectionRange(Math.min(fsel.s, L), Math.min(fsel.e, L)); m.scrollTop = fsel.t; } }catch(e){} } }
 }
 // ── menu a sinistra della pagina del piano: stesse classi del menu dell'app (.sh-sg, .sh-si) ──
 const pnPianoVuoto = d => !!d && !(d.obiettivi || []).length && !(d.azioni || []).length && !(d.analisi || []).length && !(d.spunti || []).length && !(d.disp || []).length && !(d.spg || []).length;
