@@ -9191,7 +9191,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612082010'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612082100'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -19945,6 +19945,9 @@ function pnLiveStart(){
       const n = ev && ev.new; if(!n || !PN.p || n.id !== PN.p.id || n.rev === PN.p.rev) return;
       if(PN.dirty || PN.saving) return;   // al prossimo salvataggio le modifiche si uniscono
       pnRicarica(true);
+    }).on('postgres_changes', {event:'DELETE', schema:'public', table:'pee_piani'}, ev => {   // 8/12: il titolare ha eliminato il piano mentre questa pagina è aperta (nei DELETE il filtro non vale: si controlla l'id)
+      const o = ev && ev.old; if(!o || !PN.p || o.id !== PN.p.id) return;
+      pnPermessoCambiato();
     }).on('postgres_changes', {event:'*', schema:'public', table:'pee_piani_giri', filter:'piano_id=eq.' + id}, () => { if(PN.p && PN.p.id === id) giCarica(true); }).subscribe();
   }catch(e){}
 }
@@ -22274,7 +22277,7 @@ window.pnElimina = async function(){
     <ul style="margin:0 0 0 18px;padding:0;font-size:14px">${righe || '<li>Solo il testo del piano.</li>'}</ul>
     <div style="margin-top:8px"><button class="sh-btn sm gh" type="button" onclick="pnScarica()">Scarica prima il Word del piano</button></div>
     ${serve ? `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:14px"><input type="checkbox" id="pn-xd-av" onchange="pnElimOk()" style="margin-top:3px"><span>Ho avvisato le persone che hanno lavorato a questo piano.</span></label>` : ''}
-    <div style="margin-top:10px"><label class="sh-lb" for="pn-xd-t2">Per confermare, scrivi il titolo del piano esattamente com’è</label><input class="sh-in" id="pn-xd-t2" autocomplete="off" oninput="pnElimOk()" placeholder="${E(tit)}"></div>
+    <div style="margin-top:10px"><label class="sh-lb" for="pn-xd-t2">Per confermare, scrivi il titolo del piano esattamente com’è</label><input class="sh-in" id="pn-xd-t2" autocomplete="off" oninput="pnElimOk()" placeholder="Scrivi qui il titolo"></div>
     <div class="sh-msg" id="pn-xd-msg" role="alert"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="sh-btn gh" type="button" onclick="shDlgClose()">Annulla</button><button class="sh-btn dn" type="button" id="pn-xd-ok" onclick="pnElimConferma()" disabled>Elimina per sempre</button></div>`;
   PN.elim = {tit, serve}; const f = $('pn-xd-t2'); if(f) try{ f.focus(); }catch(e){}

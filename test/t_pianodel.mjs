@@ -73,6 +73,9 @@ await luca.P.click('#pn-xd-ok'); await sleep(1500);
 ok(db.t.pee_piani.length === 0, 'il Piano è sparito dal database');
 ok(db.t.pee_piani_membri.length === 0 && db.t.pee_piani_giri.length === 0 && db.t.pee_piani_contributi.length === 0 && (db.t.pee_piani_risposte || []).length === 0, 'sono spariti a cascata inviti, giri, Carte e risposte');
 ok(await luca.ev(() => SH.view) !== 'piano' && await cnt(luca, '#sh-ov.show') === 0, 'il titolare torna all\'elenco dei Piani, finestra chiusa');
+await sleep(1200);
+ok(await lett.ev(() => PN.perso) === 'accesso' && await cnt(lett, '.pn-avv[role=alert]') >= 1, 'il lettore con la pagina aperta vede subito «non hai più accesso» (senza ricaricare)');
+ok(await vice.ev(() => PN.perso) === 'accesso', 'anche il co-titolare con la pagina aperta');
 ok(await vice.ev((id) => PIANI.apri(id), pid) === null && await lett.ev((id) => PIANI.apri(id), pid) === null, 'le altre persone non lo trovano più (apri → nessun accesso)');
 ok((await luca.ev(() => PIANI.elenco())).length === 0, 'l\'elenco del titolare è vuoto');
 
