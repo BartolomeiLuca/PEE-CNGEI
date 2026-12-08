@@ -9191,7 +9191,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612082100'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612082250'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -19279,7 +19279,7 @@ async function pnHomeFill(){
   if(!list.length && !crea){ cardIn(''); return; }
   const me = CL.user.id; const mie = list.filter(x => x.owner_id === me), altri = list.filter(x => x.owner_id !== me);
   const riga = x => { const i = inv.find(q => q.id === x.id);
-    return `<div class="pn-row"><div style="min-width:0"><b>${esc(x.titolo || PIANI_TIPI[x.tipo])}</b>${i && i.nuovo ? ' <span class="sh-pill sh-pill-wait">nuovo</span>' : ''}<div class="sh-hint" style="margin:2px 0 0">${esc(PIANI_TIPI[x.tipo])} · ${esc(pnPeriodo(x))} · ${esc(pnAnnoTxt(x))} · ${esc(pnLab(PN_STATI, x.stato).toLowerCase())}${x.owner_id === me ? '' : ' · di ' + esc(x.owner_email || '') + (i ? ' · ' + esc(i.etichetta || pianoRuoloNome(i.ruolo)) : '')}</div></div><button class="sh-btn sm" type="button" onclick="pnOpen('${esc(x.id)}')">Apri</button></div>`; };
+    return `<div class="pn-row"><div style="min-width:0"><b>${esc(x.titolo || PIANI_TIPI[x.tipo])}</b>${i && i.nuovo ? ' <span class="sh-pill sh-pill-wait">nuovo</span>' : ''}<div class="sh-hint" style="margin:2px 0 0">${esc(PIANI_TIPI[x.tipo])} · ${esc(pnPeriodo(x))} · ${esc(pnAnnoTxt(x))} · ${esc(pnLab(PN_STATI, x.stato).toLowerCase())}${x.owner_id === me ? '' : ' · di ' + esc(x.owner_email || '') + (i ? ' · ' + esc(i.etichetta || pianoRuoloNome(i.ruolo)) : '')}</div></div><div style="display:flex;gap:8px;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end"><button class="sh-btn sm" type="button" onclick="pnOpen('${esc(x.id)}')">Apri</button>${x.owner_id === me ? `<button class="sh-btn sm gh" type="button" onclick="pnElimina('${esc(x.id)}')">Elimina</button>` : ''}</div></div>`; };
   let h = box.dataset.card ? `<small>${tc ? PN_PER[tc] : 'Per il Gruppo'}, su tre anni</small>` : '';
   if(crea || mie.length){ h += `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h2 style="margin:${box.dataset.card ? '0' : '14px 0 0'}">${mie.length ? 'I tuoi piani' : (tc ? PIANI_TIPI[tc] : 'Piano di Gruppo')}</h2>${crea ? `<button class="sh-btn sm gh" type="button" style="margin-left:auto" onclick="pnNuovo('${tc}')">+ Nuovo ${PIANI_TIPI[tc]}</button>` : ''}</div>`;
     h += mie.length ? mie.map(riga).join('') : `<p class="sh-sub" style="margin:0">${esc(PN_INTRO[tc] || PN_INTRO.gruppo)}</p>`; }
@@ -21287,7 +21287,6 @@ function pnPaneHTML(id){
   h += pnPdgPanHTML(); h += pnClanPanHTML(); h += pnPercCgHTML();
   { const pr = pnProssima(); h += `<section class="pn-card" aria-labelledby="pn-pv-t"><h2 class="pn-h" id="pn-pv-t">Prossima verifica</h2><p class="sh-sub" style="margin:0" id="pn-prox">${pr ? E(pnTappaNome(pr)) : (d.tappe.length ? 'Tutte le tappe sono fatte.' : 'Nessuna tappa segnata.')}</p><div><button class="sh-btn sm gh" type="button" onclick="pnSez('ver')">Vai alle verifiche</button></div></section>`; }
   h += `<section class="pn-card" aria-labelledby="pn-sin-t"><h2 class="pn-h" id="pn-sin-t">Quadro sinottico</h2><div id="pn-sin"></div><div id="pn-avv"></div></section>`;
-  if(PN.ruolo === 'titolare') h += `<section class="pn-card" aria-labelledby="pn-xd-t"><h2 class="pn-h" id="pn-xd-t">Elimina il piano</h2><p class="sh-hint" style="margin:0">Se il piano non serve più puoi eliminarlo: sparisce per tutte le persone invitate e non si può recuperare. Ti faccio vedere cosa andrebbe perso e ti propongo prima il Word.</p><div><button class="sh-btn sm gh" type="button" id="pn-xd-b" onclick="pnElimina()">Elimina il piano…</button></div></section>`;
   }
   else if(id === 'ana'){
   h += `<section class="pn-card" aria-labelledby="pn-an-t"><h2 class="pn-h" id="pn-an-t">Dove siamo</h2>
@@ -22249,7 +22248,11 @@ window.pnUnisciOk = function(){
 
 // ── chi ha accesso ──
 // 8/12: eliminazione del Piano (solo titolare). Cancellazione vera, protetta: numeri reali, Word prima, titolo da scrivere, «ho avvisato» se ci sono contributi altrui
-window.pnElimina = async function(){
+window.pnElimina = async function(pid){
+  // 8/12: il pulsante sta nell'elenco dei Piani (solo per il titolare): se il Piano non è aperto lo carico (serve al Word e ai conteggi)
+  if(pid && (!PN.p || PN.p.id !== pid)){
+    try{ const p = await PIANI.apri(pid); if(!p){ clToast('Il piano non è più disponibile per te.'); return; } pnCarica(p); }catch(e){ clToast(pianoErr(e)); return; }
+  }
   if(!PN.p || PN.ruolo !== 'titolare') return; const E = esc, id = PN.p.id; await pnFlush();
   const tit = String(PN.meta.titolo || PIANI_TIPI[PN.p.tipo] || 'Piano').trim();
   dlgOpen(`<h2 id="sh-dlg-t">Elimina il piano</h2><div id="pn-xd"><p class="sh-hint">Controllo cosa andrebbe perso…</p></div>`);

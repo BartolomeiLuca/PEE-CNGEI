@@ -56,8 +56,11 @@ for(const [btn, sel, chiudi] of [['Chi ha accesso', '#pn-i-m', 'Chiudi'], ['Stor
   await P.click('#sh-dlg >> text=' + chiudi); await sleep(250);
 }
 // «Elimina il piano» (8/12): la scheda in fondo alla Panoramica e la finestra, dal telefono
-await ev(() => pnSez('pan')); await sleep(400);
-await P.click('#pn-xd-b'); await sleep(900);
+await ev(() => pnBack()); await sleep(1200);
+ok(await ev(() => document.querySelectorAll('#sh-piani button[onclick^="pnElimina"]').length) === 1, 'elenco dei Piani: «Elimina» sulla riga del titolare');
+const bw = await ev(() => { const b = document.querySelector('#sh-piani button[onclick^="pnElimina"]').getBoundingClientRect(), a = document.querySelector('#sh-piani button[onclick^="pnOpen"]').getBoundingClientRect(); return {h:Math.round(b.height), dentro:b.right <= window.innerWidth + 1 && a.right <= window.innerWidth + 1 && b.left >= -1, sw:document.documentElement.scrollWidth <= window.innerWidth + 1}; });
+ok(bw.h >= 40 && bw.dentro && bw.sw, 'la riga con «Apri» ed «Elimina» sta nello schermo, senza scorrimento di lato (' + bw.h + ' px)');
+await P.click('#sh-piani button[onclick^="pnElimina"]'); await sleep(1400);
 const fe = await ev(() => { const dl = document.getElementById('sh-dlg').getBoundingClientRect(), ov = document.getElementById('sh-ov'); const bt = [...document.querySelectorAll('#pn-xd button')].map(b => Math.round(b.getBoundingClientRect().height)); const camp = document.getElementById('pn-xd-t2').getBoundingClientRect(); return {ok: dl.left >= -1 && dl.right <= window.innerWidth + 1 && (dl.bottom <= window.innerHeight + 1 || ov.scrollHeight > ov.clientHeight), bt, campoDentro: camp.left >= -1 && camp.right <= dl.right + 1, sw: document.documentElement.scrollWidth <= window.innerWidth + 1}; });
 ok(fe.ok && fe.campoDentro && fe.sw, 'finestra «Elimina il piano» dentro lo schermo (o scorrevole), senza scorrimento di lato');
 ok(fe.bt.length >= 2 && fe.bt.every(h => h >= 40), 'i pulsanti della finestra sono abbastanza alti da toccare (' + fe.bt.join('/') + ' px)');
@@ -66,7 +69,7 @@ ok(await ev(() => document.getElementById('pn-xd-ok').disabled), 'dal telefono: 
 await P.click('#sh-dlg button:text-is("Annulla")'); await sleep(250);
 ok(await ev(() => !document.getElementById('sh-ov').classList.contains('show')), 'Annulla chiude la finestra');
 ok(db.t.pee_piani.length === 1, 'Annulla non cancella il piano');
-await ev(() => pnSez('obi')); await sleep(400);
+await P.click('#sh-piani button[onclick^="pnOpen"]'); await sleep(1500); await ev(() => pnSez('obi')); await sleep(400);
 // unire dal telefono
 await P.check('.pn-ob >> nth=0 >> .pn-sel input'); await P.check('.pn-ob >> nth=1 >> .pn-sel input');
 await P.click('#pn-unisci'); await sleep(400);

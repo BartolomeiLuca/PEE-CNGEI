@@ -29,8 +29,11 @@ ok(!!pid && await luca.ev(() => PN.ruolo) === 'titolare', 'il titolare ha creato
 
 // ── 2. senza nessuno: la scheda c'è, niente casella «ho avvisato», basta il titolo ──
 await luca.ev(() => pnSez('pan')); await sleep(300);
-ok(await cnt(luca, '#pn-xd-b') === 1 && /Elimina il piano/.test(await txt(luca, '#pn-xd-t') || ''), 'il titolare vede «Elimina il piano» in fondo alla Panoramica');
-await luca.P.click('#pn-xd-b'); await sleep(900);
+ok(await cnt(luca, '#pn-xd-b') === 0, 'in Panoramica non c\'è più nessun pulsante «Elimina»');
+await luca.ev(() => pnBack()); await sleep(1200);
+const ELI = '#sh-piani button[onclick^="pnElimina"]';
+ok(await cnt(luca, ELI) === 1, 'nell\'elenco dei Piani, sulla riga del titolare, c\'è «Elimina»');
+await luca.P.click(ELI); await sleep(1200);
 ok(await cnt(luca, '#sh-dlg #pn-xd-t2') === 1 && await disab(luca) === true, 'si apre la finestra, «Elimina per sempre» è spento');
 ok(await cnt(luca, '#pn-xd-av') === 0, 'senza altre persone né contributi non c\'è la casella «ho avvisato»');
 ok(/Solo il testo del piano|persona|versione/.test(await txt(luca, '#pn-xd') || ''), 'la finestra dice cosa andrebbe perso');
@@ -41,10 +44,13 @@ ok(db.t.pee_piani.length === 1 && await cnt(luca, '#sh-ov.show') === 0, 'Annulla
 // ── 3. chi non è titolare non vede la scheda ──
 await luca.ev((id) => PIANI.invita(id, 'vice@x.it', 'cotitolare', 'Vice Capo Gruppo', 'Vice'), pid);
 await luca.ev((id) => PIANI.invita(id, 'lett@x.it', 'lettore', 'Commissario', 'Commissario'), pid);
+for(const w of [vice, lett]){ await w.ev(() => shGoHome()); await sleep(1200); }
+ok(await cnt(vice, '#sh-piani .pn-row') >= 1 && await cnt(lett, '#sh-piani .pn-row') >= 1, 'vice e lettore vedono il Piano nel loro elenco');
+ok(await cnt(vice, ELI) === 0 && await cnt(lett, ELI) === 0, 'né il co-titolare né il lettore vedono «Elimina» nell\'elenco');
 for(const w of [vice, lett]){ await w.ev((id) => pnOpen(id), pid); await sleep(1500); }
 ok(await vice.ev(() => PN.ruolo) === 'cotitolare' && await lett.ev(() => PN.ruolo) === 'lettore', 'vice e lettore aprono il Piano con i loro ruoli');
 for(const w of [vice, lett]){ await w.ev(() => { PN.sez = 'pan'; pnRender(); }); await sleep(300); }
-ok(await cnt(vice, '#pn-xd-b') === 0 && await cnt(lett, '#pn-xd-b') === 0, 'né il co-titolare né il lettore vedono «Elimina il piano»');
+ok(await cnt(vice, '#pn-xd-b') === 0 && await cnt(lett, '#pn-xd-b') === 0, 'in Panoramica non compare nulla per loro');
 const delVice = await vice.ev(async (id) => { try{ await PIANI.elimina(id); return 'eliminato'; }catch(e){ return 'rifiutato'; } }, pid);
 ok(delVice === 'rifiutato' && db.t.pee_piani.length === 1, 'anche chiamando la funzione, il co-titolare non può eliminare (permessi del database)');
 
@@ -54,8 +60,7 @@ db.t.pee_piani_giri.push({id:gid, piano_id:pid, n:1, ritmo:'standard', fase:'gir
 db.t.pee_piani_contributi.push({id:'c1', giro_id:gid, piano_id:pid, autore_id:vice.u.id, autore_nome:'Vice', tipo:'carte', data:{}, consegnato:true, consegnato_il:new Date().toISOString()});
 db.t.pee_piani_contributi.push({id:'c2', giro_id:gid, piano_id:pid, autore_id:vice.u.id, autore_nome:'Vice', tipo:'unita', data:{}, consegnato:true, consegnato_il:new Date().toISOString()});
 db.t.pee_piani_risposte = db.t.pee_piani_risposte || []; db.t.pee_piani_risposte.push({piano_id:pid, azione_id:'a1', branca:'L', stato:'fatta', attivita:'x', quando:null, motivo:'', autore_id:vice.u.id, autore_nome:'Vice'});
-await luca.ev(() => { PN.sez = 'pan'; pnRender(); }); await sleep(300);
-await luca.P.click('#pn-xd-b'); await sleep(1200);
+await luca.P.click(ELI); await sleep(1500);
 const t = await txt(luca, '#pn-xd') || '';
 ok(/2 persone con accesso/.test(t), 'conta le persone invitate (2) — «' + t.slice(0, 160) + '»');
 ok(/1 giro di Ascolto/.test(t) && /1 carta di ambito/.test(t) && /1 Carta di Unità/.test(t) && /1 risposta delle Branche/.test(t), 'conta giri, Carte di ambito, Carte di Unità e risposte delle Branche');
