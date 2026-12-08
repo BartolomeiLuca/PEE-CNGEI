@@ -58,6 +58,18 @@ ok(!/Professioni|disponibilit/i.test(ap), 'Word: niente professioni né disponib
 await ev(() => { scheda.cg2.piano = {}; });
 const [d2] = await Promise.all([P.waitForEvent('download', {timeout:120000}), ev(() => exportCgDocx('prima'))]);
 const z2 = await JSZip.loadAsync(fs.readFileSync(await d2.path())); const w2 = (await z2.file('word/document.xml').async('string')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-ok(!/Appendice — Il Gruppo in numeri/.test(w2) && /Scheda di Programmazione del Piano di Gruppo/.test(w2), 'Word senza Piano collegato: nessuna appendice, il resto c’è');
+ok(!/Appendice — Il Gruppo in numeri/.test(w2) && /Progetto Personale - Capo Gruppo del Gruppo 2, Sezione di Pesaro/.test(w2) && /Sezione 1/.test(w2), 'Word senza Piano collegato: nessuna appendice, il resto c’è; intestazione senza nome ma con Gruppo e Sezione');
+// 8/12: intestazione «Progetto Personale. Nome - Capo Gruppo [del Gruppo N], Sezione di X» e sottotitolo con data, senza «Generato il»
+await ev(() => { scheda.pp.nome = 'Anna Rossi'; });
+const [d3] = await Promise.all([P.waitForEvent('download', {timeout:120000}), ev(() => exportCgDocx('completo'))]);
+const z3 = await JSZip.loadAsync(fs.readFileSync(await d3.path())); const w3 = (await z3.file('word/document.xml').async('string')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const h3 = (await z3.file('word/header1.xml').async('string')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+ok(/Progetto Personale\. Anna Rossi - Capo Gruppo del Gruppo 2, Sezione di Pesaro/.test(w3), 'Word: intestazione con nome, Capo Gruppo, Gruppo e Sezione');
+ok(/Progetto Personale di Anna Rossi · versione completa \(Sezioni 1–5\) · \d{1,2} \w+ 20\d\d/.test(w3) && !/Generato/.test(w3), 'Word: sottotitolo «Progetto Personale di … · versione completa · data», senza «Generato il»');
+ok(/Progetto Personale\. Anna Rossi - Capo Gruppo del Gruppo 2/.test(h3), 'Word: anche l’intestazione di pagina porta lo stesso testo');
+await ev(() => { scheda.pp.gruppo = 'unico'; });
+const [d4] = await Promise.all([P.waitForEvent('download', {timeout:120000}), ev(() => exportCgDocx('prima'))]);
+const z4 = await JSZip.loadAsync(fs.readFileSync(await d4.path())); const w4 = (await z4.file('word/document.xml').async('string')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+ok(/Progetto Personale\. Anna Rossi - Capo Gruppo, Sezione di Pesaro/.test(w4) && !/Monogruppo\s*·|del Gruppo unico/.test(w4.split('Sezione 1')[0].replace(/Gruppo\s+Monogruppo/, '')), 'Word: Monogruppo → nessuna indicazione del Gruppo nell’intestazione');
 ok(errs.length === 0, 'nessun errore di pagina ' + errs.join(' | '));
 await br.close(); summary(); process.exit(0);

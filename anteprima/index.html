@@ -9191,7 +9191,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612082250'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612082300'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -26160,7 +26160,11 @@ async function exportCgDocx2(mode){
   const agW = i => { try{ if(!i.ag || !i.ag.id) return ''; const t = cgAgTesto(i.ag), r = sn === 'ok' ? cgAgLeggi(i) : null; const pre = t && i.testo !== i.ag.auto ? 'numero del Gruppo: ' + t : '';
     const ora = r && r.v != null ? 'numero del Gruppo al ' + todayIso().replace(/-/g, '/') + ': ' + r.v + (r.ok ? ', raggiunto' : '') : ''; const x = [pre, pre && ora ? ora.replace(/^numero del Gruppo /, '') : ora].filter(Boolean).join('; '); return x ? ' [' + x + ']' : ''; }catch(e){ return ''; } };
   const ch = [];
-  ch.push(...dTitleBlock('Scheda di Programmazione del Piano di Gruppo', 'Progetto Personale del Capo Gruppo · ' + (fin ? 'versione completa (Sezioni 1–5)' : 'prima consegna (Sezioni 1–3)') + ' · Generato il ' + todayIt()));
+  // 8/12: intestazione = «Progetto Personale. Nome Cognome - Capo Gruppo [Gruppo N], Sezione di X» (monogruppo: niente indicazione); sottotitolo con la data senza «Generato il»
+  const gOra = String(pp.gruppo || '').trim(), gTxt = !gOra || gOra === 'unico' ? '' : /^\d+$/.test(gOra) ? ' del Gruppo ' + gOra : ' · ' + plain(gOra);
+  const nomeCG = plain(pp.nome).trim(), sezCG = plain(pp.sezione).trim();
+  const intest = 'Progetto Personale' + (nomeCG ? '. ' + nomeCG : '') + ' - Capo Gruppo' + gTxt + (sezCG ? ', Sezione di ' + sezCG : '');
+  ch.push(...dTitleBlock(intest, 'Progetto Personale' + (nomeCG ? ' di ' + nomeCG : '') + ' · ' + (fin ? 'versione completa (Sezioni 1–5)' : 'prima consegna (Sezioni 1–3)') + ' · ' + todayIt()));
   ch.push(dKV([['Compilata da', plain(pp.nome) || '—'], ['Sezione', plain(pp.sezione) || '—'], ['Gruppo', plain(grpLabel(pp.gruppo)) || '—'], ['Anno scout', plain(scheda.annoScout) || '—']]));
   // ── Sezione 1 ──
   ch.push(dH2('Sezione 1 — ' + CG_SEZ_L[0]));
@@ -26229,7 +26233,7 @@ async function exportCgDocx2(mode){
   if(fin){ ch.push(dH2('Sezione 4 — ' + CG_SEZ_L[3])); ch.push(dNote('Sezione in preparazione nell’app.')); ch.push(dH2('Sezione 5 — ' + CG_SEZ_L[4])); ch.push(dNote('Sezione in preparazione nell’app.')); }
   { try{ if(sn === 'ok') ch.push(...cgNumAppendice()); }catch(e){ sn = 'err'; }
     if(sn === 'err' || sn === 'nosql' || sn === 'noaccesso') showToast('Non riesco a leggere i numeri del Gruppo: il Word esce senza l’appendice.'); }
-  try{ await dSave(dDocument(ch, 'Scheda di Programmazione del Piano di Gruppo'), `Scheda_PdG_${((pp.nome || 'Capo_Gruppo') + '').replace(/[^\w]+/g, '_')}_${fin ? 'PP_completo' : 'PP_consegna1'}_${todayIso()}.docx`); }
+  try{ await dSave(dDocument(ch, intest), `Scheda_PdG_${((pp.nome || 'Capo_Gruppo') + '').replace(/[^\w]+/g, '_')}_${fin ? 'PP_completo' : 'PP_consegna1'}_${todayIso()}.docx`); }
   catch(e){ showToast('Errore nella creazione del .docx: ' + e.message); }
 }
 
