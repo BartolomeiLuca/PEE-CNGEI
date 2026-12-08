@@ -55,6 +55,18 @@ for(const [btn, sel, chiudi] of [['Chi ha accesso', '#pn-i-m', 'Chiudi'], ['Stor
   ok(f.ok && f.campo, 'finestra «' + btn + '» dentro lo schermo (o scorrevole)');
   await P.click('#sh-dlg >> text=' + chiudi); await sleep(250);
 }
+// «Elimina il piano» (8/12): la scheda in fondo alla Panoramica e la finestra, dal telefono
+await ev(() => pnSez('pan')); await sleep(400);
+await P.click('#pn-xd-b'); await sleep(900);
+const fe = await ev(() => { const dl = document.getElementById('sh-dlg').getBoundingClientRect(), ov = document.getElementById('sh-ov'); const bt = [...document.querySelectorAll('#pn-xd button')].map(b => Math.round(b.getBoundingClientRect().height)); const camp = document.getElementById('pn-xd-t2').getBoundingClientRect(); return {ok: dl.left >= -1 && dl.right <= window.innerWidth + 1 && (dl.bottom <= window.innerHeight + 1 || ov.scrollHeight > ov.clientHeight), bt, campoDentro: camp.left >= -1 && camp.right <= dl.right + 1, sw: document.documentElement.scrollWidth <= window.innerWidth + 1}; });
+ok(fe.ok && fe.campoDentro && fe.sw, 'finestra «Elimina il piano» dentro lo schermo (o scorrevole), senza scorrimento di lato');
+ok(fe.bt.length >= 2 && fe.bt.every(h => h >= 40), 'i pulsanti della finestra sono abbastanza alti da toccare (' + fe.bt.join('/') + ' px)');
+await P.fill('#pn-xd-t2', 'x'); await sleep(100);
+ok(await ev(() => document.getElementById('pn-xd-ok').disabled), 'dal telefono: con un titolo sbagliato «Elimina per sempre» resta spento');
+await P.click('#sh-dlg button:text-is("Annulla")'); await sleep(250);
+ok(await ev(() => !document.getElementById('sh-ov').classList.contains('show')), 'Annulla chiude la finestra');
+ok(db.t.pee_piani.length === 1, 'Annulla non cancella il piano');
+await ev(() => pnSez('obi')); await sleep(400);
 // unire dal telefono
 await P.check('.pn-ob >> nth=0 >> .pn-sel input'); await P.check('.pn-ob >> nth=1 >> .pn-sel input');
 await P.click('#pn-unisci'); await sleep(400);

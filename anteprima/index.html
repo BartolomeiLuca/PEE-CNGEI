@@ -9191,7 +9191,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612081244'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612082010'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -18489,6 +18489,7 @@ body.sh-pend #hdr,body.sh-pend #main-app,body.sh-pend #mobile-nav{visibility:hid
 body[data-theme="L"] .sh-btn,body[data-theme="L"] .sh-top{color:#1A1A18}
 .sh-btn.gh{background:#fff;color:#1A1A18;border:1px solid #8a8a82}
 .sh-btn.sm{min-height:44px;padding:0 16px;font-size:13px}
+.sh-btn.dn{background:#8B2216;color:#fff;border:1px solid #8B2216}.sh-btn.dn:disabled{opacity:.45}
 .sh-btn[disabled]{opacity:.55;cursor:default}
 .sh-msg{font-size:13px;line-height:1.5;min-height:18px}
 .sh-msg.err{color:#a1260f;font-weight:600}
@@ -21283,6 +21284,7 @@ function pnPaneHTML(id){
   h += pnPdgPanHTML(); h += pnClanPanHTML(); h += pnPercCgHTML();
   { const pr = pnProssima(); h += `<section class="pn-card" aria-labelledby="pn-pv-t"><h2 class="pn-h" id="pn-pv-t">Prossima verifica</h2><p class="sh-sub" style="margin:0" id="pn-prox">${pr ? E(pnTappaNome(pr)) : (d.tappe.length ? 'Tutte le tappe sono fatte.' : 'Nessuna tappa segnata.')}</p><div><button class="sh-btn sm gh" type="button" onclick="pnSez('ver')">Vai alle verifiche</button></div></section>`; }
   h += `<section class="pn-card" aria-labelledby="pn-sin-t"><h2 class="pn-h" id="pn-sin-t">Quadro sinottico</h2><div id="pn-sin"></div><div id="pn-avv"></div></section>`;
+  if(PN.ruolo === 'titolare') h += `<section class="pn-card" aria-labelledby="pn-xd-t"><h2 class="pn-h" id="pn-xd-t">Elimina il piano</h2><p class="sh-hint" style="margin:0">Se il piano non serve più puoi eliminarlo: sparisce per tutte le persone invitate e non si può recuperare. Ti faccio vedere cosa andrebbe perso e ti propongo prima il Word.</p><div><button class="sh-btn sm gh" type="button" id="pn-xd-b" onclick="pnElimina()">Elimina il piano…</button></div></section>`;
   }
   else if(id === 'ana'){
   h += `<section class="pn-card" aria-labelledby="pn-an-t"><h2 class="pn-h" id="pn-an-t">Dove siamo</h2>
@@ -22243,6 +22245,54 @@ window.pnUnisciOk = function(){
 };
 
 // ── chi ha accesso ──
+// 8/12: eliminazione del Piano (solo titolare). Cancellazione vera, protetta: numeri reali, Word prima, titolo da scrivere, «ho avvisato» se ci sono contributi altrui
+window.pnElimina = async function(){
+  if(!PN.p || PN.ruolo !== 'titolare') return; const E = esc, id = PN.p.id; await pnFlush();
+  const tit = String(PN.meta.titolo || PIANI_TIPI[PN.p.tipo] || 'Piano').trim();
+  dlgOpen(`<h2 id="sh-dlg-t">Elimina il piano</h2><div id="pn-xd"><p class="sh-hint">Controllo cosa andrebbe perso…</p></div>`);
+  const conta = async f => { try{ return await f(); }catch(e){ return null; } };
+  const mem = await conta(async () => (await PIANI.membri(id)).length);
+  const ver = await conta(async () => (await PIANI.versioni(id)).length);
+  const gir = await conta(async () => { const r = await CL.sb.from('pee_piani_giri').select('id').eq('piano_id', id); if(r.error) throw r.error; return (r.data || []).length; });
+  const con = await conta(async () => { const r = await CL.sb.from('pee_piani_contributi').select('id,tipo,autore_id').eq('piano_id', id).eq('consegnato', true); if(r.error) throw r.error; return r.data || []; });
+  const ris = await conta(async () => (await PIANI.risposte(id)).length);
+  const altri = con ? con.filter(c => c.autore_id !== (CL.user && CL.user.id)) : null;
+  const carte = altri ? altri.filter(c => c.tipo === 'carte').length : null, unita = altri ? altri.filter(c => c.tipo === 'unita').length : null;
+  const n = (v, u, m) => v == null ? `<li>${E(m)}: <b>non riesco a contarle</b></li>` : (v ? `<li><b>${v}</b> ${E(v === 1 ? u[0] : u[1])}</li>` : '');
+  const righe = [
+    n(mem, ['persona con accesso al piano', 'persone con accesso al piano'], 'Persone invitate'),
+    n(ver, ['versione nello Storico', 'versioni nello Storico'], 'Versioni nello Storico'),
+    n(gir, ['giro di Ascolto', 'giri di Ascolto'], 'Giri di Ascolto'),
+    n(carte, ['carta di ambito consegnata da altre persone', 'carte di ambito consegnate da altre persone'], 'Carte di ambito'),
+    n(unita, ['Carta di Unità consegnata', 'Carte di Unità consegnate'], 'Carte di Unità'),
+    n(ris, ['risposta delle Branche', 'risposte delle Branche'], 'Risposte delle Branche')
+  ].join('');
+  const serve = (altri && altri.length > 0) || (ris && ris > 0) || altri === null || ris === null || (mem && mem > 0 && (gir || 0) > 0);
+  const el = $('pn-xd'); if(!el) return;
+  el.innerHTML = `<p class="sh-hint" style="margin:0">Stai per eliminare <b>«${E(tit)}»</b>. Non si può annullare: sparisce per te e per tutte le persone invitate.</p>
+    <p style="margin:6px 0 2px;font-size:14px"><b>Andrebbe perso:</b></p>
+    <ul style="margin:0 0 0 18px;padding:0;font-size:14px">${righe || '<li>Solo il testo del piano.</li>'}</ul>
+    <div style="margin-top:8px"><button class="sh-btn sm gh" type="button" onclick="pnScarica()">Scarica prima il Word del piano</button></div>
+    ${serve ? `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;font-size:14px"><input type="checkbox" id="pn-xd-av" onchange="pnElimOk()" style="margin-top:3px"><span>Ho avvisato le persone che hanno lavorato a questo piano.</span></label>` : ''}
+    <div style="margin-top:10px"><label class="sh-lb" for="pn-xd-t2">Per confermare, scrivi il titolo del piano esattamente com’è</label><input class="sh-in" id="pn-xd-t2" autocomplete="off" oninput="pnElimOk()" placeholder="${E(tit)}"></div>
+    <div class="sh-msg" id="pn-xd-msg" role="alert"></div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="sh-btn gh" type="button" onclick="shDlgClose()">Annulla</button><button class="sh-btn dn" type="button" id="pn-xd-ok" onclick="pnElimConferma()" disabled>Elimina per sempre</button></div>`;
+  PN.elim = {tit, serve}; const f = $('pn-xd-t2'); if(f) try{ f.focus(); }catch(e){}
+};
+window.pnElimOk = function(){
+  const x = PN.elim, b = $('pn-xd-ok'), t = $('pn-xd-t2'); if(!x || !b || !t) return;
+  const av = $('pn-xd-av'); b.disabled = !(t.value.trim().toLocaleLowerCase('it') === x.tit.toLocaleLowerCase('it') && (!x.serve || (av && av.checked)));
+};
+window.pnElimConferma = async function(){
+  const x = PN.elim, b = $('pn-xd-ok'), m = $('pn-xd-msg'); if(!x || !PN.p || PN.ruolo !== 'titolare') return;
+  pnElimOk(); if(b.disabled) return;
+  b.disabled = true; m.className = 'sh-msg'; m.textContent = 'Elimino…';
+  try{
+    await PIANI.elimina(PN.p.id);
+    clearTimeout(PN.timer); PN.dirty = false; PN.saving = false; PN.again = false; PN.st = ''; pnLiveStop(); PN.elim = null;
+    shDlgClose(); clToast('Piano eliminato.'); PN.p = null; await pnBack();
+  }catch(e){ m.className = 'sh-msg err'; m.textContent = pianoErr(e); pnElimOk(); }
+};
 window.pnShare = async function(){
   if(!PN.p) return; const E = esc; const gestisce = pnTutto();
   dlgOpen(`<h2 id="sh-dlg-t">Chi ha accesso al piano</h2><div id="pn-sh"><p class="sh-hint">Carico…</p></div>`);

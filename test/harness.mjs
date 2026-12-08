@@ -314,7 +314,7 @@ export class FakeDB {
         if(q.table === 'pee_piani_versioni') ok = this.pRuolo(uid, r.piano_id) === 'titolare';
         if(q.table === 'pee_piani_contributi') ok = r.autore_id === uid && !r.consegnato && this.giroAperto(r.giro_id);
         if(!ok) continue;
-        if(q.table === 'pee_piani'){ this.t.pee_piani_membri = this.t.pee_piani_membri.filter(x => x.piano_id !== r.id); this.t.pee_piani_versioni = this.t.pee_piani_versioni.filter(x => x.piano_id !== r.id); ['pee_piani_giri','pee_piani_contributi','pee_piani_giri_persona','pee_piani_voci_anonime','pee_piani_giri_registro'].forEach(k => { this.t[k] = this.t[k].filter(x => x.piano_id !== r.id); }); }
+        if(q.table === 'pee_piani'){ this.t.pee_piani_membri = this.t.pee_piani_membri.filter(x => x.piano_id !== r.id); this.t.pee_piani_versioni = this.t.pee_piani_versioni.filter(x => x.piano_id !== r.id); ['pee_piani_giri','pee_piani_contributi','pee_piani_giri_persona','pee_piani_voci_anonime','pee_piani_giri_registro','pee_piani_risposte'].forEach(k => { if(this.t[k]) this.t[k] = this.t[k].filter(x => x.piano_id !== r.id); }); }
         T.splice(T.indexOf(r), 1); this.emit(q.table, 'DELETE', r, r);
         if(this.sqlPE && q.table === 'pee_membri') this.peMemDel(r);
       }
