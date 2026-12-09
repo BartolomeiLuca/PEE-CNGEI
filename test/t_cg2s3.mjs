@@ -91,7 +91,7 @@ await ev(() => { const z = __cg.cgPerc()[1].azioni[0]; cgAzSet(z.id, 'dal', '202
 await ev(() => shPP('2')); await sleep(600);
 let t2 = await txt();
 ok(/prima dell’ultima azione del percorso \(01\/04\/2027\)/.test(t2), 'IdR: avviso se la verifica cade prima dell’ultima azione del percorso');
-ok((t2.match(/prima dell’ultima azione/g) || []).length === 1, 'IdR: l’avviso compare solo sull’Indicatore anticipato (2027-03-01), non su quello del 2027-05-01');
+ok((t2.match(/prima dell’ultima azione/g) || []).length === 2, 'IdR: l’avviso compare solo sugli Indicatori anticipati (2027-03-01, uno per Obiettivo: dall’8/12 anche quelli scritti a mano dell’Educativa si vedono), non su quelli del 2027-05-01');
 ok(!/fuori dall’anno scout/.test(t2), 'IdR: date dentro l’anno scout 2026-27, nessun avviso di anno');
 await ev(() => { cgIdrSet('vecchio1', 'i2', 'data', '2028-01-10'); shPP('2'); }); await sleep(500); t2 = await txt();
 ok(/fuori dall’anno scout 2026-27/.test(t2), 'IdR: data nell’anno dopo → avviso di anno');
@@ -113,7 +113,7 @@ await ev(() => shPP('c')); await sleep(300); t = await txt();
 ok(/3 attività, rielaborazione scritta in \d/.test(t), 'check-list: controllo automatico delle attività (testo aggiornato 8/12: era «Nell’app: …»)');
 ok(/Strumenti del Metodo per ogni Branca scelta/.test(t), 'check-list: controllo Strumenti del Metodo');
 ok(/tempistica e persone/.test(t), 'check-list: controllo tempistiche e persone');
-ok(/da controllare/.test(t), 'check-list: voce delle 3-4 attività segnata «da controllare»');
+ok(/Almeno 3 attività \(le LG indicano 3-4\)/.test(t), 'check-list: voce «almeno 3 attività» (9/12: sotto 3 è solo un avviso, niente tetto)');
 // home
 await ev(() => shPP('0')); await sleep(300);
 ok(/percorsi su 2 pronti|Sezione 3/.test(await txt()), 'home: Sezione 3');

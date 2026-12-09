@@ -9191,7 +9191,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612082310'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612092024'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -20546,7 +20546,7 @@ const NUM_IND = [
   {e:'F', id:'rvcu', lab:'Vice Capi Unità e Vice Capi Compagnia (Reparto: uno ogni 2 pattuglie, art. E.2.1 · Compagnia: il Vice è facoltativo, art. R.2.2)', u:d => numRuoli(d, /^(VCU|VCC)$/i), g:a => numSum(a)},
   {e:'G', id:'vcr', lab:'Vice Capi Reparto e pattuglie (Regolamento E.2.1: un Vice Capo Reparto ogni 2 pattuglie o equipaggi)', u:(d, br) => { if(br !== 'E') return null; const p = numN((d.n || {}).patt); if(!p) return null; const v = numRuoli(d, /^VCU$/i); return v == null ? null : v + ' Vice Capi Reparto con ' + p + ' pattuglie (uno ogni 2 pattuglie: ' + String(p / 2).replace('.', ',') + ')'; }, gs:L => { const x = L.filter(c => c.autore_branca === 'E' && numN((c.data.n || {}).patt) && numRuoli(c.data, /^VCU$/i) != null); return x.length ? numSum(x.map(c => numRuoli(c.data, /^VCU$/i))) + ' Vice Capi Reparto con ' + numSum(x.map(c => Number(c.data.n.patt))) + ' pattuglie' : null; }, txt:1},
   {e:'G', id:'staff', lab:'Adulti nello staff', u:d => numN((d.n || {}).staff) || null, g:a => numSum(a)},
-  {e:'G', id:'rapp', lab:'Ragazzi e ragazze per adulto (nel Branco, come riferimento di buona prassi e non come norma CNGEI, si tende a 7-8 bambini per adulto: se vi sembra lontano, parlatene in Staff)', u:d => { const t = numN((d.n || {}).tot), s = numN((d.n || {}).staff); return t && s ? Math.round(t / s * 10) / 10 : null; }, gs:L => { const x = L.filter(c => numN((c.data.n || {}).tot) && numN((c.data.n || {}).staff)); return x.length ? Math.round(numSum(x.map(c => Number(c.data.n.tot))) / numSum(x.map(c => Number(c.data.n.staff))) * 10) / 10 : null; }, dec:1},
+  {e:'G', id:'rapp', lab:'Ragazzi e ragazze per adulto (come riferimento di buona prassi e non come norma CNGEI, nel Branco e nel Reparto si consiglia almeno un adulto ogni 7-8 ragazzi e ragazze: se vi sembra lontano, parlatene in Staff)', u:d => { const t = numN((d.n || {}).tot), s = numN((d.n || {}).staff); return t && s ? Math.round(t / s * 10) / 10 : null; }, gs:L => { const x = L.filter(c => numN((c.data.n || {}).tot) && numN((c.data.n || {}).staff)); return x.length ? Math.round(numSum(x.map(c => Number(c.data.n.tot))) / numSum(x.map(c => Number(c.data.n.staff))) * 10) / 10 : null; }, dec:1},
   {e:'G', id:'e30', lab:'Adulti sotto i 30 anni', u:d => (d.q || {}).st ? d.q.st.eta.u30 : null, g:a => numSum(a)},
   {e:'G', id:'e50', lab:'Adulti tra i 30 e i 49 anni', u:d => (d.q || {}).st ? d.q.st.eta.u50 : null, g:a => numSum(a)},
   {e:'G', id:'eo', lab:'Adulti da 50 anni in su', u:d => (d.q || {}).st ? d.q.st.eta.o50 : null, g:a => numSum(a)},
@@ -25073,8 +25073,8 @@ function cgStato(n){
     if(n === 2){ const ok = CG_ENT.every(e => cgObsDi(e.k).some(cgObOk)); const any = c.obiettivi.some(o => cgT(o.testo) || (o.idr || []).some(i => cgT(i.testo)));
       return ok ? 'Completata' : any ? 'In corso' : 'Da iniziare'; }
     if(n === 3) return cgStato3();
-    if(n === 4) return Object.keys(c.verifica).length ? 'In corso' : 'Da iniziare';
-    if(n === 5) return (Object.keys(c.valutazione.idr || {}).length || cgT(c.valutazione.complessiva)) ? 'In corso' : 'Da iniziare';
+    if(n === 4) return cgStato4();
+    if(n === 5) return cgStato5();
   }catch(e){}
   return 'Da iniziare';
 }
@@ -25090,6 +25090,8 @@ function cgHomeHTML(){
     if(i === 0){ const n = CG_ENT.filter(e => cgEntStato1(e.k).ok).length; extra = ' · ' + n + ' Minime Entità su 5 pronte'; }
     if(i === 1){ const n = CG_ENT.filter(e => cgObsDi(e.k).some(cgObOk)).length; extra = ' · ' + n + ' Minime Entità su 5 con Obiettivo e Indicatori'; }
     if(i === 2){ const n = cgPerc().filter(cgPercOk).length; extra = ' · ' + n + ' percorsi su 2 pronti'; }
+    if(i === 3){ const L = cgVerItems(); extra = L.length ? ' · ' + L.filter(x => cgVerOk(x.id)).length + ' su ' + L.length + ' tra attività e azioni verificate' : ''; }
+    if(i === 4){ const I = cgValIdr(); extra = I.length ? ' · ' + I.filter(x => cgValGet(x.i.id).esito).length + ' Indicatori su ' + I.length + ' con esito' : ''; }
     return `<div class="sh-st sh-sec${cur ? ' sh-cur' : ''}">${badge}<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:800;line-height:1.35">Sezione ${i + 1} · ${esc(CG_SEZ_L[i])}</div><div style="font-size:12px;color:#5f5f58;margin-top:2px">${esc(CG_SEZ_D[i])}${done ? ' · completata' : (s0 === 'In corso' ? esc(extra) : '')}</div></div><button type="button" class="${cur ? 'btn-primary' : 'btn-ghost'}" style="min-height:40px;min-width:84px" onclick="shPP('${i + 1}')">${lbl}</button></div>`; }).join('');
   const it = ppIter(); const d = k => (it[k] || {}).date;
   const pill = (txt, k) => `<span class="sh-pill sh-pill-${k}">${txt}</span>`;
@@ -25115,7 +25117,7 @@ function cgScHTML(k){
     return `<label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.4;padding:6px 0"><input type="checkbox" ${on ? 'checked' : ''} onchange="cgScelta('${k}','${x[0]}',this.checked)" style="margin-top:3px"><span><b>${esc(x[1])}</b><br><span style="color:#3D3D38">${esc(cgRiga(k, x[0]).nec.length > 140 ? cgRiga(k, x[0]).nec.slice(0, 140) + '…' : cgRiga(k, x[0]).nec)}</span></span></label>`; }).join('')
     : '<div class="sub" style="font-size:12px;color:#5f5f58">Scrivi almeno una necessità nella tabella qui sopra: poi potrai sceglierla qui.</div>';
   const n = cgNecScelte(k).length;
-  return `<div style="font-weight:800;font-size:13px">Su cosa lavori nei sei mesi seguenti</div><div class="sub" style="font-size:12px;color:#5f5f58">Almeno una necessità per questa Minima Entità. ${n ? '<b>' + n + ' scelta' + (n === 1 ? '' : 'e') + '.</b>' : '<b>Nessuna scelta per ora.</b>'}</div>${lista}<label class="cl-lb" style="margin-top:6px">Breve spiegazione della scelta</label><textarea class="cl-in" rows="3" id="cg-sp-${k}" placeholder="Perché hai scelto proprio queste? Serve al Tutor per capire il tuo ragionamento." oninput="cgSpieg('${k}',this.value)">${esc(s.spieg || '')}</textarea>`;
+  return `<div style="font-weight:800;font-size:13px">Su cosa lavori nel percorso <span style="font-weight:600;color:#5f5f58">· almeno sei mesi, entro l’anno scout</span></div><div class="sub" style="font-size:12px;color:#5f5f58">Almeno una necessità per questa Minima Entità. ${n ? '<b>' + n + ' scelta' + (n === 1 ? '' : 'e') + '.</b>' : '<b>Nessuna scelta per ora.</b>'}</div>${lista}<label class="cl-lb" style="margin-top:6px">Breve spiegazione della scelta</label><textarea class="cl-in" rows="3" id="cg-sp-${k}" placeholder="Perché hai scelto proprio queste? Serve al Tutor per capire il tuo ragionamento." oninput="cgSpieg('${k}',this.value)">${esc(s.spieg || '')}</textarea>`;
 }
 function cgScRefresh(k, soloStato){
   const el = document.getElementById('cg-sc-' + k); if(el && !soloStato){ el.innerHTML = cgScHTML(k); }
@@ -25332,7 +25334,7 @@ function cgSez1HTML(){
     const righe = e.righe.map(x => { const d = cgRiga(e.k, x[0]);
       return `<div style="border-top:1px solid #ECECE4;padding:10px 0${x[2] ? ';margin-left:14px' : ''}"><div style="font-size:13px;font-weight:700;margin-bottom:6px">${x[2] ? '– ' : ''}${esc(x[1])}</div>${cgDomHTML('Domande guida', CG_DOM[x[0]])}<div id="cg-cdu-${x[0]}">${cgCduRigaHTML(x[0])}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px"><div><label class="cl-lb" style="margin-top:0">Aspetti positivi emersi</label><textarea class="cl-in" rows="3" id="cg-an-${x[0]}-pos" aria-label="Aspetti positivi emersi: ${esc(x[1])}" oninput="cgAn('${e.k}','${x[0]}','pos',this.value)" onchange="cgAnCh('${e.k}','pos')">${esc(d.pos || '')}</textarea></div><div><label class="cl-lb" style="margin-top:0">Necessità</label><textarea class="cl-in" rows="3" id="cg-an-${x[0]}-nec" aria-label="Necessità: ${esc(x[1])}" oninput="cgAn('${e.k}','${x[0]}','nec',this.value)" onchange="cgAnCh('${e.k}','nec')">${esc(d.nec || '')}</textarea></div></div></div>`; }).join('');
     return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Minima Entità ${esc(e.n)}</h3><span id="cg-bd-${e.k}" class="sh-pill sh-pill-${s.ok ? 'ok' : s.any ? 'wait' : 'no'}">${s.ok ? 'Pronta' : s.any ? 'In corso' : 'Da iniziare'}</span></div>${cgDomEntHTML(e.k)}${righe}<div id="cg-sc-${e.k}" style="border-top:2px solid #D8D8D0;padding-top:12px">${cgScHTML(e.k)}</div></div>`; }).join('');
-  return cgHead(1, CG_SEZ_L[0], 'Per ciascuna delle cinque Minime Entità scrivi gli aspetti positivi e le necessità del Gruppo, poi scegli su cosa lavorare nei prossimi sei mesi (almeno una necessità per Minima Entità) e spiega perché. Aiutati con le Programmazioni di Unità, il Progetto di Sezione e, se vuoi, con il Consiglio di Gruppo.')
+  return cgHead(1, CG_SEZ_L[0], 'Per ciascuna delle cinque Minime Entità scrivi gli aspetti positivi e le necessità del Gruppo, poi scegli su cosa lavorare nel percorso, che dura almeno sei mesi ed è entro l’anno scout (almeno una necessità per Minima Entità), e spiega perché. Aiutati con le Programmazioni di Unità, il Progetto di Sezione e, se vuoi, con il Consiglio di Gruppo.')
     + `<div class="sh-card2" style="margin-bottom:12px"><div class="sub" style="font-size:12px;color:#3D3D38;line-height:1.5"><b>Come compilare bene.</b> Descrizione oggettiva e chiara · equilibrio tra aspetti positivi e necessità · necessità concrete, risolvibili nell’arco di un anno e rilevanti · riferimenti importanti su Adulti, contesto territoriale e associativo.</div></div><div id="cg-cdu-top">${cgCduTopHTML()}</div>` + cards
     + `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="shPP('0')">Torna a «A che punto sei»</button><button type="button" class="btn-primary" style="min-height:40px" onclick="shPP('2')">Vai alla Sezione 2</button></div>`;
 }
@@ -25353,6 +25355,23 @@ function cgIdrAvviso(o, data){
   if(ultima && data < ultima) out.push('Questa verifica cade prima dell’ultima azione del percorso (' + ultima.split('-').reverse().join('/') + '): l’Indicatore dovrebbe cadere dopo, a percorso concluso.');
   return out.map(t => '<div style="font-size:11px;color:#8a5a00;margin-top:3px">' + t + '</div>').join('');
 }
+// Almeno sei mesi tra la prima azione e la verifica finale degli Indicatori (risposta del responsabile, 9/12: minimo sei mesi, entro l'anno scout). Solo avviso, mai blocco.
+function cgDurata(){
+  try{
+    const iso = d => /^\d{4}-\d{2}-\d{2}$/.test(d || ''); const P = cgPerc(); const D = [], V = [];
+    P[0].attivita.forEach(a => { if(iso(a.dal)) D.push(a.dal); }); P[1].azioni.forEach(z => { if(iso(z.dal)) D.push(z.dal); if(iso(z.al)) D.push(z.al); });
+    P.forEach(p => { const o = cgPercObj(p); if(o) (o.idr || []).forEach(i => { if(cgT(i.testo) && iso(i.data)) V.push(i.data); }); });
+    if(!D.length || !V.length) return null;
+    const ds = D.slice().sort(); const first = ds[0], ult = ds[ds.length - 1], last = V.slice().sort().slice(-1)[0];
+    const l = new Date(first + 'T12:00'); l.setMonth(l.getMonth() + 6); const lim = l.getFullYear() + '-' + String(l.getMonth() + 1).padStart(2, '0') + '-' + String(l.getDate()).padStart(2, '0');
+    // l'anno scout va dal 1 settembre al 31 agosto: il percorso (prima e ultima azione) sta dentro l'anno scout della prima azione
+    const fy = new Date(first + 'T12:00'); const y0 = fy.getMonth() >= 8 ? fy.getFullYear() : fy.getFullYear() - 1; const fineAnno = (y0 + 1) + '-08-31';
+    const f = x => x.split('-').reverse().join('/');
+    return {ok: last >= lim, fuori: ult > fineAnno, first, last, lim, ult, fineAnno, t: 'dalla prima azione (' + f(first) + ') alla verifica finale (' + f(last) + ')' + (ult > fineAnno ? ', ma un’azione cade dopo la fine dell’anno scout (' + f(fineAnno) + ')' : '')};
+  }catch(e){ return null; }
+}
+function cgDurataHTML(){ const d = cgDurata(); if(!d || (d.ok && !d.fuori)) return ''; const f = x => esc(x.split('-').reverse().join('/'));
+  return '<div id="cg-avv-dur" style="color:#8a5a00;margin-top:6px">' + (!d.ok ? 'Tra la prima azione (' + f(d.first) + ') e la verifica finale degli Indicatori (' + f(d.last) + ') passano meno di sei mesi: le Linee Guida chiedono almeno sei mesi, entro l’anno scout. ' : '') + (d.fuori ? 'Un’attività o un’azione (' + f(d.ult) + ') cade dopo la fine dell’anno scout (' + f(d.fineAnno) + '): le Linee Guida chiedono di restare entro l’anno scout. ' : '') + 'È solo un avviso.</div>'; }
 function cgPiano(){ const c = cg2(); const p = (c.piano && typeof c.piano === 'object') ? c.piano : (c.piano = {});
   if(!Array.isArray(p.obiettivi)) p.obiettivi = []; if(!Array.isArray(p.cambi)) p.cambi = []; if(typeof p.id !== 'string') p.id = ''; return p; }
 // «ad anno iniziato»: dopo il 31 ottobre (si guarda la data di avvio, o oggi se non c'è ancora)
@@ -25420,12 +25439,26 @@ window.cgObPdg = function(id, v){ const o = cg2().obiettivi.find(x => x.id === i
 // Educativa: scelta dal PEE (ambito → percorso → obiettivo → Indicatori)
 function cgPeeP(o){ const a = o.pee && o.pee.a; return (a && DB[a]) ? DB[a].find(p => p.id === o.pee.p) : null; }
 window.cgPeeSet = function(id, f, v){ const o = cg2().obiettivi.find(x => x.id === id); if(!o) return; const s = o.pee = o.pee || {a:'', p:'', k:''};
-  if(f === 'a'){ s.a = v; s.p = ''; s.k = ''; o.testo = ''; o.idr = []; }
-  else if(f === 'p'){ s.p = v; s.k = ''; o.testo = ''; o.idr = []; }
-  else if(f === 'k'){ s.k = v; const P = cgPeeP(o); const t = P && v !== '' ? (P.obiettivi || [])[Number(v)] : ''; o.testo = t || ''; o.idr = []; }
+  // gli Indicatori presi dal PEE si perdono se cambi Obiettivo; quelli scritti da te restano sempre
+  const dalPee = (o.idr || []).filter(i => i && i.pee);
+  const lavorati = dalPee.filter(i => i.data || (i.orig && i.orig !== i.testo));
+  const cambia = (f === 'a' && v !== s.a) || (f === 'p' && v !== s.p) || (f === 'k' && String(v) !== String(s.k));
+  if(!cambia) return;
+  if(dalPee.length && s.k !== '' && lavorati.length && !confirm('Se cambi Obiettivo del PEE, gli Indicatori del PEE che hai scelto (con le date o le modifiche) si tolgono. Quelli scritti da te restano. Vuoi cambiare?')){ cgRe('2'); return; }
+  const tieni = () => { o.idr = (o.idr || []).filter(i => i && !i.pee); };
+  if(f === 'a'){ s.a = v; s.p = ''; s.k = ''; o.testo = ''; tieni(); }
+  else if(f === 'p'){ s.p = v; s.k = ''; o.testo = ''; tieni(); }
+  else if(f === 'k'){ s.k = v; const P = cgPeeP(o); const t = P && v !== '' ? (P.obiettivi || [])[Number(v)] : ''; o.testo = t || ''; tieni(); }
   saveDataDebounced(); cgRe('2'); };
+// un Indicatore del PEE scelto: il testo si può adattare, ma si ricorda sempre quello originale (orig)
+function cgPeeSel(o, t){ return (o.idr || []).find(x => x && x.pee && (x.orig || x.testo) === t); }
 window.cgPeeIdr = function(id, ix, on){ const o = cg2().obiettivi.find(x => x.id === id); const P = o && cgPeeP(o); if(!P) return; const t = (P.idr || [])[ix]; if(!t) return;
-  o.idr = (o.idr || []).filter(i => i.testo !== t); if(on) o.idr.push({id:cgId(), testo:t, data:'', pee:1}); saveDataDebounced(); cgRe('2'); };
+  const cur = cgPeeSel(o, t);
+  if(!on && cur && (cur.data || cur.orig && cur.orig !== cur.testo) && !confirm('Togli questo Indicatore? Si perdono la data e le modifiche che hai fatto.')){ cgRe('2'); return; }
+  o.idr = (o.idr || []).filter(i => i !== cur); if(on && !cur) o.idr.push({id:cgId(), testo:t, orig:t, data:'', pee:1}); saveDataDebounced(); cgRe('2'); };
+function cgPeeHintHTML(oid, i){ return i.orig && i.orig !== i.testo ? 'Adattato rispetto al PEE (resta il riferimento all’Indicatore originale). <button type="button" class="btn-ghost" style="min-height:30px;padding:2px 8px;font-size:11px" onclick="cgPeeRip(\'' + oid + '\',\'' + i.id + '\')">Ripristina il testo del PEE</button>' : 'Testo del PEE: puoi adattarlo.'; }
+window.cgPeeTxt = function(id, iid, v){ const o = cg2().obiettivi.find(x => x.id === id); const i = o && (o.idr || []).find(z => z.id === iid); if(!i) return; i.testo = v; saveDataDebounced(); const e = document.getElementById('cg-peeh-' + iid); if(e) e.innerHTML = cgPeeHintHTML(id, i); };
+window.cgPeeRip = function(id, iid){ const o = cg2().obiettivi.find(x => x.id === id); const i = o && (o.idr || []).find(z => z.id === iid); if(!i || !i.orig) return; i.testo = i.orig; saveDataDebounced(); cgRe('2'); };
 function cgOltre3(iso){ try{ if(!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return false; const lim = new Date(); lim.setFullYear(lim.getFullYear() + 3); return new Date(iso + 'T12:00') > lim; }catch(e){ return false; } }
 // ── Il Piano di Gruppo collegato ──
 const CG_PN = {busy:false, msg:'', elenco:null};
@@ -25546,9 +25579,9 @@ function cgPeeBoxHTML(o){
   const oa = '<option value="">— ambito —</option>' + CG_AMB.map(a => `<option value="${a[0]}" ${s.a === a[0] ? 'selected' : ''}>${a[1]}</option>`).join('');
   const op = '<option value="">— percorso —</option>' + (s.a && DB[s.a] ? DB[s.a].map(p => `<option value="${p.id}" ${s.p === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('') : '');
   const ok = '<option value="">— obiettivo —</option>' + (P ? (P.obiettivi || []).map((t, i) => `<option value="${i}" ${String(s.k) === String(i) ? 'selected' : ''}>${esc(t.length > 110 ? t.slice(0, 110) + '…' : t)}</option>`).join('') : '');
-  const idrL = P && s.k !== '' ? `<div style="font-size:12px;color:#5f5f58;margin-top:8px">Indicatori di Risultato del PEE: spunta quelli che userai (almeno 2) e metti la data in cui li verificherai.</div>` + (P.idr || []).map((t, i) => { const sel = (o.idr || []).find(x => x.testo === t);
-    return `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:6px"><label style="flex:1 1 240px;display:flex;gap:8px;font-size:12.5px;line-height:1.4"><input type="checkbox" ${sel ? 'checked' : ''} onchange="cgPeeIdr('${o.id}',${i},this.checked)" style="margin-top:3px"><span>${esc(t)}</span></label>${sel ? `<div style="flex:0 0 160px"><input type="date" class="cl-in" aria-label="Entro quando (Indicatore del PEE ${i + 1})" value="${esc(sel.data || '')}" onchange="cgIdrSet('${o.id}','${sel.id}','data',this.value);cgRe('2')">${cgOltre3(sel.data) ? '<div style="font-size:11px;color:#8a5a00;margin-top:3px">Oltre i 3 anni: controlla che rientri nel tuo mandato.</div>' : ''}${cgIdrAvviso(o, sel.data)}</div>` : ''}</div>`; }).join('') : '';
-  return `<label class="cl-lb">Obiettivo educativo dal PEE</label><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px"><select class="cl-in cg-sel" aria-label="Ambito" onchange="cgPeeSet('${o.id}','a',this.value)">${oa}</select><select class="cl-in cg-sel" aria-label="Percorso" onchange="cgPeeSet('${o.id}','p',this.value)">${op}</select></div><select class="cl-in cg-sel" style="margin-top:8px" aria-label="Obiettivo del PEE" onchange="cgPeeSet('${o.id}','k',this.value)">${ok}</select>${o.testo && !o.pee ? `<div style="font-size:12px;color:#8a5a00;margin-top:6px">Questo Obiettivo è scritto a mano: le Linee Guida chiedono di sceglierlo dal PEE. Scegli sopra, oppure lascialo com’è e parlane con il Tutor.<br><i>${esc(o.testo)}</i></div>` : ''}${idrL}${(o.idr || []).some(i => !i.pee && cgT(i.testo)) ? '<div style="font-size:12px;color:#8a5a00;margin-top:6px">Alcuni Indicatori non vengono dal PEE:' + (o.idr || []).filter(i => !i.pee && cgT(i.testo)).map(i => ' «' + esc((i.testo || '').slice(0, 60)) + '»').join(',') + '.</div>' : ''}`;
+  const idrL = P && s.k !== '' ? `<div style="font-size:12px;color:#5f5f58;margin-top:8px">Indicatori di Risultato del PEE: spunta quelli che userai (almeno 2), adattane il testo se serve al tuo Gruppo e metti la data in cui li verificherai.</div>` + (P.idr || []).map((t, i) => { const sel = cgPeeSel(o, t); const mod = sel && sel.orig && sel.orig !== sel.testo;
+    return `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:6px"><div style="flex:1 1 240px;min-width:0"><label style="display:flex;gap:8px;font-size:12.5px;line-height:1.4"><input type="checkbox" ${sel ? 'checked' : ''} onchange="cgPeeIdr('${o.id}',${i},this.checked)" style="margin-top:3px"><span>${esc(t)}</span></label>${sel ? `<textarea class="cl-in" style="margin-top:6px;width:100%" rows="2" aria-label="Il tuo testo per l’Indicatore del PEE ${i + 1}" placeholder="Adatta il testo al tuo Gruppo" oninput="cgPeeTxt('${o.id}','${sel.id}',this.value)">${esc(sel.testo || '')}</textarea><div id="cg-peeh-${sel.id}" style="font-size:11px;color:#5f5f58;margin-top:2px">${cgPeeHintHTML(o.id, sel)}</div>` : ''}</div>${sel ? `<div style="flex:0 0 160px"><input type="date" class="cl-in" aria-label="Entro quando (Indicatore del PEE ${i + 1})" value="${esc(sel.data || '')}" onchange="cgIdrSet('${o.id}','${sel.id}','data',this.value);cgRe('2')">${cgOltre3(sel.data) ? '<div style="font-size:11px;color:#8a5a00;margin-top:3px">Oltre i 3 anni: controlla che rientri nel tuo mandato.</div>' : ''}${cgIdrAvviso(o, sel.data)}</div>` : ''}</div>`; }).join('') : '';
+  return `<label class="cl-lb">Obiettivo educativo dal PEE</label><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px"><select class="cl-in cg-sel" aria-label="Ambito" onchange="cgPeeSet('${o.id}','a',this.value)">${oa}</select><select class="cl-in cg-sel" aria-label="Percorso" onchange="cgPeeSet('${o.id}','p',this.value)">${op}</select></div><select class="cl-in cg-sel" style="margin-top:8px" aria-label="Obiettivo del PEE" onchange="cgPeeSet('${o.id}','k',this.value)">${ok}</select>${o.testo && !o.pee ? `<div style="font-size:12px;color:#8a5a00;margin-top:6px">Questo Obiettivo è scritto a mano: le Linee Guida chiedono di sceglierlo dal PEE. Scegli sopra, oppure lascialo com’è e parlane con il Tutor.<br><i>${esc(o.testo)}</i></div>` : ''}${idrL}}`;
 }
 function cgObHTML(o){
   const nec = cgNecScelte(o.ent); const e = cgEnt(o.ent); const P = cgPiano(); const st = cgObStato(o); const E = o.ent === 'E';
@@ -25562,11 +25595,11 @@ function cgObHTML(o){
   const pd = cgPdgDi(o);
   const testo = E ? cgPeeBoxHTML(o)
     : `<label class="cl-lb">Obiettivo</label>${o.pdg && pd ? `<div class="cl-in" style="background:#F4F4EE;min-height:40px;line-height:1.45;font-size:13px">${esc(o.testo || pd.testo)}</div><div style="font-size:11.5px;color:#5f5f58;margin-top:3px">Arriva dal Piano di Gruppo: per cambiarlo, cambialo nel Piano.</div>` : `<textarea class="cl-in" rows="2" aria-label="Obiettivo" placeholder="Cosa vuoi raggiungere con il tuo Gruppo?" oninput="cgObSet('${o.id}','testo',this.value)">${esc(o.testo || '')}</textarea>${o.pdg && !pd ? '<div style="font-size:11.5px;color:#8a5a00;margin-top:3px">Questo Obiettivo non c’è più nel Piano. Scegline un altro o tienilo come proposta.</div>' : ''}`}`;
-  const idr = E ? '' : (o.idr || []).map((i, ix) => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:6px"><textarea class="cl-in" style="flex:1 1 240px;min-width:0;width:auto" rows="2" aria-label="Indicatore di Risultato ${ix + 1}" placeholder="Indicatore di Risultato ${ix + 1}" oninput="cgIdrSet('${o.id}','${i.id}','testo',this.value)">${esc(i.testo || '')}</textarea><div style="flex:0 0 160px"><input type="date" class="cl-in" aria-label="Entro quando (Indicatore ${ix + 1})" value="${esc(i.data || '')}" onchange="cgIdrSet('${o.id}','${i.id}','data',this.value);cgRe('2')">${cgOltre3(i.data) ? '<div style="font-size:11px;color:#8a5a00;margin-top:3px">Oltre i 3 anni: l’incarico di Capo Gruppo dura 3 anni. Controlla che rientri nel tuo mandato.</div>' : ''}${cgIdrAvviso(o, i.data)}</div><button type="button" class="btn-ghost" style="min-height:40px" aria-label="Togli l’Indicatore" onclick="cgIdrDel('${o.id}','${i.id}')">✕</button>${cgAgBoxHTML(o, i)}</div>`).join('');
+  const idr = (o.idr || []).filter(i => !E || !i.pee).map((i, ix) => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:6px"><textarea class="cl-in" style="flex:1 1 240px;min-width:0;width:auto" rows="2" aria-label="Indicatore di Risultato ${ix + 1}" placeholder="Indicatore di Risultato ${ix + 1}" oninput="cgIdrSet('${o.id}','${i.id}','testo',this.value)">${esc(i.testo || '')}</textarea><div style="flex:0 0 160px"><input type="date" class="cl-in" aria-label="Entro quando (Indicatore ${ix + 1})" value="${esc(i.data || '')}" onchange="cgIdrSet('${o.id}','${i.id}','data',this.value);cgRe('2')">${cgOltre3(i.data) ? '<div style="font-size:11px;color:#8a5a00;margin-top:3px">Oltre i 3 anni: l’incarico di Capo Gruppo dura 3 anni. Controlla che rientri nel tuo mandato.</div>' : ''}${cgIdrAvviso(o, i.data)}</div><button type="button" class="btn-ghost" style="min-height:40px" aria-label="Togli l’Indicatore" onclick="cgIdrDel('${o.id}','${i.id}')">✕</button>${cgAgBoxHTML(o, i)}</div>`).join('');
   return `<div style="border:1px solid #D8D8D0;border-radius:12px;padding:12px;margin-top:10px;background:#FAFAF6"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${pill}<span style="font-size:11.5px;color:#5f5f58">anno ${esc((o.anni || []).slice(-1)[0] || cgAnnoCorr())}</span><span style="flex:1"></span><label style="font-size:12px;display:flex;align-items:center;gap:6px">Priorità <select class="cl-in cg-sel" style="width:auto;min-height:34px" aria-label="Priorità" onchange="cgObPrio('${o.id}',this.value)">${prio}</select></label></div>
   <label class="cl-lb">Necessità a cui risponde</label><select class="cl-in cg-sel" aria-label="Necessità a cui risponde" onchange="cgObSet('${o.id}','nec',this.value)">${optN}</select>${nec.length ? '' : '<div style="font-size:11px;color:#5f5f58;margin-top:3px">Scegli prima le necessità nella Sezione 1: le trovi qui.</div>'}
   <label class="cl-lb">Dal Piano di Gruppo</label><select class="cl-in cg-sel" aria-label="Obiettivo del Piano di Gruppo" onchange="cgObPdg('${o.id}',this.value)">${optP}</select>${P.id ? '' : '<div style="font-size:11px;color:#5f5f58;margin-top:3px">Collega il Piano in alto per scegliere tra i suoi Obiettivi.</div>'}
-  ${testo}${E ? '' : `<label class="cl-lb">Indicatori di Risultato <span style="text-transform:none;letter-spacing:0;font-weight:600">(almeno 2, con la data entro cui verificarli)</span></label>${idr}<div style="margin-top:8px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgIdrNew('${o.id}')">Aggiungi un Indicatore</button></div>`}${cgIdrPianoBoxHTML(o)}<div style="margin-top:8px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgObDel('${o.id}')">Togli questo Obiettivo</button></div>${nIdr < 2 ? '<div style="font-size:11px;color:#8a5a00;margin-top:6px">Servono almeno 2 Indicatori di Risultato per questo Obiettivo.</div>' : ''}</div>`;
+  ${testo}${E ? `${idr ? '<label class="cl-lb">I tuoi Indicatori <span style="text-transform:none;letter-spacing:0;font-weight:600">(oltre a quelli del PEE, con la data entro cui verificarli)</span></label>' + idr : ''}<div style="margin-top:8px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgIdrNew('${o.id}')">Aggiungi un Indicatore tuo</button></div>` : `<label class="cl-lb">Indicatori di Risultato <span style="text-transform:none;letter-spacing:0;font-weight:600">(almeno 2, con la data entro cui verificarli)</span></label>${idr}<div style="margin-top:8px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgIdrNew('${o.id}')">Aggiungi un Indicatore</button></div>`}${cgIdrPianoBoxHTML(o)}<div style="margin-top:8px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgObDel('${o.id}')">Togli questo Obiettivo</button></div>${nIdr < 2 ? '<div style="font-size:11px;color:#8a5a00;margin-top:6px">Servono almeno 2 Indicatori di Risultato per questo Obiettivo.</div>' : ''}</div>`;
 }
 function cgSez2HTML(){
   const c = cg2();
@@ -25783,7 +25816,7 @@ function cgPercEHTML(p){
     <div class="sub" style="font-size:12.5px;color:#3D3D38;line-height:1.5;margin-top:4px">Un percorso di attività per un Obiettivo educativo. Le Linee Guida indicano 3-4 attività con rielaborazione, rivolte a tutti i ragazzi e le ragazze del Gruppo e non solo alle loro Unità: le attività possono essere le stesse per tutte le Unità, oppure diverse, legate allo stesso Obiettivo. Sei libero di organizzarle come serve al tuo Gruppo.</div>
     ${cgObBox(p)}
     ${cgAzPianoBoxHTML(p)}
-    <div style="font-size:12.5px;line-height:1.5;margin-top:12px;color:#3D3D38;background:#F4F4EE;border-radius:8px;padding:8px 10px"><b>${A.length} ${A.length === 1 ? 'attività' : 'attività'}</b> (le LG ne indicano 3-4) · rielaborazione scritta in ${nr} · rivolte a: ${br.length ? esc(br.map(cgBrN).join(', ')) : 'nessuna Unità ancora'}${br.length && manca.length ? ` · non ancora: ${esc(manca.map(cgBrN).join(', '))}` : ''}<br><span style="color:#5f5f58">In un Piano di Gruppo è auspicabile che almeno un Obiettivo educativo sia comune a tutte le Branche.</span></div>
+    <div style="font-size:12.5px;line-height:1.5;margin-top:12px;color:#3D3D38;background:#F4F4EE;border-radius:8px;padding:8px 10px"><b>${A.length} ${A.length === 1 ? 'attività' : 'attività'}</b> (le LG ne indicano 3-4) · rielaborazione scritta in ${nr} · rivolte a: ${br.length ? esc(br.map(cgBrN).join(', ')) : 'nessuna Unità ancora'}${br.length && manca.length ? ` · non ancora: ${esc(manca.map(cgBrN).join(', '))}` : ''}<br><span style="color:#5f5f58">In un Piano di Gruppo è auspicabile che almeno un Obiettivo educativo sia comune a tutte le Branche.</span>${A.length >= 1 && A.length < 3 ? '<div id="cg-avv-att" style="color:#8a5a00;margin-top:6px">Meno di 3 attività: le Linee Guida ne indicano 3-4 con rielaborazione. È solo un avviso, puoi andare avanti.</div>' : ''}${cgDurataHTML()}</div>
     ${A.map((a, i) => cgAttHTML(a, i + 1)).join('')}
     <div style="margin-top:10px"><button type="button" class="btn-primary" style="min-height:42px" onclick="cgAttNew()">+ Aggiungi un’attività</button></div>
     ${cgCarBox(p)}</div>`;
@@ -25929,16 +25962,91 @@ function cgSez3HTML(){
     + `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="shPP('2')">Torna alla Sezione 2</button><button type="button" class="btn-primary" style="min-height:40px" onclick="shPP('4')">Vai alla Sezione 4</button></div>`;
 }
 
-// ── Sezioni 4-5: in arrivo ──
-function cgStubHTML(n){
-  return cgHead(n, CG_SEZ_L[n - 1]) + `<div class="sh-card2"><h3>In arrivo</h3><div class="sub" style="font-size:13px;color:#3D3D38">Questa Sezione si compila nel prossimo aggiornamento, con la struttura delle Linee Guida.</div><div><button type="button" class="sh-lk" onclick="shPP('0')">Torna a «A che punto sei»</button></div></div>`;
+// ── Sezioni 4-5: Verifica delle Azioni e Valutazione Finale (LG del PP del Capo Gruppo) ──
+// Dati: c.verifica[idAttivitàOAzione] = {bene, migliorare, aggiustamenti}; c.valutazione.idr[idIndicatore] = {esito, note}; c.valutazione.compl = {E, A} (una per percorso).
+// Tutti i campi sono facoltativi e si normalizzano alla lettura: i progetti già salvati si aprono com'erano. Mai un blocco, solo stato e avvisi.
+const CG_ESITI = [['si', 'Raggiunto'], ['parz', 'Parzialmente raggiunto'], ['no', 'Non raggiunto']];
+const CG_VER_F = [['bene', 'Cosa è andato bene', 'Aspetti positivi, coinvolgimento dei ragazzi e delle ragazze (o degli adulti), efficacia rispetto all’Obiettivo.'], ['migliorare', 'Cosa è da migliorare', 'Criticità, elementi da modificare, aspetti che non avevi previsto.'], ['aggiustamenti', 'Aggiustamenti necessari', 'Modifiche fatte in corso d’opera, con le motivazioni e l’impatto avuto. Se non ce ne sono stati, scrivilo.']];
+function cgOggiIso(){ const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function cgVerItems(){
+  const P = cgPerc(); const L = [];
+  P[0].attivita.forEach((a, i) => L.push({tipo:'E', id:a.id, n:i + 1, tit:cgStr(a.titolo).trim(), dal:a.dal}));
+  P[1].azioni.forEach((z, i) => L.push({tipo:'A', id:z.id, n:i + 1, tit:cgStr(z.testo).trim(), dal:z.dal}));
+  return L;
+}
+function cgVerGet(id){ const v = cg2().verifica[id]; const o = (v && typeof v === 'object') ? v : {}; return {bene:cgStr(o.bene), migliorare:cgStr(o.migliorare), aggiustamenti:cgStr(o.aggiustamenti)}; }
+function cgVerOk(id){ const v = cgVerGet(id); return cgT(v.bene) && cgT(v.migliorare) && cgT(v.aggiustamenti); }
+function cgVerAny(id){ const v = cgVerGet(id); return cgT(v.bene) || cgT(v.migliorare) || cgT(v.aggiustamenti); }
+function cgStato4(){ const L = cgVerItems(); if(!L.length) return 'Da iniziare'; if(L.every(x => cgVerOk(x.id))) return 'Completata'; return L.some(x => cgVerAny(x.id)) ? 'In corso' : 'Da iniziare'; }
+function cgValGet(iid){ const v = (cg2().valutazione.idr || {})[iid]; const o = (v && typeof v === 'object') ? v : {}; return {esito:CG_ESITI.some(e => e[0] === o.esito) ? o.esito : '', note:cgStr(o.note)}; }
+function cgValCompl(tipo){ const c = cg2().valutazione; const x = c.compl && typeof c.compl === 'object' ? c.compl : {}; return cgStr(x[tipo]); }
+// Indicatori da valutare: quelli (con testo) dell'Obiettivo di ciascun percorso
+function cgValIdr(){ const out = []; cgPerc().forEach(p => { const o = cgPercObj(p); if(o) (o.idr || []).forEach(i => { if(cgT(i.testo)) out.push({p, o, i}); }); }); return out; }
+function cgValPerc(){ return cgPerc().filter(p => cgPercObj(p)); }
+function cgStato5(){ const I = cgValIdr(), P = cgValPerc();
+  const tutti = I.length > 0 && I.every(x => cgValGet(x.i.id).esito) && P.length > 0 && P.every(p => cgT(cgValCompl(p.tipo)));
+  if(tutti) return 'Completata';
+  return (I.some(x => cgValGet(x.i.id).esito || cgT(cgValGet(x.i.id).note)) || P.some(p => cgT(cgValCompl(p.tipo)))) ? 'In corso' : 'Da iniziare'; }
+function cgPillS(s){ return `<span class="sh-pill sh-pill-${s === 'Completata' ? 'ok' : s === 'In corso' ? 'wait' : 'no'}">${s === 'Completata' ? 'Completa' : s}</span>`; }
+// ── Sezione 4 ──
+window.cgVerSet = function(id, f, v){ const c = cg2(); let o = c.verifica[id]; if(!o || typeof o !== 'object'){ o = c.verifica[id] = {bene:'', migliorare:'', aggiustamenti:''}; } o[f] = v; saveDataDebounced();
+  const e = document.getElementById('cg-vp-' + id); if(e){ const s = cgVerOk(id) ? 'Completata' : cgVerAny(id) ? 'In corso' : 'Da iniziare'; e.innerHTML = cgPillS(s); }
+  const t = document.getElementById('cg-vt'); if(t){ const L = cgVerItems(); t.textContent = L.filter(x => cgVerOk(x.id)).length + ' su ' + L.length; } };
+function cgVerCardHTML(p){
+  const E = p.tipo === 'E'; const o = cgPercObj(p); const L = cgVerItems().filter(x => x.tipo === p.tipo); const oggi = cgOggiIso();
+  const items = L.map(x => { const v = cgVerGet(x.id); const futura = /^\d{4}-\d{2}-\d{2}$/.test(x.dal || '') && x.dal > oggi; const s = cgVerOk(x.id) ? 'Completata' : cgVerAny(x.id) ? 'In corso' : 'Da iniziare';
+    const nome = (E ? 'Attività ' : 'Azione ') + x.n + (x.tit ? ' — ' + x.tit.slice(0, 60) : '');
+    return `<details ${cgOpenAttr('v' + x.id)} style="border:1px solid #D8D8D0;border-radius:12px;padding:10px 12px;margin-top:10px;background:#FAFAF6"><summary style="cursor:pointer;font-size:13.5px;font-weight:800">${esc(nome)} <span id="cg-vp-${x.id}" style="margin-left:6px">${cgPillS(s)}</span></summary>
+      ${futura ? `<div style="font-size:12px;color:#8a5a00;margin-top:6px">${E ? 'Questa attività' : 'Quest’azione'} è fissata per il ${esc(x.dal.split('-').reverse().join('/'))}: se non l’hai ancora ${E ? 'fatta' : 'fatta'}, torna a scrivere dopo. È solo una nota.</div>` : ''}
+      ${CG_VER_F.map(f => cgTa(f[1], v[f[0]], `cgVerSet.bind(null,'${x.id}','${f[0]}')`, 3, f[2])).join('')}</details>`; }).join('');
+  return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso ${E ? '1 · Educativo' : '2 · A scelta'}</h3>${cgPillS(L.length && L.every(x => cgVerOk(x.id)) ? 'Completata' : L.some(x => cgVerAny(x.id)) ? 'In corso' : 'Da iniziare')}</div>
+    ${o && cgT(o.testo) ? `<div style="font-size:12.5px;margin-top:6px;line-height:1.45"><b>Obiettivo</b>: ${esc(o.testo)}</div>` : '<div style="font-size:12px;color:#8a5a00;margin-top:6px">Non c’è ancora un Obiettivo scelto per questo percorso: lo scegli nella <a href="#" onclick="shPP(\'3\');return false">Sezione 3</a>.</div>'}
+    ${L.length ? items : `<div style="font-size:12.5px;color:#5f5f58;margin-top:8px">Nella Sezione 3 non c’è ancora nessuna ${E ? 'attività' : 'azione'}: scrivile lì, poi torna qui a verificarle.</div>`}</div>`;
+}
+function cgSez4HTML(){
+  const [pE, pA] = cgPerc(); const L = cgVerItems(); const n = L.filter(x => cgVerOk(x.id)).length;
+  return cgHead(4, CG_SEZ_L[3], 'Si compila man mano che realizzi il percorso: per ogni attività e per ogni azione scrivi cosa è andato bene, cosa è da migliorare e quali aggiustamenti ti sono serviti. Verifichi il percorso mentre lo vivi, non solo alla fine.')
+    + `<div class="sh-card2" style="margin-bottom:12px"><div style="font-weight:800;font-size:13px">Come si fa una buona verifica</div><ul style="margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.5;color:#3D3D38"><li>Un’analisi oggettiva, non auto-giustificativa.</li><li>Riconosci i successi e anche le criticità.</li><li>Rifletti sul tuo ruolo di educatore e di formatore.</li><li>Scrivi cosa ti porti per la prossima volta.</li></ul><div style="font-size:12px;color:#5f5f58;margin-top:8px">Fatte: <b id="cg-vt">${n} su ${L.length}</b> tra attività e azioni.</div></div>`
+    + cgVerCardHTML(pE) + cgVerCardHTML(pA)
+    + `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="shPP('3')">Torna alla Sezione 3</button><button type="button" class="btn-primary" style="min-height:40px" onclick="shPP('5')">Vai alla Sezione 5</button></div>`;
+}
+// ── Sezione 5 ──
+window.cgValEsito = function(iid, e){ const c = cg2(); const V = c.valutazione; if(!V.idr || typeof V.idr !== 'object') V.idr = {}; let o = V.idr[iid]; if(!o || typeof o !== 'object') o = V.idr[iid] = {esito:'', note:''};
+  o.esito = o.esito === e ? '' : e; saveDataDebounced(); cgRe('5'); };
+window.cgValNote = function(iid, v){ const c = cg2(); const V = c.valutazione; if(!V.idr || typeof V.idr !== 'object') V.idr = {}; let o = V.idr[iid]; if(!o || typeof o !== 'object') o = V.idr[iid] = {esito:'', note:''}; o.note = v; saveDataDebounced(); };
+window.cgValCompl = function(tipo, v){ const V = cg2().valutazione; if(!V.compl || typeof V.compl !== 'object') V.compl = {}; V.compl[tipo] = v; saveDataDebounced(); };
+window.cgValOld = function(v){ cg2().valutazione.complessiva = v; saveDataDebounced(); };
+function cgValCardHTML(p){
+  const E = p.tipo === 'E'; const o = cgPercObj(p); if(!o) return '';
+  const I = (o.idr || []).filter(i => cgT(i.testo));
+  const righe = I.map((i, k) => { const v = cgValGet(i.id);
+    const bt = CG_ESITI.map(e => `<button type="button" class="${v.esito === e[0] ? 'btn-primary' : 'btn-ghost'}" style="min-height:36px;padding:2px 12px" aria-pressed="${v.esito === e[0]}" onclick="cgValEsito('${i.id}','${e[0]}')">${e[1]}</button>`).join('');
+    return `<div style="border-top:1px solid #E6E6DE;padding:10px 0"><div style="font-size:13px;line-height:1.45"><b>Indicatore ${k + 1}</b>: ${esc(i.testo)}${i.data ? ` <span style="color:#5f5f58">· entro il ${esc(i.data.split('-').reverse().join('/'))}</span>` : ''}</div>
+      ${i.ag && i.ag.id ? `<div data-cg-ag="${i.id}" style="margin-top:4px">${cgAgOggiHTML(i.id)}</div>` : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px" role="group" aria-label="Esito dell’Indicatore ${k + 1}">${bt}</div>
+      <label class="cl-lb">Note sull’esito</label><textarea class="cl-in" rows="2" aria-label="Note sull’esito dell’Indicatore ${k + 1}" placeholder="Dati e osservazioni che sostengono l’esito" oninput="cgValNote('${i.id}',this.value)">${esc(v.note)}</textarea>
+      ${(v.esito === 'parz' || v.esito === 'no') && !cgT(v.note) ? '<div style="font-size:11.5px;color:#8a5a00;margin-top:3px">Quando un Indicatore non è raggiunto del tutto conviene spiegare perché. È solo un suggerimento.</div>' : ''}</div>`; }).join('');
+  const ok = I.length && I.every(i => cgValGet(i.id).esito) && cgT(cgValCompl(p.tipo));
+  const any = I.some(i => cgValGet(i.id).esito) || cgT(cgValCompl(p.tipo));
+  return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso ${E ? '1 · Educativo' : '2 · A scelta'}</h3>${cgPillS(ok ? 'Completata' : any ? 'In corso' : 'Da iniziare')}</div>
+    <div style="font-size:12.5px;margin-top:6px;line-height:1.45"><b>Obiettivo</b>: ${esc(o.testo)}</div>
+    ${righe || '<div style="font-size:12.5px;color:#5f5f58;margin-top:8px">Questo Obiettivo non ha ancora Indicatori di Risultato: li scrivi nella <a href="#" onclick="shPP(\'2\');return false">Sezione 2</a>.</div>'}
+    ${cgTa('Valutazione complessiva del percorso', cgValCompl(p.tipo), `cgValCompl.bind(null,'${p.tipo}')`, 5, 'Hai raggiunto l’Obiettivo prefissato? Motiva la risposta con gli esiti degli Indicatori. Cosa riproporresti e cosa modificheresti?')}</div>`;
+}
+function cgSez5HTML(){
+  const P = cgValPerc(); const V = cg2().valutazione;
+  return cgHead(5, CG_SEZ_L[4], 'A percorso concluso: per ogni Indicatore di Risultato dici com’è andata, poi scrivi una valutazione complessiva per ciascun percorso. Esiti, verifiche e valutazioni restano tuoi: non finiscono nel Piano di Gruppo.')
+    + `<div class="sh-card2" style="margin-bottom:12px"><div style="font-weight:800;font-size:13px">Come si fa una buona valutazione</div><ul style="margin:6px 0 0 18px;padding:0;font-size:12.5px;line-height:1.5;color:#3D3D38"><li>Onestà: dici le cose come sono andate.</li><li>Dati oggettivi: gli Indicatori di Risultato che hai scelto.</li><li>Più prospettive: ascolta anche ragazzi, ragazze e adulti coinvolti.</li><li>Auto-riflessione sul tuo operato.</li><li>Uno sguardo al miglioramento continuo.</li></ul></div>`
+    + (P.length ? P.map(cgValCardHTML).join('') : '<div class="sh-card2"><div class="sub" style="font-size:13px;color:#3D3D38">Scegli prima l’Obiettivo dei due percorsi nella <a href="#" onclick="shPP(\'3\');return false">Sezione 3</a>: qui trovi i suoi Indicatori da valutare.</div></div>')
+    + (cgT(V.complessiva) ? `<div class="sh-card2" style="margin-bottom:12px"><div style="font-size:12px;color:#5f5f58">Valutazione complessiva scritta in precedenza: la tua.</div>${cgTa('Valutazione complessiva (scritta prima)', V.complessiva, 'cgValOld', 4, '')}</div>` : '')
+    + `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="shPP('4')">Torna alla Sezione 4</button><button type="button" class="btn-primary" style="min-height:40px" onclick="shPP('c')">Vai alla check-list</button></div>`;
 }
 // ── Check-list ──
 function cgAuto(kind){
   try{
     const c = cg2();
     if(kind === 'tp'){ const P = cgPerc(); const L = P[0].attivita.map(a => cgT(a.dal) && cgT(a.persone)).concat(P[1].azioni.map(z => cgT(z.dal) && cgT(z.persone))); const n = L.filter(Boolean).length; return {ok: L.length > 0 && n === L.length, t: n + ' su ' + L.length + ' tra attività e azioni con tempistica e persone'}; }
-    if(kind === 'att'){ const A = cgPerc()[0].attivita; const r = A.filter(a => a.rielTipo.length || cgT(a.riel.L) || cgT(a.riel.E) || cgT(a.riel.R)).length; return {ok: A.length >= 3 && A.length <= 4 && r >= 1, t: A.length + ' attività, rielaborazione scritta in ' + r + '. Le LG indicano 3-4 attività con rielaborazione: da controllare'}; }
+    if(kind === 'att'){ const A = cgPerc()[0].attivita; const r = A.filter(a => a.rielTipo.length || cgT(a.riel.L) || cgT(a.riel.E) || cgT(a.riel.R)).length; return {ok: A.length >= 3 && r >= 1, t: A.length + ' attività, rielaborazione scritta in ' + r + '. Le LG indicano 3-4 attività con rielaborazione: sotto 3 è solo un avviso'}; }
     if(kind === 'str'){ const A = cgPerc()[0].attivita; const n = A.filter(a => a.rivolta.length && a.rivolta.every(b => (a.strum[b] || []).length)).length; return {ok: A.length > 0 && n === A.length, t: n + ' attività su ' + A.length + ' con gli Strumenti del Metodo per ogni Branca scelta'}; }
     if(kind === 'car'){ const C = cgPerc()[0].car; const n = CG_CAR.filter(k => cl3Val(C[k]) && cgT((C[k] || {}).note)).length; return {ok: n === 7, t: n + ' caratteristiche su 7 compilate nel percorso educativo'}; }
     if(kind === 'an'){ const n = CG_ENT.filter(e => { const s = cgEntStato1(e.k); return s.pos || s.nec; }).length; return {ok: n === 5, t: n + ' Minime Entità su 5 con un’analisi'}; }
@@ -25967,23 +26075,28 @@ function cgChecks(){
   { const o = c.obiettivi.filter(x => cgT(x.testo)), n = o.filter(cgObOk).length; add(2, 'Ogni Obiettivo con almeno 2 Indicatori di Risultato e la data della verifica', o.length > 0 && n === o.length, n + ' Obiettivi su ' + o.length); }
   { const P = cgPerc(), pE = P[0], pA = P[1]; add(3, 'Percorso Educativo Esperienziale completo (attività con Lancio, Sviluppo e Conclusione)', cgPercOk(pE), pE.attivita.length + ' attività');
     add(3, 'Percorso di azioni completo', cgPercOk(pA), pA.azioni.length + (pA.azioni.length === 1 ? ' azione' : ' azioni')); }
-  au(3, 'Da 3 a 4 attività, con la rielaborazione scritta', 'att');
+  au(3, 'Almeno 3 attività (le LG indicano 3-4), con la rielaborazione scritta', 'att');
+  { const d = cgDurata(); if(d) add(3, 'Almeno sei mesi tra la prima azione e la verifica finale degli Indicatori, entro l’anno scout', d.ok && !d.fuori, d.t); }
   au(3, 'Tempi e persone indicati', 'tp');
   au(3, 'Strumenti del Metodo per ogni Branca scelta', 'str');
   au(3, 'Caratteristiche richieste al percorso educativo', 'car');
+  { const L = cgVerItems(), n = L.filter(x => cgVerOk(x.id)).length; add(4, 'Verifica di ogni attività e azione (cosa è andato bene, cosa migliorare, aggiustamenti)', L.length > 0 && n === L.length, n + ' su ' + L.length); }
+  { const I = cgValIdr(), n = I.filter(x => cgValGet(x.i.id).esito).length; add(5, 'Esito di ogni Indicatore di Risultato', I.length > 0 && n === I.length, n + ' su ' + I.length); }
+  { const P = cgValPerc(), n = P.filter(p => cgT(cgValCompl(p.tipo))).length; add(5, 'Valutazione complessiva di ogni percorso', P.length > 0 && n === P.length, n + ' su ' + P.length); }
   return out;
 }
 function cgChkHTML(){
   let L = []; try{ L = cgChecks(); }catch(e){}
-  const n = L.filter(x => x.ok).length, done = L.length > 0 && n === L.length;
+  const L1 = L.filter(x => x.sez <= 3), L2 = L.filter(x => x.sez >= 4);
+  const st = A => { const n = A.filter(x => x.ok).length; return {n, done:A.length > 0 && n === A.length}; };
+  const s1 = st(L1), s2 = st(L2);
   const vai = x => x.sez ? ` <button type="button" class="btn-ghost" style="min-height:30px;padding:2px 10px;font-size:12px;margin-left:6px" onclick="shPP('${x.sez}')">Vai alla Sezione ${x.sez}</button>` : '';
-  const righe = L.map(x => x.ok
+  const rg = A => A.map(x => x.ok
     ? `<div style="font-size:12.5px;margin:3px 0;color:#2E6B35">✓ ${esc(x.l)}${x.det ? ` <span style="color:#5f5f58">(${esc(x.det)})</span>` : ''}</div>`
     : `<div style="font-size:12.5px;margin:5px 0;padding:6px 10px;font-weight:700;color:#1b1b18;background:#FFF4E5;border-left:3px solid #E65100">○ ${esc(x.l)}${x.det ? ` <span style="font-weight:400;color:#3D3D38">(${esc(x.det)})</span>` : ''}${vai(x)}</div>`).join('');
-  const s4 = cgStato(4), s5 = cgStato(5);
   return cgHead('', 'Check-list del progetto', 'Cosa hai già scritto e cosa ti manca, Sezione per Sezione. È un aiuto per non dimenticare nulla: non finisce nel Word.')
-    + `<div class="sh-card2" style="border-color:${done ? '#2E7D32' : '#D8D8D0'}"><h3 style="margin:0 0 6px">${done ? '✓' : '○'} Sezioni 1–3 · prima di realizzare il percorso <span style="font-weight:600;color:${done ? '#2E7D32' : '#5f5f58'}">· ${n}/${L.length}</span></h3>${righe}</div>`
-    + `<div class="sh-card2"><h3 style="margin:0 0 6px">○ Sezioni 4 e 5 · dopo aver realizzato il percorso</h3><div style="font-size:12.5px;line-height:1.5;color:#3D3D38">Verifica delle Azioni: ${esc(s4.toLowerCase())}. Valutazione Finale: ${esc(s5.toLowerCase())}. Queste due Sezioni sono in preparazione nell’app: appena ci sono, i controlli compaiono qui.</div></div>`
+    + `<div class="sh-card2" style="border-color:${s1.done ? '#2E7D32' : '#D8D8D0'}"><h3 style="margin:0 0 6px">${s1.done ? '✓' : '○'} Sezioni 1–3 · prima di realizzare il percorso <span style="font-weight:600;color:${s1.done ? '#2E7D32' : '#5f5f58'}">· ${s1.n}/${L1.length}</span></h3>${rg(L1)}</div>`
+    + `<div class="sh-card2" style="border-color:${s2.done ? '#2E7D32' : '#D8D8D0'}"><h3 style="margin:0 0 6px">${s2.done ? '✓' : '○'} Sezioni 4 e 5 · dopo aver realizzato il percorso <span style="font-weight:600;color:${s2.done ? '#2E7D32' : '#5f5f58'}">· ${s2.n}/${L2.length}</span></h3>${rg(L2)}</div>`
     + `<div class="sh-card2"><h3 style="margin:0 0 4px">Il documento</h3><div class="sub" style="font-size:12.5px;color:#3D3D38;line-height:1.5">Il Word riporta le Sezioni delle Linee Guida nello stesso ordine dell’app. Le voci ancora aperte qui sopra sono solo un aiuto: non finiscono nel documento.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button type="button" class="btn-export" onclick="exportSchedaDocx('parziale')">↓ Scheda Sezioni 1–3 (Word)</button><button type="button" class="btn-export" onclick="exportSchedaDocx('completo')">↓ Scheda completa (Word)</button></div></div>`;
 }
 // ── Invii del PP del Capo Gruppo (iter delle LG: avvio, presa in carico, sviluppo col Commissario, primo invio, invio finale) ──
@@ -26152,9 +26265,10 @@ async function exportCgDocx(mode){
 }
 async function exportCgDocx2(mode){
   const pp = scheda.pp || {}, c = cg2(); const T_ = t => (t || '').trim().length > 0;
-  // 8/12: finché le Sezioni 4–5 non sono costruite il Word è solo Sezioni 1–3 (niente «versione completa», niente segnaposto); si mette true quando ci sono
-  const S45 = false;
-  const fin = S45 && (mode ? mode === 'completo' : (Object.keys(c.verifica || {}).length > 0 || T_((c.valutazione || {}).complessiva)));
+  // le Sezioni 4–5 ci sono: «completo» le include sempre; senza modo, si includono se c'è qualcosa di scritto
+  const S45 = true;
+  const haS45 = () => cgVerItems().some(x => cgVerAny(x.id)) || cgValIdr().some(x => cgValGet(x.i.id).esito || T_(cgValGet(x.i.id).note)) || cgValPerc().some(p => T_(cgValCompl(p.tipo))) || T_((c.valutazione || {}).complessiva);
+  const fin = S45 && (mode ? mode === 'completo' : haS45());
   const dmy = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '—';
   const hdr = (h, w) => dCell(dPara(h, {size:17, bold:true, color:ONG, after:0}), {w:w, fill:GREEN, border:GREEN});
   let sn = ''; try{ sn = await cgNumPronti(); }catch(e){ sn = 'err'; }
@@ -26177,7 +26291,7 @@ async function exportCgDocx2(mode){
       rows.push([dCell(dPara((x[2] ? '– ' : '') + x[1], {size:17, bold:true, after:0}), {w:w1[0], fill:PALE}), dCell(dMulti(d.pos, {size:17}), {w:w1[1]}), dCell(dMulti(d.nec, {size:17}), {w:w1[2]})]); });
     ch.push(dTable(rows, w1, true, true)); ch.push(dPara('', {size:10, after:60}));
     const sc = cgNecScelte(e.k);
-    ch.push(dPara('Necessità su cui lavorare nei sei mesi seguenti', {size:18, bold:true, after:40, keepNext:true}));
+    ch.push(dPara('Necessità su cui lavorare nel percorso (almeno sei mesi, entro l’anno scout)', {size:18, bold:true, after:40, keepNext:true}));
     if(sc.length) sc.forEach(r => ch.push(dPara('• ' + (e.righe.find(x => x[0] === r) || [r, r])[1] + ': ' + plain(cgRiga(e.k, r).nec).replace(/\s+/g, ' ').trim(), {size:18, after:30})));
     else ch.push(dNote('Nessuna necessità scelta.'));
     ch.push(dPara('Breve spiegazione della scelta', {size:18, bold:true, before:80, after:40, keepNext:true})); ch.push(...dMulti((c.scelte[e.k] || {}).spieg));
@@ -26232,7 +26346,26 @@ async function exportCgDocx2(mode){
       if(z.kind){ rows.push(kv('Lancio', z.tr.lancio), kv('Sviluppo', z.tr.sviluppo), kv('Conclusione', z.tr.conclusione)); }
       if(z.kind === 'form'){ rows.push(kv('Materiali', z.f.mat || '—'), kv('Attenzioni', z.f.att || '—')); }
       ch.push(dPara('Azione ' + (n + 1), {size:19, bold:true, before:100, after:40, keepNext:true})); ch.push(dTable(rows, w3, true)); }); }
-  if(fin){ ch.push(dH2('Sezione 4 — ' + CG_SEZ_L[3])); ch.push(dNote('Sezione in preparazione nell’app.')); ch.push(dH2('Sezione 5 — ' + CG_SEZ_L[4])); ch.push(dNote('Sezione in preparazione nell’app.')); }
+  if(fin){
+    const w3 = [2300, CW - 2300]; const kv = (k, v) => [dCell(dPara(k, {size:17, bold:true, after:0}), {w:w3[0], fill:PALE}), dCell(dMulti(v, {size:17}), {w:w3[1]})];
+    ch.push(dH2('Sezione 4 — ' + CG_SEZ_L[3]));
+    const V4 = cgVerItems(); if(!V4.length) ch.push(dNote('Nessuna attività o azione da verificare.'));
+    cgPerc().forEach(p => { const L = V4.filter(x => x.tipo === p.tipo); if(!L.length) return; const E = p.tipo === 'E';
+      ch.push(dH3(E ? 'Percorso 1 — Educativo' : 'Percorso 2 — Obiettivo a scelta'));
+      L.forEach(x => { const v = cgVerGet(x.id);
+        ch.push(dPara((E ? 'Attività ' : 'Azione ') + x.n + (x.tit ? ' — ' + plain(x.tit) : ''), {size:19, bold:true, before:100, after:40, keepNext:true}));
+        ch.push(dTable(CG_VER_F.map(f => kv(f[1], v[f[0]] || '—')), w3, true)); }); });
+    ch.push(dH2('Sezione 5 — ' + CG_SEZ_L[4]));
+    const P5 = cgValPerc(); if(!P5.length) ch.push(dNote('Nessun percorso con un Obiettivo da valutare.'));
+    P5.forEach(p => { const E = p.tipo === 'E', o = cgPercObj(p); const I = (o.idr || []).filter(i => T_(i.testo));
+      ch.push(dH3(E ? 'Percorso 1 — Educativo' : 'Percorso 2 — Obiettivo a scelta'));
+      const rows = [kv('Obiettivo', o.testo || '—')];
+      I.forEach((i, k) => { const v = cgValGet(i.id); const es = (CG_ESITI.find(e => e[0] === v.esito) || [0, 'Da indicare'])[1];
+        rows.push(kv('Indicatore ' + (k + 1), plain(i.testo).replace(/\s+/g, ' ').trim() + (i.data ? ' (entro il ' + dmy(i.data) + ')' : '') + agW(i) + '\nEsito: ' + es + (T_(v.note) ? '\n' + plain(v.note) : ''))); });
+      rows.push(kv('Valutazione complessiva', cgValCompl(p.tipo) || '—'));
+      ch.push(dTable(rows, w3, true)); });
+    if(T_((c.valutazione || {}).complessiva)){ ch.push(dPara('Valutazione complessiva scritta in precedenza', {size:18, bold:true, before:100, after:40, keepNext:true})); ch.push(...dMulti(c.valutazione.complessiva)); }
+  }
   { try{ if(sn === 'ok') ch.push(...cgNumAppendice()); }catch(e){ sn = 'err'; }
     if(sn === 'err' || sn === 'nosql' || sn === 'noaccesso') showToast('Non riesco a leggere i numeri del Gruppo: il Word esce senza l’appendice.'); }
   try{ await dSave(dDocument(ch, intest), `Scheda_PdG_${((pp.nome || 'Capo_Gruppo') + '').replace(/[^\w]+/g, '_')}_${fin ? 'PP_completo' : 'PP_consegna1'}_${todayIso()}.docx`); }
@@ -26240,13 +26373,14 @@ async function exportCgDocx2(mode){
 }
 
 window.cgMailBuild = cgMailBuild; window.exportCgDocx = exportCgDocx;
-window.__cg = {cg2, cgStato, cgNecScelte, cgObOk, cgEntStato1, cgObStato, cgObsOrd, cgPerc, cgPercOk};
+window.__cg = {cg2, cgStato, cgNecScelte, cgObOk, cgEntStato1, cgObStato, cgObsOrd, cgPerc, cgPercOk, cgVerItems, cgVerOk, cgValIdr, cgValGet, cgChecks};
 function cgHTML(v){
   if(v === '0') return cgHomeHTML();
   if(v === '1'){ setTimeout(() => { try{ cgCduCarica(false); }catch(e){} }, 0); return cgSez1HTML(); }
   if(v === '2'){ if(cg2().obiettivi.some(o => (o.idr || []).some(i => i.ag && i.ag.id))) setTimeout(() => { try{ cgCduCarica(false); }catch(e){} }, 0); return cgSez2HTML(); }
   if(v === '3'){ if(cg2().obiettivi.some(o => (o.idr || []).some(i => i.ag && i.ag.id))) setTimeout(() => { try{ cgCduCarica(false); }catch(e){} }, 0); return cgSez3HTML(); }
-  if(v === '4' || v === '5') return cgStubHTML(+v);
+  if(v === '4') return cgSez4HTML();
+  if(v === '5'){ if(cg2().obiettivi.some(o => (o.idr || []).some(i => i.ag && i.ag.id))) setTimeout(() => { try{ cgCduCarica(false); }catch(e){} }, 0); return cgSez5HTML(); }
   if(v === 'c') return cgChkHTML();
   if(v === 'i') return cgIterHTML();
   return cgHomeHTML();

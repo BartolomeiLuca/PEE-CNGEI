@@ -65,11 +65,12 @@ const [d3] = await Promise.all([P.waitForEvent('download', {timeout:120000}), ev
 const z3 = await JSZip.loadAsync(fs.readFileSync(await d3.path())); const w3 = (await z3.file('word/document.xml').async('string')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const h3 = (await z3.file('word/header1.xml').async('string')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 ok(/Progetto Personale\. Anna Rossi - Capo Gruppo del Gruppo 2, Sezione di Pesaro/.test(w3), 'Word: intestazione con nome, Capo Gruppo, Gruppo e Sezione');
-ok(/Progetto Personale di Anna Rossi · Sezioni 1–3 · \d{1,2} \w+ 20\d\d/.test(w3) && !/Generato|versione completa|Sezione 4|Sezione 5|in preparazione/.test(w3), 'Word: sottotitolo «Progetto Personale di … · Sezioni 1–3 · data», senza «Generato il» e senza segnaposto delle Sezioni 4–5');
+ok(/Progetto Personale di Anna Rossi · versione completa \(Sezioni 1–5\) · \d{1,2} \w+ 20\d\d/.test(w3) && /Sezione 4 —/.test(w3) && /Sezione 5 —/.test(w3) && !/Generato|in preparazione/.test(w3), 'Word completo: sottotitolo «versione completa (Sezioni 1–5) · data», Sezioni 4 e 5 presenti, senza «Generato il» e senza segnaposto');
 ok(/Progetto Personale\. Anna Rossi - Capo Gruppo del Gruppo 2/.test(h3), 'Word: anche l’intestazione di pagina porta lo stesso testo');
 await ev(() => { scheda.pp.gruppo = 'unico'; });
 const [d4] = await Promise.all([P.waitForEvent('download', {timeout:120000}), ev(() => exportCgDocx('prima'))]);
 const z4 = await JSZip.loadAsync(fs.readFileSync(await d4.path())); const w4 = (await z4.file('word/document.xml').async('string')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+ok(/prima consegna \(Sezioni 1–3\)/.test(w4) && !/Sezione 4 —/.test(w4), 'Word prima consegna: Sezioni 1–3, senza la 4 e la 5');
 ok(/Progetto Personale\. Anna Rossi - Capo Gruppo, Sezione di Pesaro/.test(w4) && !/Monogruppo\s*·|del Gruppo unico/.test(w4.split('Sezione 1')[0].replace(/Gruppo\s+Monogruppo/, '')), 'Word: Monogruppo → nessuna indicazione del Gruppo nell’intestazione');
 ok(errs.length === 0, 'nessun errore di pagina ' + errs.join(' | '));
 await br.close(); summary(); process.exit(0);

@@ -59,7 +59,7 @@ ok(/Il percorso è leggibile da chi legge il Piano/.test(t) && /Controlla cosa v
 // il cloud riceve la vetrina
 ok(await aspetta(() => !!vet(), 60), 'il progetto salvato nel cloud contiene la vetrina');
 await ev(() => cgPercVerifica()); await sleep(1200); t = await txt();
-ok(/Chi legge il Piano vede il tuo percorso/.test(t), '«Controlla cosa vede il Piano»: il Piano vede il percorso');
+ok(/Il Piano ha il tuo percorso, aggiornato il/.test(t), '«Controlla cosa vede il Piano»: il Piano ha il percorso (testo del 6/12)');
 // Piano (titolare): lettura
 await ev(() => pnOpen('g1')); await sleep(2000); await ev(() => pnSez('pan')); await sleep(600);
 ok(await ev(() => { const e = document.getElementById('pn-percg'); return !!e && /Il percorso del Capo Gruppo/i.test(e.innerText) && /Il percorso di Anna Rossi/.test(e.innerText) && /Sola lettura, sempre aggiornato/.test(e.innerText) && /Più collaborazione tra le Unità/.test(e.innerText) && /Una attività insieme per Branca/.test(e.innerText) && /verifica entro 01\/03\/2027/.test(e.innerText); }), 'Piano: scheda «Il percorso di Anna Rossi» con Obiettivo e IdR');
