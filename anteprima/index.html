@@ -9191,7 +9191,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612092024'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612101203'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -23771,7 +23771,7 @@ function ppBloccoHTML(b){
   ppGiriMigra(); const L = ppGiriList().filter(g => ppGiroBlk(g) === b), ap = ppBlkAppr(b);
   const prima = b === 1, titolo = prima ? 'Prima consegna · Sezioni 1–3' : 'Consegna finale · Sezioni 1–5';
   const aperto = prima || !!ppBlkAppr(1) || L.length > 0;
-  const leg = prima ? '<b>A:</b> il Tutor. <b>CC:</b> Capo Gruppo, Commissario di Sezione e ICdF (Responsabile del tuo Centro di Formazione). <b>Oggetto:</b> Invio Progetto Personale - Nome Cognome - Sezione. <b>Allegati:</b> la Scheda compilata (PDF o Word). <b>Se il Tutor è anche l’ICdF, o non hai un Tutor,</b> scrivi solo all’ICdF: è lui il destinatario.'
+  const leg = prima ? '<b>A:</b> il Tutor. <b>CC:</b> ' + (isPPR() ? '' : 'Capo Gruppo, ') + 'Commissario di Sezione e ICdF (Responsabile del tuo Centro di Formazione). <b>Oggetto:</b> Invio Progetto Personale - Nome Cognome - Sezione. <b>Allegati:</b> la Scheda compilata (PDF o Word). <b>Se il Tutor è anche l’ICdF, o non hai un Tutor,</b> scrivi solo all’ICdF: è lui il destinatario.'
     : 'Una volta approvata la prima parte rimandi il progetto completo con la Sezione 4 realizzata (qui includiamo anche la Sezione 5). Stessi destinatari dell’invio precedente: il Tutor, oppure solo l’ICdF se coincidono o se non hai un Tutor.';
   let appr = '';
   if(prima){
@@ -23842,11 +23842,12 @@ function ppGiroForm(blk){
   if(window.BRO) return; blk = blk === 2 ? 2 : 1;
   const m = ppMailState(), area = RCDF_AREE.find(x => x[0] === m.area), it = (scheda.pp || {}).iter || {};
   const _ic = area ? area[2].toLowerCase() : '', _tm = ppGiroEmailOf(m.tutorMail);
-  window._giroForm = {blk, tutorIcdf: !_tm || _tm === _ic, sez: blk === 2 ? [1, 2, 3, 4, 5] : [1, 2, 3], nomi: true, nota: '', dest: [
+  window._giroForm = {blk, tutorIcdf: !_tm || _tm === _ic, sez: blk === 2 ? [1, 2, 3, 4, 5] : [1, 2, 3], nomi: !isPPR(), nota: '', dest: [
     {k:'tutor', label:'Tutor', ruolo:'revisore', email:ppGiroEmailOf(m.tutorMail), app:false, mail:true},
     {k:'icdf', label:'ICdF', ruolo:'revisore', email:area ? area[2].toLowerCase() : '', app:false, mail:true},
     {k:'cg', label:'Capo Gruppo', ruolo:'copia', email:ppGiroEmailOf(m.cgMail), app:false, mail:true},
     {k:'cds', label:'Commissario di Sezione', ruolo:'copia', email:ppGiroEmailOf(m.cdsMail), app:false, mail:true}]};
+  if(isPPR()) window._giroForm.dest = window._giroForm.dest.filter(d => d.k !== 'cg'); // il Capo Gruppo è l'autore: i destinatari sono Tutor, ICdF e Commissario di Sezione
   window._giroForm.dest.forEach(d => { if(d.ruolo === 'revisore' && d.email) ppGiroAbilCheck(d.email).then(() => ppGiroFormRender()); });
   try{ if(typeof CL !== 'undefined' && CL.sb && CL.ctx && CL.ctx.id){ CL.sb.from('pee_revisioni').select('id,revisore_email,fase').eq('archivio_id', CL.ctx.id).eq('stato', 'aperta').maybeSingle().then(q => { const f = window._giroForm, v = q && q.data; if(!f || !v || !v.revisore_email) return; f.revId = v.id; f.revLock = true; f.tutorIcdf = v.revisore_email === _ic; f.dest.forEach(d => { if(d.k === (f.tutorIcdf ? 'icdf' : 'tutor') && !d.email) d.email = v.revisore_email; }); ppGiroFormRender(); }, () => {}); } }catch(e){}
   ppGiroFormRender();
@@ -23864,7 +23865,7 @@ function ppGiroFormRender(){
   const keep = ov.firstElementChild ? ov.firstElementChild.scrollTop : 0;
   const cloud = typeof CL !== 'undefined' && CL.sb && CL.user && CL.ctx && !CL.ctx.ruolo;
   const inS = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font:13px Montserrat,sans-serif;background:var(--surface,#fff);color:var(--ink)';
-  const SEZ = [1, 2, 3, 4, 5].map(n => `<label style="display:inline-flex;gap:5px;align-items:center;margin-right:12px;font-size:12.5px;min-height:32px"><input type="checkbox" ${f.sez.includes(n) ? 'checked' : ''} onchange="ppGiroSez(${n},this.checked)">${n} · ${esc(PP_SEZ[n - 1])}</label>`).join('<br>');
+  const SEZ = [1, 2, 3, 4, 5].map(n => `<label style="display:inline-flex;gap:5px;align-items:center;margin-right:12px;font-size:12.5px;min-height:32px"><input type="checkbox" ${f.sez.includes(n) ? 'checked' : ''} onchange="ppGiroSez(${n},this.checked)">${n} · ${esc(rvSezL(n))}</label>`).join('<br>');
   const rows = f.dest.map((d, i) => {
     if(ppGiroSkip(f, d)) return '';
     const rev = d.ruolo === 'revisore', ab = !rev || window._giroAbil[ppGiroEmailOf(d.email)] === true, can = cloud && d.email && ab;
@@ -23879,9 +23880,9 @@ function ppGiroFormRender(){
   const soloReg = !f.dest.some(d => (d.app || d.mail) && !ppGiroSkip(f, d));
   ov.innerHTML = `<div style="background:var(--surface,#fff);color:var(--ink);border-radius:14px;max-width:640px;width:calc(100% - 24px);max-height:92vh;overflow:auto;padding:18px 18px 16px">
     <div style="display:flex;justify-content:space-between;align-items:center"><div style="font-size:15px;font-weight:800">Invia il progetto in revisione · Giro ${ppGiroNextN()}</div><button class="btn-ghost" onclick="ppGiroFormClose()" style="padding:4px 10px" aria-label="Chiudi">✕</button></div>
-    <p style="font-size:12px;color:var(--ink-mid);margin:6px 0 0;line-height:1.5">L’invio fissa il progetto com’è adesso ed è quello che legge il revisore: tu intanto puoi continuare a lavorarci. Chi è in copia (Capo Gruppo, Commissario) può solo leggere e dare suggerimenti.</p>
+    <p style="font-size:12px;color:var(--ink-mid);margin:6px 0 0;line-height:1.5">L’invio fissa il progetto com’è adesso ed è quello che legge il revisore: tu intanto puoi continuare a lavorarci. Chi è in copia (${isPPR() ? 'il Commissario di Sezione' : 'Capo Gruppo, Commissario'}) può solo leggere e dare suggerimenti.</p>
     ${f.blkOpen ? `<div role="radiogroup" aria-label="Cosa invii" style="margin-top:10px">${[[1, 'Prima consegna · Sezioni 1–3', 'la progettazione, da far approvare prima di partire'], [2, 'Consegna finale · Sezioni 1–5', 'dopo la realizzazione e la verifica']].map(([v, t, h]) => `<label style="display:flex;gap:6px;align-items:flex-start;font-size:12.5px;min-height:34px"><input type="radio" name="pp-giro-blk" ${f.blk === v ? 'checked' : ''} onchange="ppGiroBlkSet(${v})"><span><b>${t}</b> · ${h}</span></label>`).join('')}</div>` : `<div style="margin-top:10px;font-size:12.5px;line-height:1.5"><b>Stai inviando: ${f.blk === 2 ? 'Consegna finale · Sezioni 1–5' : 'Prima consegna · Sezioni 1–3'}</b> <button type="button" class="btn-ghost" style="padding:2px 9px;font-size:12px;margin-left:6px" onclick="window._giroForm.blkOpen=true;ppGiroFormRender()">cambia</button></div>`}
-    <label style="display:flex;gap:6px;align-items:flex-start;font-size:12.5px;margin-top:8px"><input type="checkbox" ${f.nomi ? 'checked' : ''} onchange="ppGiroFormSet('nomi',this.checked)"><span>Includi la griglia osservativa. Può contenere i nomi di Lupetti e Lupette, di Esploratori ed Esploratrici o di Rover: chi condivide in app la vede. Se la togli, l’invio non la contiene.</span></label>
+    ${isPPR() ? '' : `<label style="display:flex;gap:6px;align-items:flex-start;font-size:12.5px;margin-top:8px"><input type="checkbox" ${f.nomi ? 'checked' : ''} onchange="ppGiroFormSet('nomi',this.checked)"><span>Includi la griglia osservativa. Può contenere i nomi di Lupetti e Lupette, di Esploratori ed Esploratrici o di Rover: chi condivide in app la vede. Se la togli, l’invio non la contiene.</span></label>`}
     <label style="display:block;font-size:12px;font-weight:700;margin:10px 0 3px">Una nota per chi lo riceve ${OPT}</label><textarea style="${inS};min-height:56px" maxlength="2000" oninput="ppGiroFormSet('nota',this.value)">${sEsc(f.nota)}</textarea>
     <div style="font-size:12px;font-weight:700;margin:12px 0 0">A chi</div>
     <div role="radiogroup" aria-label="Chi rivede il progetto" style="margin-top:4px">${[[false, 'Il mio Tutor'], [true, 'L’ICdF']].map(([v, t]) => `<label style="display:flex;gap:6px;align-items:center;font-size:12.5px;min-height:34px${f.revLock ? ';opacity:.6' : ''}"><input type="radio" name="pp-giro-rev" ${f.tutorIcdf === v ? 'checked' : ''} ${f.revLock ? 'disabled' : ''} onchange="ppGiroFormSet('tutorIcdf',${v});ppGiroFormRender()">${t}</label>`).join('')}</div><div style="font-size:12px;color:var(--ink-mid);line-height:1.45;margin-top:2px">${f.revLock ? 'La revisione è già aperta con questo revisore: non si cambia finché non è chiusa.' : 'Il revisore è uno solo: lo scegli ora e resta lo stesso fino alla chiusura della revisione.'}</div>${rows}
@@ -23900,9 +23901,11 @@ async function ppGiroCongela(){
     try{ saveData(true); }catch(e){}
     const c = JSON.parse(JSON.stringify({scheda, obs, pris, vals, FASCIA, MODE, UNIT_NAME, v:1, meta:{anno:CL.ctx.anno, titolo:CL.ctx.titolo}}));
     if(c.scheda && c.scheda.pp){ delete c.scheda.pp.giri; delete c.scheda.pp.mail; delete c.scheda.pp.iter; delete c.scheda.pp.giriMig; }
+    if(isPPR() && c.scheda && c.scheda.cg2){ // PP del Capo Gruppo: la copia porta con sé i numeri del Gruppo com'erano oggi (chi rivede non legge il Piano)
+      try{ const sn = await cgNumPronti(); const fo = sn === 'ok' ? cgNumFotoBuild() : null; if(fo) c.scheda.cg2.foto = fo; else delete c.scheda.cg2.foto; }catch(e){ delete c.scheda.cg2.foto; } }
     if(!f.nomi && c.scheda){ delete c.scheda.griglia; ((c.scheda.pp || {}).occMan || []).forEach(r => { if(r) delete r.foc; }); }
     const n = ppGiroNextN();
-    const r = await CL.sb.from('pee_giri').insert({archivio_id:CL.ctx.id, n, sezioni:f.sez.slice().sort(), nomi_inclusi:!!f.nomi, nota:(f.nota || '').trim(), meta:{nome:clMyName(), titolo:CL.ctx.titolo || '', anno:CL.ctx.anno || '', fascia:String(FASCIA || '')}, data:c}).select('id,n,created_at').single();
+    const r = await CL.sb.from('pee_giri').insert({archivio_id:CL.ctx.id, n, sezioni:f.sez.slice().sort(), nomi_inclusi:!!f.nomi, nota:(f.nota || '').trim(), meta:{nome:clMyName(), titolo:CL.ctx.titolo || '', anno:CL.ctx.anno || '', fascia:(isPPR() ? 'CG' : String(FASCIA || ''))}, data:c}).select('id,n,created_at').single();
     if(r.error) throw r.error;
     const g = {id:r.data.id, n:r.data.n, at:td(), blk:f.blk || 1, risc:{}, sez:f.sez.slice().sort(), nomi:!!f.nomi, nota:(f.nota || '').trim(), dest:[]};
     let appKo = 0;
@@ -24015,8 +24018,8 @@ window.rvConcludi = async function(aid, on){
 // «Restituzione» leggibile (per il pacchetto e per il backup)
 function rvRestHTML(g, rows){
   const m = g.meta || {}, by = (t, k) => rows.find(x => x.tipo === t && x.chiave === k) || {}, es = rows.find(x => x.tipo === 'esito');
-  const ck = CHK_PP.map(gr => `<h3>${esc(gr.sec)}</h3><ul>` + gr.items.map(it => { const v = by('check', it.id).valore; return `<li>${esc(it.q)} — <b>${esc(RV_CK[v] || 'non indicato')}</b></li>`; }).join('') + '</ul>').join('');
-  const sez = (g.sezioni || []).slice().sort().map(s => { const st = by('stato', 's' + s).valore, nt = by('nota', 's' + s).testo; return `<h3>${s} · ${esc(PP_SEZ[s - 1])}</h3><p>${st ? '<b>' + esc(RV_ST[st] || '') + '</b>' : '<i>nessuno stato</i>'}${nt ? '<br>' + esc(nt).replace(/\n/g, '<br>') : ''}</p>`; }).join('');
+  const ck = rvChk().map(gr => `<h3>${esc(gr.sec)}</h3><ul>` + gr.items.map(it => { const v = by('check', it.id).valore; return `<li>${esc(it.q)} — <b>${esc(RV_CK[v] || 'non indicato')}</b></li>`; }).join('') + '</ul>').join('');
+  const sez = (g.sezioni || []).slice().sort().map(s => { const st = by('stato', 's' + s).valore, nt = by('nota', 's' + s).testo; return `<h3>${s} · ${esc(rvSezL(s))}</h3><p>${st ? '<b>' + esc(RV_ST[st] || '') + '</b>' : '<i>nessuno stato</i>'}${nt ? '<br>' + esc(nt).replace(/\n/g, '<br>') : ''}</p>`; }).join('');
   return `<!doctype html><html lang="it"><meta charset="utf-8"><title>Restituzione · Giro ${g.n}</title><style>body{font:15px/1.5 Arial,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;color:#222}h1{font-size:20px}h3{font-size:15px;margin:18px 0 4px}</style>
 <h1>Restituzione · ${esc(m.nome || '')}${m.titolo ? ' · ' + esc(m.titolo) : ''}</h1><p>Giro ${g.n} del ${esc(dGMA(g.created_at))} · Sezioni ${esc((g.sezioni || []).join(', '))}</p>
 <p><b>Esito:</b> ${es ? esc(GESITO[es.valore] || '') : 'non indicato'}${es && es.testo ? '<br>' + esc(es.testo).replace(/\n/g, '<br>') : ''}</p><h2>Sezione per sezione</h2>${sez}<h2>Check-list</h2>${ck}</html>`;
@@ -24215,12 +24218,16 @@ const RV_HELP = {
   mod:'Mostra solo ciò che chi ha scritto ha cambiato dall’ultimo giro; il resto si nasconde.',
   word:'Scarica il progetto così com’era in questo giro, in Word. Non cambia nulla nell’app.'
 };
-const RV_CKSEC = id => /^[ao]/.test(id) ? 1 : /^b/.test(id) ? 2 : /^p/.test(id) ? 3 : id === 'v1' ? 4 : 5;
+// 10/12: per il PP del Capo Gruppo (isPPR) la revisione usa le sue Sezioni e le sue 15 voci di check-list (CG_CHK: o, b, p, e, v)
+function rvSezL(n){ return isPPR() ? CG_SEZ_L[n - 1] : PP_SEZ[n - 1]; }
+function rvChk(){ return isPPR() ? CG_CHK : CHK_PP; }
+const RV_CKSEC = id => isPPR() ? ({o:1, b:2, p:3, e:3}[String(id)[0]] || (id === 'v1' ? 4 : 5)) : (/^[ao]/.test(id) ? 1 : /^b/.test(id) ? 2 : /^p/.test(id) ? 3 : id === 'v1' ? 4 : 5);
+window.rvSezL = rvSezL; window.rvChk = rvChk; window.RV_CKSEC = RV_CKSEC;
 async function rvDocHTML(mode){
   await loadLib(LIB_URLS.mammoth, () => !!window.mammoth);
   const blob = await new Promise((res, rej) => { const t = setTimeout(() => { window._docxCapture = null; rej(new Error('tempo scaduto')); }, 40000);
     window._docxCapture = bb => { clearTimeout(t); res(bb); };
-    Promise.resolve(exportPPDocx(mode)).catch(e => { clearTimeout(t); window._docxCapture = null; rej(e); }); });
+    Promise.resolve(isPPR() ? exportCgDocx(mode) : exportPPDocx(mode)).catch(e => { clearTimeout(t); window._docxCapture = null; rej(e); }); });
   return (await window.mammoth.convertToHtml({arrayBuffer: await blob.arrayBuffer()})).value;
 }
 // le «voci» commentabili: titoli di sezione e riga d'etichetta (con le righe vuote che la seguono); Lancio/Sviluppo/Conclusione e le 7 caratteristiche hanno la propria voce
@@ -24368,7 +24375,7 @@ async function rvSync(){
 }
 // elenco dei punti scritti (note), per chi rivede (i propri) e per chi ha scritto il progetto (di tutti)
 function rvRows(){ const d = window._rd, v = window._rv; if(!d) return []; return d.mine ? (window._giroFb[d.g.id] || []) : (v ? Object.values(v.rows) : []); }
-function rvLabelOf(x){ const d = window._rd; const a = d.anchors.find(q => q.key === x.chiave); return a ? a.label : (/^s\d$/.test(x.chiave) ? 'Commento generale · ' + PP_SEZ[+x.chiave[1] - 1] : 'Punto del progetto'); }
+function rvLabelOf(x){ const d = window._rd; const a = d.anchors.find(q => q.key === x.chiave); return a ? a.label : (/^s\d$/.test(x.chiave) ? 'Commento generale · ' + rvSezL(+x.chiave[1]) : 'Punto del progetto'); }
 function rvPoints(){
   const d = window._rd; if(!d) return []; const out = [];
   rvRows().filter(x => x.tipo === 'nota' && x.testo).forEach(x => { out.push({id:x.id, key:x.chiave, sec:rvKeySec(x.chiave), label:rvLabelOf(x), t:x.testo, rec:!!x.recepita, who:d.mine ? (x.autore_nome || 'Revisore') : '', gen:!/^c:/.test(x.chiave), uid:x.user_id}); });
@@ -24383,7 +24390,7 @@ function rvDocNotes(key){
 function rvDocPaint(keepOpen){
   const d = window._rd; if(!d) return; const open = Object.assign({}, d.boxOpen || {}, keepOpen || {}); d.boxOpen = open;
   const art = document.querySelector('#rv-doc .rd-art'); if(!art) return;
-  { const bm = d.g && d.g.meta || {}, bk = String(bm.fascia || bm.branca || '').toUpperCase().charAt(0), BC = {L:['#B8860B','#FFF6D6'], E:['#1B5E42','#EEF5F1'], R:['#B3261E','#FBEBEA']}[bk] || ['#1B5E42','#EEF5F1'], rd = document.getElementById('rv-doc'); if(rd){ rd.style.setProperty('--rd-br', BC[0]); rd.style.setProperty('--rd-brp', BC[1]); } }
+  { const bm = d.g && d.g.meta || {}, bk = String(bm.fascia || bm.branca || '').toUpperCase().charAt(0), BC = {L:['#B8860B','#FFF6D6'], E:['#1B5E42','#EEF5F1'], R:['#B3261E','#FBEBEA'], C:['#2C3E7A','#EEF0FB']}[bk] || ['#1B5E42','#EEF5F1'], rd = document.getElementById('rv-doc'); if(rd){ rd.style.setProperty('--rd-br', BC[0]); rd.style.setProperty('--rd-brp', BC[1]); } }
   const act = document.activeElement, actKey = act && act.getAttribute && act.getAttribute('data-bk'), actVal = act && act.value;
   art.querySelectorAll('.rd-cm,.rd-cmr').forEach(n => n.remove());
   const prev = (!d.mine && window._rv && window._rv.prev) ? window._rv.prev.notes : {};
@@ -24473,15 +24480,15 @@ function rvRender(){
           ${spec.length ? `<div class="rv-t" style="margin:8px 0 3px">I tuoi punti in questa sezione</div>` + spec.map(ptHTML).join('') : '<div class="rv-hp">Per un punto preciso usa il fumetto 💬 accanto al testo.</div>'}</div>`; }
     }
     const cnt = pts.length, rc = pts.filter(p => p.rec).length;
-    return `<div class="rv-sec${isOpen ? ' cur' : ''}"><button type="button" class="rv-sh" onclick="rvSecTog(${s})" aria-expanded="${isOpen}"><span class="rv-dot ${dot(s)}" aria-hidden="true"></span><span class="rv-sn">${s} · ${esc(PP_SEZ[s - 1])}</span><span class="rv-sl">${cnt ? (mine ? rc + '/' + cnt + ' recepiti' : cnt + (cnt === 1 ? ' commento' : ' commenti')) : ''}</span></button>${isOpen ? `<div class="rv-sb">${inner}</div>` : ''}</div>`; }).join('');
+    return `<div class="rv-sec${isOpen ? ' cur' : ''}"><button type="button" class="rv-sh" onclick="rvSecTog(${s})" aria-expanded="${isOpen}"><span class="rv-dot ${dot(s)}" aria-hidden="true"></span><span class="rv-sn">${s} · ${esc(rvSezL(s))}</span><span class="rv-sl">${cnt ? (mine ? rc + '/' + cnt + ' recepiti' : cnt + (cnt === 1 ? ' commento' : ' commenti')) : ''}</span></button>${isOpen ? `<div class="rv-sb">${inner}</div>` : ''}</div>`; }).join('');
   // ── check-list ──
   let ck = '', nSi = 0, nTot = 0;
-  if(rev){ CHK_PP.forEach(gr => { ck += `<div class="rv-cg">${esc(gr.sec)}</div>`; gr.items.forEach(it => { nTot++; const c = v.rows['check|' + it.id] || {}; if(c.valore === 'si') nSi++; const pc = /^prec:(\d+)/.exec(c.testo || '');
+  if(rev){ rvChk().forEach(gr => { ck += `<div class="rv-cg">${esc(gr.sec)}</div>`; gr.items.forEach(it => { nTot++; const c = v.rows['check|' + it.id] || {}; if(c.valore === 'si') nSi++; const pc = /^prec:(\d+)/.exec(c.testo || '');
     ck += `<div class="rv-ci"><div>${esc(it.q)}</div><div class="rv-bs">${Object.keys(RV_CK).map(k => btn(c.valore === k, RV_CK[k], `rvCk('${it.id}','${k}')`, RV_HELP.check)).join('')}</div>${pc ? `<div class="rv-pn">dal giro ${pc[1]}: riconfermalo se la sezione è cambiata</div>` : ''}${c.recepita ? '<span class="rv-rec">✓ recepita da chi ha inviato il giro</span>' : ''}</div>`; }); }); }
   else if(mine){ const by = {}; rows.filter(r => r.tipo === 'check').forEach(r => { (by[r.user_id] = by[r.user_id] || []).push(r); });
-    Object.keys(by).forEach(u => { const L = by[u], nm = (rows.find(r => r.user_id === u) || {}).autore_nome || 'Revisore', si = L.filter(x => x.valore === 'si').length, tot = CHK_PP.reduce((s, gr) => s + gr.items.length, 0);
+    Object.keys(by).forEach(u => { const L = by[u], nm = (rows.find(r => r.user_id === u) || {}).autore_nome || 'Revisore', si = L.filter(x => x.valore === 'si').length, tot = rvChk().reduce((s, gr) => s + gr.items.length, 0);
       nSi += si; nTot = tot; ck += `<div class="rv-cg">${esc(nm)}</div><div class="rv-bar" aria-label="${si} su ${tot}"><span style="width:${Math.round(100 * si / tot)}%"></span></div><div class="rv-pn">${si} su ${tot} con «Sì»${si === tot ? ' — complimenti!' : si >= tot * 0.7 ? ' — ci siamo quasi' : ''}</div>`;
-      CHK_PP.forEach(gr => gr.items.forEach(it => { const x = L.find(y => y.chiave === it.id); if(x && (x.valore === 'parz' || x.valore === 'no')) ck += `<div class="rv-ci"><button type="button" class="rv-ptb" onclick="rvDocGo(${RV_CKSEC(it.id)})"><span class="rv-pl">${esc(it.q)}</span><span class="rv-pw">${esc(RV_CK[x.valore])}</span></button><label class="rv-pr" title="${esc(RV_HELP.rec)}"><input type="checkbox" ${x.recepita ? 'checked' : ''} onchange="rvDocRec('${x.id}',this.checked)">recepita</label></div>`; })); }); }
+      rvChk().forEach(gr => gr.items.forEach(it => { const x = L.find(y => y.chiave === it.id); if(x && (x.valore === 'parz' || x.valore === 'no')) ck += `<div class="rv-ci"><button type="button" class="rv-ptb" onclick="rvDocGo(${RV_CKSEC(it.id)})"><span class="rv-pl">${esc(it.q)}</span><span class="rv-pw">${esc(RV_CK[x.valore])}</span></button><label class="rv-pr" title="${esc(RV_HELP.rec)}"><input type="checkbox" ${x.recepita ? 'checked' : ''} onchange="rvDocRec('${x.id}',this.checked)">recepita</label></div>`; })); }); }
   // ── esiti ──
   let foot = '';
   if(rev && window._rvs[g.archivio_id]){ /* con la revisione unica l'esito è «Approva» nel pannello dei turni */ }
@@ -24565,7 +24572,7 @@ function rpGridPid(p){ try{ const row = (p.chiave.split('|')[2] || '').replace(/
   const sc = cand.map(x => { const st = rpSl(x.name).split('-').filter(w => w.length >= 4).map(w => w.slice(0, 5)); return {id:x.id, n:st.filter(w => rest.indexOf(w) >= 0).length, t:st.length}; }).sort((a, b) => b.n - a.n);
   if(!sc.length || sc[0].n < 1) return ''; if(sc.length > 1 && sc[1].n === sc[0].n) return ''; return sc[0].id; }catch(e){ return ''; } }
 function rpGridAmb(p){ if(!rpIsGrid(p.chiave)) return ''; { const pid = rpGridPid(p); if(pid) return pid[0]; } const m = /sviluppo (personale|comunitario|spirituale)/i.exec(p.txt || '') || /^sviluppo-(personale|comunitario|spirituale)$/.exec((p.chiave.split('|')[2] || '').replace(/#\d+$/, '')); return m ? {personale:'P', comunitario:'C', spirituale:'S'}[m[1].toLowerCase()] : ''; }
-function rpScreens(p){ if(rpIsGrid(p.chiave)){ const g = rpGridAmb(p); return g ? [['1b', g]] : [['1b', 'P'], ['1b', 'C'], ['1b', 'S']]; } if(p.sec !== 1) return []; const h = (p.chiave.split('|')[1] || '');
+function rpScreens(p){ if(isPPR()) return []; /* PP del Capo Gruppo: le sue Sezioni stanno su una pagina sola, si apre la Sezione e basta */ if(rpIsGrid(p.chiave)){ const g = rpGridAmb(p); return g ? [['1b', g]] : [['1b', 'P'], ['1b', 'C'], ['1b', 'S']]; } if(p.sec !== 1) return []; const h = (p.chiave.split('|')[1] || '');
   if(/^(composizione|contesto|adulti|appunti-dal-piano)/.test(h)) return RP_SCR.a; if(/^(osservazione-con|attivit|condizioni|focus|lancio|sviluppo|conclusione)/.test(h)) return RP_SCR.occ; if(/^(priorizzazione|motivazione)/.test(h)) return RP_SCR.d; if(/^(aspetti|analisi|appunti-dalla-programmazione)/.test(h)) return [['1c'], ['1s']]; return RP_SCR.b; }
 window.addEventListener('resize', () => { try{ document.body.classList.toggle('rp-dock-on', !!(window._rp && window._rp.open) && window.innerWidth >= 1100); }catch(e){} });
 window.rpGo = async function(i){ const p = window._rp.pts[i]; if(!p) return; const tk = window._rpGoTk = (window._rpGoTk || 0) + 1, stop = () => tk !== window._rpGoTk;
@@ -24755,7 +24762,7 @@ function rpPaint(keep){
     return `<div class="rv-pt rv-pt-${_ps}${(_ps === 'fatto' || _ps === 'confermato' || p.recepita) ? ' done' : ''}" style="flex-direction:column"><div style="display:flex;width:100%"><button type="button" class="rv-ptb" onclick="rpGo(${p.i})" title="Tocca per andare al punto nel tuo progetto: lì trovi cosa ha scritto chi rivede e puoi rispondere"><span class="rv-ch rv-ch-${_ps}" style="margin:0 6px 2px 0">${esc(_x ? RV_PS[_ps] : (p.recepita ? 'Fatto' : 'Da fare'))}</span><span class="rv-pl">${p.sec ? 'Sezione ' + p.sec + ' › ' : ''}${esc(p.txt)}</span><span class="rv-px">${esc(p.testo)}</span></button></div></div>`; };
   P.sopen = P.sopen || {};
   const secs = Object.keys(bySec).sort().map(s => { const L = bySec[s], nd = L.filter(p => { const x = (window._rvs[CL.ctx.id] || {pun:{}}).pun[p.chiave]; return x ? (x.stato === 'da_fare' || x.stato === 'attesa') : !p.recepita; }).length, op = s in P.sopen ? P.sopen[s] : nd > 0;
-    return `<details class="rp-sec" data-s="${esc(s)}" ${op ? 'open' : ''} ontoggle="window._rp.sopen[this.dataset.s]=this.open"><summary><span>${+s ? s + ' · ' + esc(PP_SEZ[s - 1]) : 'Generale'}</span><span class="rv-pn" style="margin-left:auto">${L.length - nd}/${L.length}</span></summary>` + L.map(item).join('') + '</details>'; }).join('');
+    return `<details class="rp-sec" data-s="${esc(s)}" ${op ? 'open' : ''} ontoggle="window._rp.sopen[this.dataset.s]=this.open"><summary><span>${+s ? s + ' · ' + esc(rvSezL(s)) : 'Generale'}</span><span class="rv-pn" style="margin-left:auto">${L.length - nd}/${L.length}</span></summary>` + L.map(item).join('') + '</details>'; }).join('');
   dk.innerHTML = `<div class="rv-h" style="cursor:default"><b>📝 Revisioni da recepire</b><span>${ok} su ${tot} fatte</span><button type="button" class="rp-x" onclick="rpTog()" aria-label="Chiudi">✕</button></div>
     <div class="rv-body">${rvStBar(CL.ctx.id, true)}<div class="rv-bar" aria-hidden="true"><span style="width:${tot ? Math.round(100 * ok / tot) : 0}%"></span></div><div class="rv-pn">${pend.length ? (pend.length === 1 ? 'Manca 1 punto' : 'Mancano ' + pend.length + ' punti') + (ok ? ' · bel lavoro, continua così' : '') : 'Tutti i punti sono a posto: puoi inviare un nuovo giro.'}</div>
       <div class="rv-hp">Tocca un punto: ti porto nel progetto, dove sotto il punto trovi cosa ha scritto chi rivede. Lì lo sistemi, premi «Ho fatto» e, se serve, scrivi una domanda.</div>${secs}${rpOrphansHTML()}</div>
@@ -24913,7 +24920,7 @@ function ppGiroFbHTML(g){
   if(!rows.length) return '<div class="sh-hint" style="font-size:12px;margin-top:8px">Nessun riscontro in app per ora.</div>';
   const by = {}; rows.forEach(x => { (by[x.user_id] = by[x.user_id] || []).push(x); });
   const rec = x => '';   // 16/11: i punti si segnano «fatti» solo nel progetto (elenco «Revisioni da recepire»), non qui
-  const qOf = id => { let q = id; CHK_PP.forEach(gr => gr.items.forEach(it => { if(it.id === id) q = it.q; })); return q; };
+  const qOf = id => { let q = id; rvChk().forEach(gr => gr.items.forEach(it => { if(it.id === id) q = it.q; })); return q; };
   const daRec = rows.filter(x => !x.recepita && ((x.tipo === 'nota' && x.testo) || (x.tipo === 'stato' && (x.valore === 'rivedere' || x.valore === 'domanda')) || (x.tipo === 'check' && (x.valore === 'parz' || x.valore === 'no')))).length;
   const top = daRec ? `<div style="font-size:12.5px;margin-top:8px"><b>${daRec === 1 ? '1 punto' : daRec + ' punti'} da recepire</b> <span class="sh-hint">(li sistemi nel tuo progetto: apri «📝 Revisioni da recepire», il pulsante in basso)</span></div>` : '<div class="sh-hint" style="font-size:12px;margin-top:8px">Nessun punto da recepire.</div>';
   return top + Object.keys(by).map(u => { const L = by[u], a = L[0], es = L.find(x => x.tipo === 'esito'), rev = a.autore_ruolo === 'revisore';
@@ -24921,7 +24928,7 @@ function ppGiroFbHTML(g){
     const aperti = ck.filter(x => x.valore === 'parz' || x.valore === 'no');
     const sez = [1, 2, 3, 4, 5].map(s => { const st = L.find(x => x.tipo === 'stato' && x.chiave === 's' + s), nt = L.find(x => x.tipo === 'nota' && x.chiave === 's' + s); if(!st && !nt) return '';
       const needs = (st && st.valore !== 'ok' && st.valore !== '') || nt;
-      return `<div style="font-size:12.5px;margin-top:4px"><b>${s} · ${esc(PP_SEZ[s - 1])}</b>${st && st.valore ? ' — ' + esc(RV_ST[st.valore] || '') : ''}${nt && nt.testo ? '<br>' + esc(nt.testo) : ''}${needs ? rec(nt || st) : ''}</div>`; }).join('');
+      return `<div style="font-size:12.5px;margin-top:4px"><b>${s} · ${esc(rvSezL(s))}</b>${st && st.valore ? ' — ' + esc(RV_ST[st.valore] || '') : ''}${nt && nt.testo ? '<br>' + esc(nt.testo) : ''}${needs ? rec(nt || st) : ''}</div>`; }).join('');
     const chiuso = L.some(x => x.tipo === 'stato' && x.chiave === 'chiuso');
     return `<div class="pp-risc" style="margin-top:8px"><div style="font-size:12.5px"><b>${esc(a.autore_nome || 'Revisore')}</b> <span class="sh-hint">(${rev ? 'revisore' : 'in copia'}, in app)</span>${chiuso ? ' · <span class="sh-pill sh-pill-ok">Revisione conclusa</span>' : ''}${es ? ' · <span class="sh-pill ' + (es.valore === 'approva' ? 'sh-pill-ok' : '') + '">' + esc(GESITO[es.valore] || '') + '</span>' : ''}</div>
       ${es && es.testo ? '<div style="font-size:12.5px;margin-top:3px">' + esc(es.testo) + '</div>' : ''}
@@ -25396,7 +25403,12 @@ const cgAgTesto = a => { const n = a && a.v !== '' && a.v != null ? Number(a.v) 
 function cgAgCerca(iid){ const c = cg2(); for(const o of (c.obiettivi || [])){ const i = (o.idr || []).find(z => z.id === iid); if(i) return {o, i}; } return null; }
 // {v, n, tot, ok, diff} se il numero si può leggere; altrimenti null
 function cgAgLeggi(i){
-  const a = i && i.ag; if(!a || !a.id || CGCDU.st !== 'ok' || !window.numAgRaw) return null;
+  const a = i && i.ag; if(!a) return null;
+  // copia congelata di un giro: il numero è quello fotografato al momento dell'invio (il revisore non legge il Piano)
+  const fo = cgFotoCopia(); const r0 = fo ? ((fo.ag || {})[i.id] || null) : undefined;
+  if(!a.id) return null;
+  if(fo){ if(!r0) return null; const t0 = Number(a.v); if(r0.v == null || !isFinite(t0) || a.v === '') return Object.assign({}, r0, {ok:null, diff:null}); const ok0 = a.op === 'le' ? r0.v <= t0 : a.op === 'eq' ? r0.v === t0 : r0.v >= t0; return Object.assign({}, r0, {ok:ok0, diff:Math.abs(r0.v - t0)}); }
+  if(CGCDU.st !== 'ok' || !window.numAgRaw) return null;
   const r = window.numAgRaw(a.id, window.numCarte(CGCDU.carte)); if(!r) return null;
   const t = Number(a.v); if(r.v == null || !isFinite(t) || a.v === '') return Object.assign({}, r, {ok:null, diff:null});
   const ok = a.op === 'le' ? r.v <= t : a.op === 'eq' ? r.v === t : r.v >= t;
@@ -26149,10 +26161,9 @@ function cgIterHTML(){
       <div style="margin-top:10px;font-size:12.5px;line-height:1.5"><b>Avvisa il Commissario di Sezione</b> che il progetto è pronto per la sua lettura, prima di mandarlo al Tutor e all’ICdF:
         <input class="cl-in" type="email" style="margin-top:6px;max-width:360px" placeholder="email del Commissario di Sezione" aria-label="Email del Commissario di Sezione" value="${esc(m.cdsMail || '')}" oninput="cgCdsMail(this.value)">
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn-ghost" onclick="cgAvvisa('mail')">✉ Scrivigli una mail</button><button type="button" class="btn-ghost" onclick="cgAvvisa('wa')">💬 Scrivigli su WhatsApp</button></div></div></div>`
-    + iterStep('prima', 4, 'Primo invio · Sezioni 1–3', 'Quando il Progetto è scritto fino alla Sezione 3 (anche solo abbozzata) mandi la mail per la verifica, prima della realizzazione. <b>A:</b> Tutor della Sperimentazione. <b>CC:</b> Commissario di Sezione e ICdF (Responsabile del tuo Centro di Formazione). <b>Oggetto:</b> Invio Progetto Personale - Nome Cognome - Sezione. <b>Allegato:</b> la Scheda compilata (Word o PDF). Se il Tutor è anche l’ICdF, o non hai un Tutor, scrivi solo all’ICdF.', btn('Prepara la mail del primo invio', "ppMailOpen('prima')", 1), 'inviato')
-    + iterStep('finale', 5, 'Invio finale · Sezioni 1–5', 'Una volta approvata la prima parte rimandi il progetto completo con la Sezione 4 realizzata (qui includiamo anche la Sezione 5). Stessi destinatari del primo invio.', btn('Prepara la mail dell’invio finale', "ppMailOpen('completo')", 1), 'inviato')
+    + ppBloccoHTML(1)
+    + ppBloccoHTML(2)
     + iterStep('appr', 6, 'Approvazione finale', 'L’approvazione del Progetto Personale completa questa tappa formativa e viene registrata negli archivi associativi tramite il Settore Risorse Adulte.', '', 'approvato')
-    + `<div class="sh-card2" style="margin-bottom:10px"><div class="sub" style="font-size:12.5px;color:#3D3D38">L’invio con copia congelata e la revisione dentro l’app, come per il Progetto Personale da Capo Unità, arrivano in un prossimo aggiornamento. Per ora spedisci la mail con il Word allegato e segna tu le date.</div></div>`
     + `<details class="sh-card2"><summary style="cursor:pointer;font-weight:800">I Responsabili dei Centri di Formazione (ICdF) per area</summary><ul style="margin:8px 0 0 18px;padding:0;font-size:12.5px;line-height:1.6">${RCDF_AREE.map(x => '<li>' + esc(x[1]) + ': <a href="mailto:' + esc(x[2]) + '">' + esc(x[2]) + '</a></li>').join('')}</ul></details>`;
 }
 // ── Appendice «Il Gruppo in numeri» (6/12): gli stessi calcoli della pagina «Numeri del Gruppo», per Minima Entità, in forma da leggere su carta ──
@@ -26218,19 +26229,32 @@ function cgChartAlt(sp){
   const f = v => v == null ? 'nessun dato' : String(Math.round(v * 10) / 10).replace('.', ',');
   return sp.titolo + '. ' + sp.cats.map((c, i) => c + ': ' + sp.serie.map(x => x.nome + ' ' + f(x.vals[i])).join(', ')).join('; ') + '.';
 }
-function cgNumAppendice(){
-  if(CGCDU.st !== 'ok' || !CGCDU.carte.length || !window.numTutti) return [];
-  const cur = window.numCarte(CGCDU.carte), prev = window.numCarte(CGCDU.prev || []), pg = CGCDU.prevG, tab = window.numTutti(cur, prev), sem = window.numSemaforo(cur, prev);
-  if(!tab.length) return [];
-  const BN = {L:'Branco', E:'Reparto', R:'Compagnia'}, uN = u => (BN[u.b] ? BN[u.b] + ' ' : '') + window.numUShort(u.n, u.b);
+// 10/12: «fotografia» dei numeri del Gruppo. Il Word dell'appendice si calcola dalle Carte del Piano, che chi rivede non può leggere e che cambiano da un giorno all'altro.
+// Al momento dell'invio (ppGiroCongela) si salvano nella copia solo i risultati già calcolati (numeri per Unità, segnali, grafici, numeri degli Indicatori): niente nomi di ragazzi e ragazze, niente testi delle Carte.
+// Dentro la copia di un giro il Word legge sempre da qui.
+const BN_NUM = {L:'Branco', E:'Reparto', R:'Compagnia'};
+function cgFotoCopia(){ try{ if(window.BRO && window.BRO.giro){ const f = (cg2() || {}).foto; return f && f.v === 1 ? f : null; } }catch(e){} return null; }
+function cgNumFotoBuild(){
+  if(CGCDU.st !== 'ok' || !window.numTutti) return null;
+  const cur = window.numCarte(CGCDU.carte), prev = window.numCarte(CGCDU.prev || []), pg = CGCDU.prevG;
+  const tab = cur.length ? window.numTutti(cur, prev) : [], sem = cur.length ? window.numSemaforo(cur, prev) : {};
+  let GR = []; try{ GR = cur.length && window.numGrafici ? window.numGrafici(cur, prev, c => (BN_NUM[c.autore_branca] ? BN_NUM[c.autore_branca] + ' ' : '') + window.numUShort(String(c.data.unita || c.autore_nome || ''), c.autore_branca || '')) : []; }catch(e){ GR = []; }
+  const ag = {}; (cg2().obiettivi || []).forEach(o => (o.idr || []).forEach(i => { if(i.ag && i.ag.id){ const r = cgAgLeggi(i); if(r) ag[i.id] = {v:r.v, n:r.n, tot:r.tot}; } }));
+  return JSON.parse(JSON.stringify({v:1, at:todayIso(), n:cur.length, fonte:cgNumFonte(), pg:!!pg, prevEt:pg ? (window.giEtichetta ? window.giEtichetta(pg, CGCDU.giriL || []) : 'Ascolto precedente') : '', tab, sem, GR, ag}));
+}
+function cgNumAppendice(F){
+  F = F || cgFotoCopia() || cgNumFotoBuild();
+  if(!F || !F.n || !(F.tab || []).length) return [];
+  const tab = F.tab, sem = F.sem || {}, pg = F.pg, GR0 = F.GR || [];
+  const BN = BN_NUM, uN = u => (BN[u.b] ? BN[u.b] + ' ' : '') + window.numUShort(u.n, u.b);
   const wp = pg ? 1750 : 0, w = pg ? [2650, CW - 2650 - 1450 - wp, 1450, wp] : [2850, CW - 2850 - 1450, 1450];
   const ch = [dH2('Appendice — Il Gruppo in numeri')];
-  ch.push(dPara(cgNumFonte() + '. ' + cur.length + (cur.length === 1 ? ' Unità ha consegnato' : ' Unità hanno consegnato') + ' la Carta.' + (pg ? ' Confronto con l’' + (window.giEtichetta ? window.giEtichetta(pg, CGCDU.giriL || []) : 'Ascolto precedente') + ', solo sulle Unità che hanno il dato in entrambi gli anni.' : ''), {size:18, after:60}));
+  ch.push(dPara(F.fonte + '. ' + F.n + (F.n === 1 ? ' Unità ha consegnato' : ' Unità hanno consegnato') + ' la Carta.' + (pg ? ' Confronto con l’' + F.prevEt + ', solo sulle Unità che hanno il dato in entrambi gli anni.' : ''), {size:18, after:60}));
   ch.push(dNote('Sono numeri delle Unità, non giudizi: ↑ in più, ↓ in meno, = uguale. Nessun nome di ragazzi e ragazze. I livelli osservati si leggono per Unità: non si fa una media del Gruppo, perché Lupetti e Lupette, Esploratori ed Esploratrici e Rover non sono confrontabili.'));
   // grafici: sostituiscono le righe della tabella che mostrano gli stessi numeri
   let gone = new Set();
   try{
-    const D = window.docx, GR = window.numGrafici ? window.numGrafici(cur, prev, c => (BN[c.autore_branca] ? BN[c.autore_branca] + ' ' : '') + window.numUShort(String(c.data.unita || c.autore_nome || ''), c.autore_branca || '')) : [];
+    const D = window.docx, GR = GR0;
     if(GR.length && D && D.ImageRun){
       const gch = [dH3('In sintesi, con i grafici')]; const pxw = 640;
       GR.forEach(sp => { const im = cgChartPNG(sp); const hh = Math.round(pxw * im.h / im.w);
@@ -26271,10 +26295,14 @@ async function exportCgDocx2(mode){
   const fin = S45 && (mode ? mode === 'completo' : haS45());
   const dmy = iso => /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '—';
   const hdr = (h, w) => dCell(dPara(h, {size:17, bold:true, color:ONG, after:0}), {w:w, fill:GREEN, border:GREEN});
-  let sn = ''; try{ sn = await cgNumPronti(); }catch(e){ sn = 'err'; }
+  // dentro la copia congelata di un giro i numeri sono quelli fotografati all'invio (cgFotoCopia); altrimenti si leggono dal Piano di oggi
+  let sn = ''; const FOTO = cgFotoCopia();
+  if(window.BRO && window.BRO.giro){ sn = FOTO ? 'ok' : 'nofoto'; }
+  else { try{ sn = await cgNumPronti(); }catch(e){ sn = 'err'; } }
+  const FW = FOTO || (sn === 'ok' ? cgNumFotoBuild() : null);
   // riga «numero del Gruppo» per un Indicatore agganciato: i numeri del Word sono una fotografia, per questo c'è la data
   const agW = i => { try{ if(!i.ag || !i.ag.id) return ''; const t = cgAgTesto(i.ag), r = sn === 'ok' ? cgAgLeggi(i) : null; const pre = t && i.testo !== i.ag.auto ? 'numero del Gruppo: ' + t : '';
-    const ora = r && r.v != null ? 'numero del Gruppo al ' + todayIso().replace(/-/g, '/') + ': ' + r.v + (r.ok ? ', raggiunto' : '') : ''; const x = [pre, pre && ora ? ora.replace(/^numero del Gruppo /, '') : ora].filter(Boolean).join('; '); return x ? ' [' + x + ']' : ''; }catch(e){ return ''; } };
+    const ora = r && r.v != null ? 'numero del Gruppo al ' + (FW && FW.at || todayIso()).replace(/-/g, '/') + ': ' + r.v + (r.ok ? ', raggiunto' : '') : ''; const x = [pre, pre && ora ? ora.replace(/^numero del Gruppo /, '') : ora].filter(Boolean).join('; '); return x ? ' [' + x + ']' : ''; }catch(e){ return ''; } };
   const ch = [];
   // 8/12: intestazione = «Progetto Personale. Nome Cognome - Capo Gruppo [Gruppo N], Sezione di X» (monogruppo: niente indicazione); sottotitolo con la data senza «Generato il»
   const gOra = String(pp.gruppo || '').trim(), gTxt = !gOra || gOra === 'unico' ? '' : /^\d+$/.test(gOra) ? ' del Gruppo ' + gOra : ' · ' + plain(gOra);
@@ -26366,7 +26394,7 @@ async function exportCgDocx2(mode){
       ch.push(dTable(rows, w3, true)); });
     if(T_((c.valutazione || {}).complessiva)){ ch.push(dPara('Valutazione complessiva scritta in precedenza', {size:18, bold:true, before:100, after:40, keepNext:true})); ch.push(...dMulti(c.valutazione.complessiva)); }
   }
-  { try{ if(sn === 'ok') ch.push(...cgNumAppendice()); }catch(e){ sn = 'err'; }
+  { try{ if(sn === 'ok') ch.push(...cgNumAppendice(FW)); }catch(e){ sn = 'err'; }
     if(sn === 'err' || sn === 'nosql' || sn === 'noaccesso') showToast('Non riesco a leggere i numeri del Gruppo: il Word esce senza l’appendice.'); }
   try{ await dSave(dDocument(ch, intest), `Scheda_PdG_${((pp.nome || 'Capo_Gruppo') + '').replace(/[^\w]+/g, '_')}_${fin ? 'PP_completo' : 'PP_consegna1'}_${todayIso()}.docx`); }
   catch(e){ showToast('Errore nella creazione del .docx: ' + e.message); }
