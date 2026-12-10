@@ -76,6 +76,6 @@ ok(op.ctx === 'c2' && op.usc === 'v1', 'un clic su un evento di un altro ciclo l
 await ev(() => shCal()); await sleep(1500); await ev(() => window.scrollTo(0, 300));
 await ev(() => shGoCycle('c1')); await sleep(6000);
 await ev(() => { document.querySelectorAll('#g-modal .ppb-c').forEach(c => { c.checked = true; }); if(document.querySelector('#g-modal.show .ppb-ask')) _ppbLater(); }); await sleep(2500);
-const ld = await ev(() => ({ctx:CL.ctx && CL.ctx.id, dash:document.getElementById('panel-dash').classList.contains('active'), y:Math.round(scrollY)}));
+let ld = null; for (let k = 0; k < 20; k++) { ld = await ev(() => ({ctx:CL.ctx && CL.ctx.id, dash:document.getElementById('panel-dash').classList.contains('active'), y:Math.round(scrollY)})); if (ld.ctx === 'c1' && ld.dash && ld.y === 0) break; await sleep(750); }   // sotto carico il cambio ciclo può finire dopo i 6 s
 ok(ld.ctx === 'c1' && ld.dash && ld.y === 0, 'cambio ciclo: Dashboard, in cima (' + JSON.stringify(ld) + ')');
 process.exit(summary() ? 1 : 0);

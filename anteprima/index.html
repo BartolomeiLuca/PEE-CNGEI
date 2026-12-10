@@ -1573,7 +1573,7 @@ details.usc-mpd:not([open])>summary{margin-bottom:0}
 #rv-doc h1,#rv-doc h2,#rv-doc h3{line-height:1.3}#rv-doc h2{font-size:19px;margin:30px 0 8px;padding-bottom:5px;border-bottom:2px solid #1b5e42;color:#1b5e42}#rv-doc h3{font-size:15px;margin:20px 0 6px}
 #rv-doc table{border-collapse:collapse;width:100%;margin:8px 0;font-size:13.5px}#rv-doc td,#rv-doc th{border:1px solid #d8d8d0;padding:6px 8px;vertical-align:top;position:relative}#rv-doc p{margin:6px 0}
 .rd-cb{position:absolute;left:-36px;top:3px;width:28px;height:28px;border:1px solid #c9c9c0;border-radius:50%;background:#fff;font-size:13px;line-height:1;padding:0;cursor:pointer;opacity:.55}.rd-cb:hover,.rd-cb:focus-visible,.rd-cb.on{opacity:1}.rd-cb.on{background:#fff3c4;border-color:#c9a400}
-h3 .rd-cb,h2 .rd-cb{left:-36px;top:-2px}#rv-doc h3,#rv-doc h2{position:relative}
+h3 .rd-cb,h2 .rd-cb,p.rd-sc .rd-cb{left:-36px;top:-2px}#rv-doc h3,#rv-doc h2,#rv-doc p.rd-sc{position:relative}
 .rd-cm{background:#fff8d6;border:1px solid #e6d27a;border-radius:8px;padding:7px 10px;margin:4px 0 8px;font-size:13px}.rd-cm textarea{width:100%;box-sizing:border-box;min-height:54px;padding:7px 9px;border:1px solid #c9c9c0;border-radius:7px;font:13px Montserrat,Arial,sans-serif}.rd-cm .rd-a{font-weight:700;font-size:12px}.rd-cm label{display:inline-flex;gap:5px;align-items:center;font-size:12px;margin-top:4px}
 #rv-doc td.rd-cmc{background:#fff8d6;padding:0 6px}
 @media(max-width:767px){#rv-doc .rd-art{margin:8px;padding:18px 12px 24px 40px}.rd-cb{left:-34px}}
@@ -9191,7 +9191,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612101203'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612102015'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -14499,7 +14499,8 @@ function dLinkRuns(text, o={}){
 }
 function dPara(content, o={}){
   const D = dxLib();
-  const kids = Array.isArray(content) ? content : dLinkRuns(content, o);
+  let kids = Array.isArray(content) ? content : dLinkRuns(content, o);
+  if(o.bm){ try{ kids = [new D.Bookmark({id:String(o.bm), children:[]})].concat(kids); }catch(e){} }   // segnalibro invisibile con l'id del dato: serve a chi rivede per ritrovare la voce anche se cambia l'ordine
   const p = {
     children: kids,
     spacing: {before:o.before||0, after: o.after===undefined?100:o.after, line: o.line||300},
@@ -24178,8 +24179,12 @@ function rvDockPos(){ rvDocTop(); const dk = document.getElementById('rv-dock');
   dk.style.top = document.getElementById('rv-doc') ? 'var(--gbh,' + Math.max(0, Math.round(t)) + 'px)' : Math.max(0, Math.round(t)) + 'px'; }  /* come doc e indice: segue --gbh, così se la barra cambia altezza dopo il caricamento non resta uno spazio scoperto sopra il pannello */
 function rvDocTop(){ const e = document.getElementById('rv-doc'), b = document.getElementById('giro-bar'), n = document.getElementById('rv-nav'); if(e && b){ const r = b.getBoundingClientRect(), tp = 'var(--gbh,' + Math.max(0, Math.round(r.bottom)) + 'px)'; e.style.top = tp; if(n) n.style.top = tp; } }  /* segue --gbh: se la barra cambia altezza (font, a capo) il pannello non resta sfasato */
 window.rvDockToggle = function(){ const dk = document.getElementById('rv-dock'); if(dk) dk.classList.toggle('open'); };
+// Turno: quando tocca a chi ha scritto il progetto, chi rivede può leggere e scrivere nella chat dei punti, non cambiare note, stati, check-list ed esiti (come il compilatore quando tocca al revisore)
+function rvWaitC(){ try{ const d = window._rd, v = window._rv; return !!(d && v && !d.mine && d.g && d.g.archivio_id && rvRevAttesa(d.g.archivio_id)); }catch(e){ return false; } }
+window.rvWaitC = rvWaitC; window.rvStLoad = rvStLoad; window.rvRender = rvRender; window.rvDocPaint = rvDocPaint;
 window.rvPut = async function(tipo, chiave, valore, testo, noRender){
   const v = window._rv; if(!v || !rvOk()) return;
+  if(rvWaitC()){ showToast('Tocca a chi ha scritto il progetto: potrai scrivere di nuovo quando ti restituisce il turno'); try{ rvRender(); rvDocPaint(); }catch(e){} return; }
   const k = tipo + '|' + chiave, cur = v.rows[k];
   try{
     if(cur && !valore && !testo){ const q = await CL.sb.from('pee_giri_rev').delete().eq('id', cur.id); if(q.error) throw q.error; delete v.rows[k]; }
@@ -24235,18 +24240,22 @@ async function rvDocHTML(mode){
 const RV_NOCOM = /^(Percorso sviluppato:|Altri percorsi)/i;
 function rvAnchors(root){
   const out = []; let sec = 0, h3 = '', seen = {}, cur = null, tab = null, amb = '', alleg = false;
-  const mk = (el, slugLab, label, kind) => { const k0 = 'c:' + sec + '|' + RD.slug(h3) + '|' + RD.slug(slugLab); seen[k0] = (seen[k0] || 0) + 1;
-    const a = {el, end:el, key:(k0 + (seen[k0] > 1 ? '#' + seen[k0] : '')).slice(0, 160), kind, sec:(alleg ? 1 : sec), hsec:sec, label:(kind === 'h3' ? label : (h3 ? h3 + ' › ' : (amb && !/^sviluppo /i.test(label) ? 'Sviluppo ' + amb + ' › ' : '')) + label)}; out.push(a); return a; };
-  Array.from(root.querySelectorAll('h2,h3,tr')).forEach(el => {
+  // PP del Capo Gruppo: il Word porta segnalibri «pee_…» con l'id del dato (Obiettivo, attività, azione, verifica, Indicatore). Una voce che ha il suo id si trova anche se cambia l'ordine: la chiave usa l'id, non il numero d'ordine
+  let scope = '', scopeLab = '', scopeTab = null, scopeOpen = false;
+  const bmOf = el => { const a = el && el.querySelector ? el.querySelector('a[id^="pee_"]') : null; return a ? a.id.replace(/^pee_/, '') : ''; };
+  const mk = (el, slugLab, label, kind, own) => { const base = 'c:' + sec + '|' + RD.slug(h3) + '|', k0 = own ? base + '@' + own : (scope ? base + '@' + scope + '~' + RD.slug(slugLab) : base + RD.slug(slugLab)); seen[k0] = (seen[k0] || 0) + 1;
+    const a = {el, end:el, key:(k0 + (seen[k0] > 1 ? '#' + seen[k0] : '')).slice(0, 160), kind, sec:(alleg ? 1 : sec), hsec:sec, label:(kind === 'h3' ? label : (h3 ? h3 + ' › ' : (amb && !/^sviluppo /i.test(label) ? 'Sviluppo ' + amb + ' › ' : '')) + (scope && !own && scopeLab ? scopeLab + ' › ' : '') + label)}; out.push(a); return a; };
+  Array.from(root.querySelectorAll('h2,h3,tr,p')).forEach(el => {
+    if(el.tagName === 'P'){ if(el.closest('td,th')) return; const b = bmOf(el); if(!b) return; const tx0 = (el.textContent || '').replace(/💬/g, '').trim(); scope = b; scopeLab = tx0; scopeTab = null; scopeOpen = true; cur = null; el.classList.add('rd-sc'); mk(el, tx0, tx0, 'h3', b); return; }
     const tx = (el.textContent || '').replace(/💬/g, '').trim();
-    if(el.tagName === 'H2'){ const m = /Sezione\s+(\d)/i.exec(tx); sec = m ? +m[1] : sec; alleg = !m && /^Allegato\s*1\b/i.test(tx); h3 = ''; amb = ''; cur = null; return; }
-    if(el.tagName === 'H3'){ h3 = tx; amb = ''; cur = null; if(/^(Percorso|Attivit)/i.test(tx)) el.classList.add('rd-key'); if(!RV_NOCOM.test(tx)) mk(el, tx, tx, 'h3'); return; }
-    const t = el.closest('table'); if(t !== tab){ tab = t; cur = null; }
+    if(el.tagName === 'H2'){ const m = /Sezione\s+(\d)/i.exec(tx); sec = m ? +m[1] : sec; alleg = !m && /^Allegato\s*1\b/i.test(tx); h3 = ''; amb = ''; cur = null; scope = ''; scopeOpen = false; return; }
+    if(el.tagName === 'H3'){ h3 = tx; amb = ''; cur = null; scope = ''; scopeOpen = false; if(/^(Percorso|Attivit)/i.test(tx)) el.classList.add('rd-key'); if(!RV_NOCOM.test(tx)) mk(el, tx, tx, 'h3'); return; }
+    const t = el.closest('table'); if(t !== tab){ tab = t; cur = null; if(scopeOpen){ scopeTab = t; scopeOpen = false; } else if(scope && scopeTab !== t){ scope = ''; scopeLab = ''; } }
     const cells = el.cells; if(!cells || !cells.length) return;
     let lab = (cells[0].textContent || '').replace(/💬/g, '').trim(); if(lab === '—' || lab === '-') lab = '';
     const ma = /^sviluppo\s+(personale|comunitario|spirituale)$/i.exec(lab); if(ma) amb = ma[1].toLowerCase();
     if(lab && RV_NOCOM.test(lab)){ cur = null; return; }
-    if(lab){ cur = mk(el, lab, lab, 'row'); cur.base = lab; cur.grp = cur; return; }
+    if(lab){ const rb = bmOf(cells[0]); if(rb && /^ob_/.test(rb)){ scope = rb; scopeLab = lab; scopeTab = t; scopeOpen = false; } cur = mk(el, lab, lab, 'row', rb); cur.base = lab; cur.grp = cur; return; }
     const c1 = cells[1] || cells[0], st = c1.querySelector('strong'), m = st && /^([^:]{1,40}):/.exec((st.textContent || '').trim());
     if(m && cur && (c1.textContent || '').trim().indexOf(m[1]) === 0){ const base = cur.base; const a = mk(el, base + ' ' + m[1], base + ' › ' + m[1].trim(), 'row'); a.base = base; a.sub = true; a.grp = cur.grp; cur = a; return; }
     if(cur){ cur.end = el; }
@@ -24256,7 +24265,7 @@ function rvAnchors(root){
     rows.forEach((x, i) => { if(i < rows.length - 1) x.classList.add('rd-nb'); }); if(!a.sub){ gi++; } rows.forEach(x => x.classList.add(gi % 2 ? 'rd-ga' : 'rd-gb')); });
   return out;
 }
-function rvBlockText(a){ let t = ''; if(a.kind === 'h3'){ t = a.el.textContent; let n = a.el.nextElementSibling; while(n && !/^(H2|H3|TABLE)$/.test(n.tagName)){ t += ' ' + n.textContent; n = n.nextElementSibling; } }
+function rvBlockText(a){ let t = ''; if(a.kind === 'h3'){ t = a.el.textContent; let n = a.el.nextElementSibling; while(n && !/^(H2|H3|TABLE)$/.test(n.tagName) && !n.classList.contains('rd-sc')){ t += ' ' + n.textContent; n = n.nextElementSibling; } }
   else { let r = a.el; for(;;){ t += ' ' + r.textContent; if(r === a.end) break; r = r.nextElementSibling; if(!r) break; } }
   return t.replace(/💬/g, '').replace(/\s+/g, ' ').trim(); }
 function rvPrevHTML(id){
@@ -24275,13 +24284,14 @@ async function rvDocDiff(){
   const d = window._rd; if(!d || !d.prevG) return;
   try{
     const html = await rvPrevHTML(d.prevG.id); if(!html) return;
-    const root = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html').body, pa = rvAnchors(root), pm = {}; pa.forEach(a => { pm[a.key] = rvBlockText(a); });
+    const root = new DOMParser().parseFromString('<body>' + html + '</body>', 'text/html').body, pa = rvAnchors(root), pm = {}, nz = (an, t) => an.key.indexOf('@') >= 0 ? t.replace(/\b(Priorità|Attività|Azione|Indicatore)\s+\d+\b/g, '$1') : t;   /* voci con id: il numero d'ordine («Priorità 2», «Attività 3») cambia se si riordina, il contenuto no */
+    pa.forEach(a => { pm[a.key] = nz(a, rvBlockText(a)); });
     // il confronto tra giri usa la sezione «vera» del Word (hsec): la griglia dell'Allegato 1 conta come sezione 1 solo per mostrare le richieste, non per sapere cosa c'era nel giro precedente
-    const prevSec = new Set(pa.map(a => a.hsec)), diff = {}; d.anchors.forEach(a => { if(a.sec < 1 || !prevSec.has(a.hsec)) return; const p = pm[a.key]; if(p === undefined) diff[a.key] = 'new'; else if(p !== rvBlockText(a)) diff[a.key] = 'mod'; });
+    const prevSec = new Set(pa.map(a => a.hsec)), diff = {}; d.anchors.forEach(a => { if(a.sec < 1 || !prevSec.has(a.hsec)) return; const p = pm[a.key]; if(p === undefined) diff[a.key] = 'new'; else if(p !== nz(a, rvBlockText(a))) diff[a.key] = 'mod'; });
     d.diff = diff; d.pm = pm;
     d.anchors.forEach(a => { const k = diff[a.key]; if(!k) return; let r = a.el; for(;;){ if(r.tagName === 'TR'){ r.classList.add('rd-ch', k === 'new' ? 'rd-new' : 'rd-mod'); } if(r === a.end) break; r = r.nextElementSibling; if(!r) break; }
-      if(a.kind === 'h3'){ a.el.classList.add('rd-ch', k === 'new' ? 'rd-new' : 'rd-mod'); let n = a.el.nextElementSibling; while(n && !/^(H2|H3|TABLE)$/.test(n.tagName)){ n.classList.add('rd-b', 'rd-ch'); n = n.nextElementSibling; } } });
-    d.anchors.forEach(a => { if(a.kind === 'h3' && !diff[a.key]){ let n = a.el.nextElementSibling; while(n && !/^(H2|H3|TABLE)$/.test(n.tagName)){ n.classList.add('rd-b'); n = n.nextElementSibling; } } });
+      if(a.kind === 'h3'){ a.el.classList.add('rd-ch', k === 'new' ? 'rd-new' : 'rd-mod'); let n = a.el.nextElementSibling; while(n && !/^(H2|H3|TABLE)$/.test(n.tagName) && !n.classList.contains('rd-sc')){ n.classList.add('rd-b', 'rd-ch'); n = n.nextElementSibling; } } });
+    d.anchors.forEach(a => { if(a.kind === 'h3' && !diff[a.key]){ let n = a.el.nextElementSibling; while(n && !/^(H2|H3|TABLE)$/.test(n.tagName) && !n.classList.contains('rd-sc')){ n.classList.add('rd-b'); n = n.nextElementSibling; } } });
     const art = document.querySelector('#rv-doc .rd-art'); if(art){ art.querySelectorAll('table').forEach(t => { if(t.querySelector('tr.rd-ch')) t.classList.add('rd-ch'); });
       let h2 = null, h3 = null; Array.from(art.querySelectorAll('h2,h3,tr.rd-ch')).forEach(el => { if(el.tagName === 'H2'){ h2 = el; h3 = null; } else if(el.tagName === 'H3'){ h3 = el; } else { if(h2) h2.classList.add('rd-chp'); if(h3) h3.classList.add('rd-chp'); } }); }
     rvTgBar(); rvRender(); rvDocPaint(); rvNavBuild();
@@ -24402,7 +24412,7 @@ function rvDocPaint(keepOpen){
     if(P) h += `<div class="rd-pv">Giro ${esc(String(window._rv.prev.g.n))}: ${esc(P.testo)} <span class="rv-rec">${P.recepita ? '✓ recepita' : 'non ancora recepita'}</span></div>`;
     if(d.mine) h += L.map(n => `<div class="rd-n"><span class="rd-a">${esc(n.a)}</span><br>${esc(n.t).replace(/\n/g, '<br>')}<br>${rvHas(d.g.archivio_id, a.key) ? '' : `<label title="${esc(RV_HELP.rec)}"><input type="checkbox" ${n.rec ? 'checked' : ''} onchange="rvDocRec('${n.id}',this.checked)">recepita</label>`}${rvStHTML(d.g.archivio_id, a.key, true)}${rvThrHTML(a.key, n.uid)}</div>`).join('');
     else if(rvHas(d.g.archivio_id, a.key) && L[0] && L[0].t){ const n = L[0]; h += `<div class="rd-n rd-fix"><span class="rd-a">${rvRevAttesa(d.g.archivio_id) ? 'Tu · richiesta inviata' : 'Tu · richiesta (bozza, non ancora inviata)'}</span><br>${esc(n.t).replace(/\n/g, '<br>')}</div>${(!rvRevAttesa(d.g.archivio_id) && (window._rvs[d.g.archivio_id].pun[a.key] || {}).stato === 'da_fare') ? `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocRitira('${esc(a.key)}',${a.sec},this)">Ritira</button></div>` : ''}${n.rec ? '<span class="rv-rec">✓ Recepita da chi ha inviato il giro</span>' : ''}${rvStHTML(d.g.archivio_id, a.key, false)}${rvThrHTML(a.key, CL.user.id)}`; }
-    else { const n = L[0] || {t:'', rec:false}; h += `<textarea maxlength="2000" data-nort data-bk="${esc(a.key)}" aria-label="Commento" ${(window._rv && window._rv.ruolo === 'revisore' && rvRevAttesa(d.g.archivio_id)) ? 'readonly title="Tocca al compilatore: puoi scrivere di nuovo quando ti restituisce il progetto"' : ''} placeholder="${(window._rv && window._rv.ruolo === 'revisore') ? (rvRevAttesa(d.g.archivio_id) ? 'Tocca al compilatore' : 'Cosa va rivisto, o la tua domanda') : 'Un suggerimento'}" >${esc(n.t)}</textarea>${(window._rv && window._rv.ruolo === 'revisore' && !rvRevAttesa(d.g.archivio_id)) ? `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Aggiungi richiesta</button></div><div class="rv-hp">Resta una bozza tua finché non premi «Invia le richieste di revisione».</div>` : `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Salva</button></div>`}${rvHas(d.g.archivio_id, a.key) ? '' : (n.rec ? '<span class="rv-rec">✓ Recepita da chi ha inviato il giro</span>' : '')}${rvStHTML(d.g.archivio_id, a.key, false)}${rvThrHTML(a.key, CL.user.id)}`; }
+    else { const n = L[0] || {t:'', rec:false}; h += `<textarea maxlength="2000" data-nort data-bk="${esc(a.key)}" aria-label="Commento" ${rvWaitC() ? 'readonly title="Tocca a chi ha scritto il progetto: puoi scrivere di nuovo quando ti restituisce il turno"' : ''} placeholder="${rvWaitC() ? 'Tocca a chi ha scritto il progetto' : (window._rv && window._rv.ruolo === 'revisore') ? 'Cosa va rivisto, o la tua domanda' : 'Un suggerimento'}" >${esc(n.t)}</textarea>${rvWaitC() ? '<div class="rv-hp">Tocca a chi ha scritto il progetto: qui puoi solo leggere. Per parlare dei punti usa la chat.</div>' : (window._rv && window._rv.ruolo === 'revisore') ? `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Aggiungi richiesta</button></div><div class="rv-hp">Resta una bozza tua finché non premi «Invia le richieste di revisione».</div>` : `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Salva</button></div>`}${rvHas(d.g.archivio_id, a.key) ? '' : (n.rec ? '<span class="rv-rec">✓ Recepita da chi ha inviato il giro</span>' : '')}${rvStHTML(d.g.archivio_id, a.key, false)}${rvThrHTML(a.key, CL.user.id)}`; }
     box.innerHTML = h;
     const wide = Math.max.apply(null, Array.from(a.el.closest('table') ? a.el.closest('table').rows : []).map(r => Array.from(r.cells).reduce((s, c) => s + (c.colSpan || 1), 0)).concat([1]));
     if(a.kind === 'row'){ const tr = document.createElement('tr'); tr.className = 'rd-cmr'; const td = document.createElement('td'); td.colSpan = wide; td.className = 'rd-cmc'; td.appendChild(box); tr.appendChild(td); a.end.after(tr); }
@@ -24507,6 +24517,8 @@ function rvRender(){
     </div>
     <div class="rv-foot">${foot}</div>`;
   if(hadOpen) dk.classList.add('open');
+  // tocca a chi ha scritto il progetto: stati, commenti di sezione, check-list ed esito si leggono ma non si cambiano
+  if(rvWaitC()){ dk.classList.add('rv-wait'); dk.querySelectorAll('.rv-ed button,.rv-ed textarea,.rv-ck .rv-ci button,.rv-foot textarea,.rv-foot .rv-bs button:not([onclick^="rvWordDock"])').forEach(x => { x.disabled = true; x.title = 'Tocca a chi ha scritto il progetto: potrai scrivere di nuovo quando ti restituisce il turno'; }); } else dk.classList.remove('rv-wait');
   // blocchi comprimibili con la freccia a sinistra (lo stato resta anche dopo i ridisegni)
   { d.col = d.col || {}; const bd = dk.querySelector('.rv-body');
     const mkT = (head, name, targets) => { const col = !!d.col[name]; const b = document.createElement('button'); b.type = 'button'; b.className = 'rv-arr'; b.textContent = col ? '▸' : '▾'; b.setAttribute('aria-expanded', String(!col)); b.setAttribute('aria-label', (col ? 'Apri: ' : 'Chiudi: ') + name);
@@ -24540,7 +24552,21 @@ const RP_TIT = ['Composizione dell’Unità','Contesto territoriale','Contesto S
 // 18/11: le richieste sulla griglia osservativa (Allegato 1) appartengono alla sezione 1, dove nasce la griglia (le chiavi restano quelle salvate: c:3|| o c:5||)
 function rpIsGrid(k){ return /^c:[35]\|\|(sviluppo-(personale|comunitario|spirituale)|\d+-)/.test(k || ''); }
 function rvKeySec(k){ if(rpIsGrid(k)) return 1; const m = /^c:(\d)/.exec(k || '') || /^s(\d)$/.exec(k || ''); return m ? +m[1] : 0; }
+// PP del Capo Gruppo: etichetta leggibile di una voce con id (@ob_…, @at_…, @az_…, @vr_…, @ix_…); '' se la voce non c'è più
+function cgKeyLab(tok){
+  try{ if(typeof cg2 !== 'function' || typeof cgRk !== 'function') return ''; const c = cg2(), T = x => String(x || '').trim().length > 0, eq = (k, id) => cgRk(k, id) === tok;
+    if(/^ob_/.test(tok)){ const o = (c.obiettivi || []).find(x => eq('ob', x.id)); if(!o) return ''; const L = cgObsOrd(o.ent).filter(x => T(x.testo) || (x.idr || []).some(i => T(i.testo))), n = L.indexOf(o); return n >= 0 ? 'Priorità ' + (n + 1) : 'Priorità'; }
+    if(/^at_/.test(tok)){ const P = cgPerc()[0], i = P.attivita.findIndex(a => eq('at', a.id)); return i < 0 ? '' : 'Attività ' + (i + 1) + (T(P.attivita[i].titolo) ? ' — ' + String(P.attivita[i].titolo).trim().slice(0, 40) : ''); }
+    if(/^az_/.test(tok)){ const P = cgPerc()[1], i = P.azioni.findIndex(a => eq('az', a.id)); return i < 0 ? '' : 'Azione ' + (i + 1); }
+    if(/^vr_/.test(tok)){ const x = cgVerItems().find(v => eq('vr', v.id)); return x ? (x.tipo === 'E' ? 'Attività ' : 'Azione ') + x.n : ''; }
+    if(/^ix_/.test(tok)){ for(const p of cgValPerc()){ const o = cgPercObj(p), I = ((o && o.idr) || []).filter(i => T(i.testo)), k = I.findIndex(i => eq('ix', i.id)); if(k >= 0) return 'Indicatore ' + (k + 1); } return ''; }
+  }catch(e){}
+  return '';
+}
+window.cgKeyLab = cgKeyLab;
 function rpLabel(chiave){ const m = /^c:(\d)\|([^|]*)\|?(.*)$/.exec(chiave || ''); if(m){ const cap = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t, rd = s => cap(String(s || '').replace(/#\d+$/, '').replace(/-/g, ' ').trim()), tit = x => { const sl = String(x || '').replace(/#\d+$/, ''), f = RP_TIT.find(t => RD.slug(t) === sl); return f || rd(x); };
+  const mid = /^@([^~]+)(?:~(.*))?$/.exec((m[3] || '').replace(/#\d+$/, ''));
+  if(mid) return {sec:+m[1], txt:[tit(m[2]), cgKeyLab(mid[1]) || 'voce non più presente', (mid[2] ? rd(mid[2]) : '')].filter((x, i, A) => x && A.indexOf(x) === i).join(' › ')};
   return {sec:rpIsGrid(chiave) ? 1 : +m[1], txt:[tit(m[2]), (m[3] ? rd(m[3]) : '')].filter((x, i, A) => x && A.indexOf(x) === i).join(' › ')}; } const g = /^s(\d)$/.exec(chiave || ''); return {sec:g ? +g[1] : 0, txt:'Commento generale'}; }
 window.rpLabel = rpLabel; window.rvKeySec = rvKeySec; window.rpIsGrid = rpIsGrid;
 window.rpLoad = async function(){
@@ -24644,6 +24670,34 @@ function rpRowTd(card, re){ return Array.from(card.querySelectorAll('.perc-tab >
 function rpGroupEnd(lb){   // fine del blocco «etichetta + campo»: così il pannello sta sotto il campo e non in mezzo
   const w = lb.parentElement; if(w && w.firstElementChild === lb && w.querySelectorAll(':scope > label').length === 1 && !/^(DETAILS|TD|TR|TBODY|TABLE|MAIN)$/.test(w.tagName) && !/profile-card|u-fold-in|pcx-body|panel/.test(String(w.className))) return w;
   let n = lb; while(n.nextElementSibling && !/^(LABEL|H1|H2|H3|H4|H5|SUMMARY|DETAILS)$/.test(n.nextElementSibling.tagName) && !n.nextElementSibling.matches('.pcx,.asp-cta,[data-blk]:not(textarea):not(input):not(select)') ) n = n.nextElementSibling; return n; }
+// PP del Capo Gruppo: dalla chiave del commento («c:SEC|titolo|@id~riga») alla riga esatta dell'editor. Gli id stanno negli attributi data-rvk (stessa regola dei segnalibri del Word).
+const RP_CG_ALI = {'tempistica':'dal', 'come-capirò-che-ha-funzionato':'come-capirai', 'attività-educativa-rivolta-a':'se-richiede', 'necessità':'necessità-a-cui', 'indicatori-di-risultato':'indicatori', 'valutazione-complessiva':'valutazione', 'rielaborazione':'rielaborazione', 'quando':'quando', 'persone-coinvolte':'persone-coinvolte'};
+function cgRpTarget(p, res){
+  const kk = p.chiave.split('|'), sec = +/^c:(\d)$/.exec(kk[0] || '')[1], h3 = kk[1] || '', raw = kk[2] || '', mN = /#(\d+)$/.exec(raw), nth = mN ? +mN[1] : 1, r0 = raw.replace(/#\d+$/, '');
+  const pn = document.getElementById('panel-pp'); if(!pn) return null;
+  const sl = t => RD.slug(String(t || '').replace(/^\s*[–-]\s*/, ''));
+  const byK = k => { try{ return pn.querySelector('[data-rvk="' + String(k).replace(/"/g, '') + '"]'); }catch(e){ return null; } };
+  const opens = el => { const o = []; for(let d = el; d && d !== pn; d = d.parentElement){ if(d.tagName === 'DETAILS' && !d.open) o.unshift(d); } return o; };
+  const own = c => c.matches && c.matches('details') ? c.querySelector('summary') : c.querySelector('h3,h2,h4');
+  const hdrOf = c => { const h = own(c) || c; return res(h, h.tagName === 'SUMMARY' ? 'afterSummary' : 'after', opens(c)); };
+  const labs = (c, sm) => Array.from(c.querySelectorAll(sm ? 'label,b,strong,h4,.cl-lb,summary,div,span' : 'label,b,strong,h4,.cl-lb')).filter(l => l.closest('[data-rvk]') === c && (sm || !l.closest('summary')));
+  const inRow = (c, row) => { if(!row) return hdrOf(c); const w = RP_CG_ALI[row] || (/^rielaborazione/.test(row) ? 'rielaborazione' : row); let L = labs(c).filter(l => sl(l.textContent).indexOf(w) === 0); if(!L.length) L = labs(c, 1).filter(l => sl(l.textContent).indexOf(w) === 0 && !l.querySelector('label,details'));
+    if(!L.length){ const f = w.split('-').slice(0, 2).join('-'); if(f.length >= 6) L = labs(c).filter(l => sl(l.textContent).indexOf(f) === 0); }
+    const lb = L[0]; if(!lb) return hdrOf(c); return res(lb, lb.tagName === 'SUMMARY' ? 'afterSummary' : /^(DIV|SPAN)$/.test(lb.tagName) ? 'after' : 'afterField', opens(lb)); };
+  // voce con id (Obiettivo, attività, azione, verifica, Indicatore): «@id» oppure «@id~riga»
+  const mid = /^@([^~]+)(?:~(.*))?$/.exec(r0);
+  if(mid){ const c = byK(mid[1]); if(c){ if(/^ix_/.test(mid[1]) || !mid[2]) return mid[2] ? inRow(c, mid[2]) : (/^(at|az|vr)_/.test(mid[1]) ? hdrOf(c) : res(c, 'before', opens(c))); return inRow(c, mid[2]); } }
+  // percorso o Minima Entità (titolo della sezione nella chiave)
+  let c = null;
+  if(sec === 1 && !h3){ const all = Array.from(pn.querySelectorAll('[data-rvk^="r1_"],[data-rvk^="e1_"]'));
+    const hit = all.filter(x => /^e1_/.test(x.getAttribute('data-rvk')) ? (sl((x.querySelector('h3') || {}).textContent) === r0) : RD.slug((x.firstElementChild || {}).textContent) === r0);
+    const t = hit[nth - 1] || hit[0]; if(t) return /^e1_/.test(t.getAttribute('data-rvk')) ? hdrOf(t) : res(t.firstElementChild, 'after', opens(t)); return null; }
+  if(sec === 1 || sec === 2){ c = Array.from(pn.querySelectorAll('[data-rvk^="e' + sec + '_"]')).find(x => sl((x.querySelector('h3') || {}).textContent) === h3); }
+  else { const m = /^percorso-(\d)/.exec(h3); if(m) c = byK('pc' + sec + '_' + (m[1] === '1' ? 'E' : 'A')); }
+  if(!c) return null;
+  if(!r0 || r0 === h3 || /^percorso-\d$/.test(r0)) return hdrOf(c);
+  return inRow(c, r0);
+}
 function rpTarget(p){
   const kk = p.chiave.split('|'), sec = kk[0], h3 = kk[1] || '', row = (kk[2] || '').replace(/#\d+$/, ''), isH = !row || row === h3;
   const res = (el, mode, open) => el ? {el, mode, open: open || []} : null;
@@ -24651,6 +24705,7 @@ function rpTarget(p){
   if(/^s\d$/.test(p.chiave)){ const pn = document.querySelector('#main-app .panel.active'); if(!pn) return null;
     const hh = Array.from(pn.querySelectorAll('h1,h2,h3')).find(h => rpVis(h) && !h.closest('.rp-inl,#rp-float,#vid-pg,.vid-pg,.rp-inl-tr'));
     return hh ? res(hh, 'before', []) : res(pn, 'prepend', []); }
+  if(isPPR() && /^c:[1-5]$/.test(sec)) return cgRpTarget(p, res);
   // ── Sezione 3 · percorsi
   const card = rpPcx(h3);
   if(card){ const hd = card.querySelector('.pcx-hd'), body = card.querySelector('.pcx-body'), open = (body && body.offsetParent === null) ? [hd] : [];
@@ -24740,7 +24795,7 @@ function rpInlineSync(){   // aggiorna i pannelli già aperti (stato, messaggi);
       box.className = 'rp-inl rv-pt-' + st + ((st === 'fatto' || st === 'confermato') ? ' rp-inl-done' : ''); box.innerHTML = rpPanelHTML(p); box.dataset.sig = sig;
       if(v){ const t2 = box.querySelector('textarea'); if(t2){ t2.value = v; if(f) try{ t2.focus({preventScroll:true}); }catch(e){} } } }); }catch(e){}
 }
-window.rpGridPid = rpGridPid; window.rpGridAmb = rpGridAmb; window.rpInlineSync = rpInlineSync; window.rpFindEl = rpFindEl; window.rpTarget = rpTarget; window.rpSl = rpSl; window.rpPcx = rpPcx; window.rpLeafs = rpLeafs; window.rpRowTd = rpRowTd;
+window.rpGridPid = rpGridPid; window.rpGridAmb = rpGridAmb; window.rpInlineSync = rpInlineSync; window.rpFindEl = rpFindEl; window.rpTarget = rpTarget; window.rpSl = rpSl; window.rpPcx = rpPcx; window.rvDocHTML = rvDocHTML; window.rvAnchors = rvAnchors; window.rvBlockText = rvBlockText; window.rpLeafs = rpLeafs; window.rpRowTd = rpRowTd;
 // punti della revisione senza richiesta scritta nell'elenco (per esempio il revisore ha poi svuotato il testo): se sono «da fare» bloccano «Ho finito», quindi vanno mostrati e chiudibili
 function rpOrphansHTML(){
   try{ const P = window._rp, aid = CL.ctx.id, S = window._rvs[aid]; if(!S || !S.rev || S.rev.stato !== 'aperta') return '';
@@ -25339,8 +25394,8 @@ function cgSez1HTML(){
   const cards = CG_ENT.map(e => {
     const s = cgEntStato1(e.k);
     const righe = e.righe.map(x => { const d = cgRiga(e.k, x[0]);
-      return `<div style="border-top:1px solid #ECECE4;padding:10px 0${x[2] ? ';margin-left:14px' : ''}"><div style="font-size:13px;font-weight:700;margin-bottom:6px">${x[2] ? '– ' : ''}${esc(x[1])}</div>${cgDomHTML('Domande guida', CG_DOM[x[0]])}<div id="cg-cdu-${x[0]}">${cgCduRigaHTML(x[0])}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px"><div><label class="cl-lb" style="margin-top:0">Aspetti positivi emersi</label><textarea class="cl-in" rows="3" id="cg-an-${x[0]}-pos" aria-label="Aspetti positivi emersi: ${esc(x[1])}" oninput="cgAn('${e.k}','${x[0]}','pos',this.value)" onchange="cgAnCh('${e.k}','pos')">${esc(d.pos || '')}</textarea></div><div><label class="cl-lb" style="margin-top:0">Necessità</label><textarea class="cl-in" rows="3" id="cg-an-${x[0]}-nec" aria-label="Necessità: ${esc(x[1])}" oninput="cgAn('${e.k}','${x[0]}','nec',this.value)" onchange="cgAnCh('${e.k}','nec')">${esc(d.nec || '')}</textarea></div></div></div>`; }).join('');
-    return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Minima Entità ${esc(e.n)}</h3><span id="cg-bd-${e.k}" class="sh-pill sh-pill-${s.ok ? 'ok' : s.any ? 'wait' : 'no'}">${s.ok ? 'Pronta' : s.any ? 'In corso' : 'Da iniziare'}</span></div>${cgDomEntHTML(e.k)}${righe}<div id="cg-sc-${e.k}" style="border-top:2px solid #D8D8D0;padding-top:12px">${cgScHTML(e.k)}</div></div>`; }).join('');
+      return `<div data-rvk="${cgRk('r1', e.k + '_' + x[0])}" style="border-top:1px solid #ECECE4;padding:10px 0${x[2] ? ';margin-left:14px' : ''}"><div style="font-size:13px;font-weight:700;margin-bottom:6px">${x[2] ? '– ' : ''}${esc(x[1])}</div>${cgDomHTML('Domande guida', CG_DOM[x[0]])}<div id="cg-cdu-${x[0]}">${cgCduRigaHTML(x[0])}</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px"><div><label class="cl-lb" style="margin-top:0">Aspetti positivi emersi</label><textarea class="cl-in" rows="3" id="cg-an-${x[0]}-pos" aria-label="Aspetti positivi emersi: ${esc(x[1])}" oninput="cgAn('${e.k}','${x[0]}','pos',this.value)" onchange="cgAnCh('${e.k}','pos')">${esc(d.pos || '')}</textarea></div><div><label class="cl-lb" style="margin-top:0">Necessità</label><textarea class="cl-in" rows="3" id="cg-an-${x[0]}-nec" aria-label="Necessità: ${esc(x[1])}" oninput="cgAn('${e.k}','${x[0]}','nec',this.value)" onchange="cgAnCh('${e.k}','nec')">${esc(d.nec || '')}</textarea></div></div></div>`; }).join('');
+    return `<div class="sh-card2" data-rvk="${cgRk('e1', e.k)}" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Minima Entità ${esc(e.n)}</h3><span id="cg-bd-${e.k}" class="sh-pill sh-pill-${s.ok ? 'ok' : s.any ? 'wait' : 'no'}">${s.ok ? 'Pronta' : s.any ? 'In corso' : 'Da iniziare'}</span></div>${cgDomEntHTML(e.k)}${righe}<div id="cg-sc-${e.k}" style="border-top:2px solid #D8D8D0;padding-top:12px">${cgScHTML(e.k)}</div></div>`; }).join('');
   return cgHead(1, CG_SEZ_L[0], 'Per ciascuna delle cinque Minime Entità scrivi gli aspetti positivi e le necessità del Gruppo, poi scegli su cosa lavorare nel percorso, che dura almeno sei mesi ed è entro l’anno scout (almeno una necessità per Minima Entità), e spiega perché. Aiutati con le Programmazioni di Unità, il Progetto di Sezione e, se vuoi, con il Consiglio di Gruppo.')
     + `<div class="sh-card2" style="margin-bottom:12px"><div class="sub" style="font-size:12px;color:#3D3D38;line-height:1.5"><b>Come compilare bene.</b> Descrizione oggettiva e chiara · equilibrio tra aspetti positivi e necessità · necessità concrete, risolvibili nell’arco di un anno e rilevanti · riferimenti importanti su Adulti, contesto territoriale e associativo.</div></div><div id="cg-cdu-top">${cgCduTopHTML()}</div>` + cards
     + `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="shPP('0')">Torna a «A che punto sei»</button><button type="button" class="btn-primary" style="min-height:40px" onclick="shPP('2')">Vai alla Sezione 2</button></div>`;
@@ -25608,7 +25663,7 @@ function cgObHTML(o){
   const testo = E ? cgPeeBoxHTML(o)
     : `<label class="cl-lb">Obiettivo</label>${o.pdg && pd ? `<div class="cl-in" style="background:#F4F4EE;min-height:40px;line-height:1.45;font-size:13px">${esc(o.testo || pd.testo)}</div><div style="font-size:11.5px;color:#5f5f58;margin-top:3px">Arriva dal Piano di Gruppo: per cambiarlo, cambialo nel Piano.</div>` : `<textarea class="cl-in" rows="2" aria-label="Obiettivo" placeholder="Cosa vuoi raggiungere con il tuo Gruppo?" oninput="cgObSet('${o.id}','testo',this.value)">${esc(o.testo || '')}</textarea>${o.pdg && !pd ? '<div style="font-size:11.5px;color:#8a5a00;margin-top:3px">Questo Obiettivo non c’è più nel Piano. Scegline un altro o tienilo come proposta.</div>' : ''}`}`;
   const idr = (o.idr || []).filter(i => !E || !i.pee).map((i, ix) => `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:6px"><textarea class="cl-in" style="flex:1 1 240px;min-width:0;width:auto" rows="2" aria-label="Indicatore di Risultato ${ix + 1}" placeholder="Indicatore di Risultato ${ix + 1}" oninput="cgIdrSet('${o.id}','${i.id}','testo',this.value)">${esc(i.testo || '')}</textarea><div style="flex:0 0 160px"><input type="date" class="cl-in" aria-label="Entro quando (Indicatore ${ix + 1})" value="${esc(i.data || '')}" onchange="cgIdrSet('${o.id}','${i.id}','data',this.value);cgRe('2')">${cgOltre3(i.data) ? '<div style="font-size:11px;color:#8a5a00;margin-top:3px">Oltre i 3 anni: l’incarico di Capo Gruppo dura 3 anni. Controlla che rientri nel tuo mandato.</div>' : ''}${cgIdrAvviso(o, i.data)}</div><button type="button" class="btn-ghost" style="min-height:40px" aria-label="Togli l’Indicatore" onclick="cgIdrDel('${o.id}','${i.id}')">✕</button>${cgAgBoxHTML(o, i)}</div>`).join('');
-  return `<div style="border:1px solid #D8D8D0;border-radius:12px;padding:12px;margin-top:10px;background:#FAFAF6"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${pill}<span style="font-size:11.5px;color:#5f5f58">anno ${esc((o.anni || []).slice(-1)[0] || cgAnnoCorr())}</span><span style="flex:1"></span><label style="font-size:12px;display:flex;align-items:center;gap:6px">Priorità <select class="cl-in cg-sel" style="width:auto;min-height:34px" aria-label="Priorità" onchange="cgObPrio('${o.id}',this.value)">${prio}</select></label></div>
+  return `<div data-rvk="${cgRk('ob', o.id)}" style="border:1px solid #D8D8D0;border-radius:12px;padding:12px;margin-top:10px;background:#FAFAF6"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${pill}<span style="font-size:11.5px;color:#5f5f58">anno ${esc((o.anni || []).slice(-1)[0] || cgAnnoCorr())}</span><span style="flex:1"></span><label style="font-size:12px;display:flex;align-items:center;gap:6px">Priorità <select class="cl-in cg-sel" style="width:auto;min-height:34px" aria-label="Priorità" onchange="cgObPrio('${o.id}',this.value)">${prio}</select></label></div>
   <label class="cl-lb">Necessità a cui risponde</label><select class="cl-in cg-sel" aria-label="Necessità a cui risponde" onchange="cgObSet('${o.id}','nec',this.value)">${optN}</select>${nec.length ? '' : '<div style="font-size:11px;color:#5f5f58;margin-top:3px">Scegli prima le necessità nella Sezione 1: le trovi qui.</div>'}
   <label class="cl-lb">Dal Piano di Gruppo</label><select class="cl-in cg-sel" aria-label="Obiettivo del Piano di Gruppo" onchange="cgObPdg('${o.id}',this.value)">${optP}</select>${P.id ? '' : '<div style="font-size:11px;color:#5f5f58;margin-top:3px">Collega il Piano in alto per scegliere tra i suoi Obiettivi.</div>'}
   ${testo}${E ? `${idr ? '<label class="cl-lb">I tuoi Indicatori <span style="text-transform:none;letter-spacing:0;font-weight:600">(oltre a quelli del PEE, con la data entro cui verificarli)</span></label>' + idr : ''}<div style="margin-top:8px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgIdrNew('${o.id}')">Aggiungi un Indicatore tuo</button></div>` : `<label class="cl-lb">Indicatori di Risultato <span style="text-transform:none;letter-spacing:0;font-weight:600">(almeno 2, con la data entro cui verificarli)</span></label>${idr}<div style="margin-top:8px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgIdrNew('${o.id}')">Aggiungi un Indicatore</button></div>`}${cgIdrPianoBoxHTML(o)}<div style="margin-top:8px"><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgObDel('${o.id}')">Togli questo Obiettivo</button></div>${nIdr < 2 ? '<div style="font-size:11px;color:#8a5a00;margin-top:6px">Servono almeno 2 Indicatori di Risultato per questo Obiettivo.</div>' : ''}</div>`;
@@ -25618,7 +25673,7 @@ function cgSez2HTML(){
   CG_ENT.forEach(e => { if(!cgObsDi(e.k).length) c.obiettivi.push(cgObNuovo(e.k)); });
   const cards = CG_ENT.map(e => { const obs = cgObsOrd(e.k); const ok = obs.some(cgObOk); const necs = cgNecScelte(e.k);
     const nl = necs.length ? '<ul style="margin:6px 0 0 18px;padding:0;font-size:12.5px;color:#3D3D38">' + necs.map(r => { const t = cgRiga(e.k, r).nec; return `<li><b>${esc((e.righe.find(x => x[0] === r) || [r, r])[1])}</b>: ${esc(t.length > 120 ? t.slice(0, 120) + '…' : t)}</li>`; }).join('') + '</ul>' : '<div class="sub" style="font-size:12px;color:#5f5f58;margin-top:4px">Nessuna necessità scelta: torna alla Sezione 1.</div>';
-    return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Minima Entità ${esc(e.n)}</h3><span class="sh-pill sh-pill-${ok ? 'ok' : obs.some(o => cgT(o.testo)) ? 'wait' : 'no'}">${ok ? 'Pronta' : obs.some(o => cgT(o.testo)) ? 'In corso' : 'Da iniziare'}</span></div><div><div style="font-weight:800;font-size:13px">Le necessità su cui lavori</div>${nl}</div>${obs.map(cgObHTML).join('')}<div><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgObNew('${e.k}')">Aggiungi un altro Obiettivo</button></div></div>`; }).join('');
+    return `<div class="sh-card2" data-rvk="${cgRk('e2', e.k)}" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Minima Entità ${esc(e.n)}</h3><span class="sh-pill sh-pill-${ok ? 'ok' : obs.some(o => cgT(o.testo)) ? 'wait' : 'no'}">${ok ? 'Pronta' : obs.some(o => cgT(o.testo)) ? 'In corso' : 'Da iniziare'}</span></div><div><div style="font-weight:800;font-size:13px">Le necessità su cui lavori</div>${nl}</div>${obs.map(cgObHTML).join('')}<div><button type="button" class="btn-ghost" style="min-height:40px" onclick="cgObNew('${e.k}')">Aggiungi un altro Obiettivo</button></div></div>`; }).join('');
   return cgHead(2, CG_SEZ_L[1], 'Per ogni Minima Entità scrivi almeno un Obiettivo da raggiungere con il tuo Gruppo entro il tuo mandato da Capo Gruppo (massimo 3 anni), e gli Indicatori di Risultato che ti diranno se ci sei arrivato. Gli Obiettivi sono quelli del Piano di Gruppo.')
     + cgAnnoBannerHTML() + cgPianoBoxHTML()
     + `<div class="sh-card2" style="margin-bottom:12px"><div class="sub" style="font-size:12px;color:#3D3D38;line-height:1.5"><b>Indicatori S.M.A.R.T.</b>: Specifici · Misurabili · Raggiungibili · Rilevanti · con un Tempo (la data). Per la Minima Entità Educativa Obiettivo e Indicatori si scelgono dal PEE; per le altre gli Indicatori si scrivono liberi. Metti una Priorità agli Obiettivi di ogni Minima Entità. Puoi aggiungerne più d’uno.</div></div>` + cards
@@ -25704,7 +25759,7 @@ function cgAttHTML(a, n){
   const riel = `<label class="cl-lb">Rielaborazione</label><div style="font-size:12px;color:#5f5f58;line-height:1.45">Cognitiva (cosa ho appreso e cosa so fare) ed emotiva (cosa ho vissuto, il saper essere). Possono stare in momenti diversi; meglio non un solo momento finale. Adatta modi e tempi all’età di ciascuna Branca.</div>
     <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px">${[['cogn', 'Cognitiva'], ['emo', 'Emotiva']].map(t => `<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" ${a.rielTipo.includes(t[0]) ? 'checked' : ''} onchange="cgAttRielT('${a.id}','${t[0]}',this.checked)">${t[1]}</label>`).join('')}</div>`
     + (sel.length ? sel.map(b => `<label class="cl-lb">Come rielabori · ${esc(cgBrN(b))}</label><textarea class="cl-in" rows="2" aria-label="Rielaborazione ${esc(cgBrN(b))}" oninput="cgAttRiel('${a.id}','${b}',this.value)">${esc(a.riel[b] || '')}</textarea>`).join('') : '<div style="font-size:12px;color:#5f5f58;margin-top:6px">Scegli a chi si rivolge l’attività per scrivere la rielaborazione di ogni Branca.</div>');
-  return `<details ${cgOpenAttr(a.id)} style="border:1px solid #D8D8D0;border-radius:12px;padding:10px 12px;margin-top:10px;background:#FAFAF6"><summary style="cursor:pointer;font-size:13.5px;font-weight:800">Attività ${n} — <span id="cg-att-t-${a.id}">${esc(a.titolo.trim() ? a.titolo.trim().slice(0, 60) : 'senza titolo')}</span> <span style="font-weight:400;font-size:12px;color:#5f5f58">· ${esc(rv)}</span></summary>
+  return `<details data-rvk="${cgRk('at', a.id)}" ${cgOpenAttr(a.id)} style="border:1px solid #D8D8D0;border-radius:12px;padding:10px 12px;margin-top:10px;background:#FAFAF6"><summary style="cursor:pointer;font-size:13.5px;font-weight:800">Attività ${n} — <span id="cg-att-t-${a.id}">${esc(a.titolo.trim() ? a.titolo.trim().slice(0, 60) : 'senza titolo')}</span> <span style="font-weight:400;font-size:12px;color:#5f5f58">· ${esc(rv)}</span></summary>
     <label class="cl-lb">Titolo dell’attività</label><input class="cl-in" maxlength="120" value="${esc(a.titolo)}" aria-label="Titolo dell’attività" oninput="cgAttSet('${a.id}','titolo',this.value)">
     <label class="cl-lb">A chi si rivolge</label>${cgBrChecks(a, 'cgAttBr', 'cgAttTutte')}
     ${sel.length > 1 ? `<label style="display:flex;gap:8px;align-items:flex-start;font-size:12.5px;margin-top:8px;line-height:1.4"><input type="checkbox" ${a.sinc ? 'checked' : ''} onchange="cgAttSinc('${a.id}',this.checked)" style="margin-top:2px"><span>Si svolge nello stesso momento per tutte le Unità scelte (momento di Gruppo). Se non lo spunti, ogni Unità la vive per conto suo, legata allo stesso Obiettivo.</span></label>` : ''}
@@ -25824,7 +25879,7 @@ function cgCarBox(p){
 function cgPercEHTML(p){
   const A = p.attivita; const br = cgBrOrd([].concat(...A.map(a => a.rivolta))); const manca = CG_BR.map(x => x[0]).filter(b => !br.includes(b));
   const nr = A.filter(a => cgT(a.riel.L) || cgT(a.riel.E) || cgT(a.riel.R) || a.rielTipo.length).length;
-  return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso 1 · Educativo</h3><span class="sh-pill sh-pill-${cgPercOk(p) ? 'ok' : cgPercAny(p) ? 'wait' : 'no'}">${cgPercOk(p) ? 'Pronto' : cgPercAny(p) ? 'In corso' : 'Da iniziare'}</span></div>
+  return `<div class="sh-card2" data-rvk="pc3_E" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso 1 · Educativo</h3><span class="sh-pill sh-pill-${cgPercOk(p) ? 'ok' : cgPercAny(p) ? 'wait' : 'no'}">${cgPercOk(p) ? 'Pronto' : cgPercAny(p) ? 'In corso' : 'Da iniziare'}</span></div>
     <div class="sub" style="font-size:12.5px;color:#3D3D38;line-height:1.5;margin-top:4px">Un percorso di attività per un Obiettivo educativo. Le Linee Guida indicano 3-4 attività con rielaborazione, rivolte a tutti i ragazzi e le ragazze del Gruppo e non solo alle loro Unità: le attività possono essere le stesse per tutte le Unità, oppure diverse, legate allo stesso Obiettivo. Sei libero di organizzarle come serve al tuo Gruppo.</div>
     ${cgObBox(p)}
     ${cgAzPianoBoxHTML(p)}
@@ -25873,7 +25928,7 @@ function cgAzHTML(z, n){
   const tr = `<div style="display:grid;gap:0">${[['lancio', 'Lancio', 'Come si apre'], ['sviluppo', 'Sviluppo', 'Cosa succede, passo per passo'], ['conclusione', 'Conclusione', 'Come si chiude']].map(t => cgTa(t[1], z.tr[t[0]], `cgAzTr.bind(null,'${z.id}','${t[0]}')`, 2, t[2])).join('')}</div>`;
   const form = kind === 'form' ? `<div style="font-size:12px;color:#5f5f58;margin-top:8px">Stessa scheda delle attività formative che costruisci nel Percorso formativo.</div>${cgTa('A cosa serve', z.f.scopo, `cgAzF.bind(null,'${z.id}','scopo')`, 2, 'Perché la proponi e cosa deve cambiare')}${cgTa('Per chi', z.f.gruppo, `cgAzF.bind(null,'${z.id}','gruppo')`, 2, 'Quali adulti, quanti')}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px"><div><label class="cl-lb">Durata (minuti)</label><input class="cl-in" inputmode="numeric" maxlength="4" value="${esc(z.f.dur)}" aria-label="Durata in minuti" oninput="cgAzF('${z.id}','dur',this.value.replace(/[^0-9]/g,''))"></div></div>${tr}${cgTa('Materiali', z.f.mat, `cgAzF.bind(null,'${z.id}','mat')`, 2, 'Cosa serve')}${cgTa('Attenzioni', z.f.att, `cgAzF.bind(null,'${z.id}','att')`, 2, 'Cosa non dare per scontato')}` : '';
   const edu = kind === 'edu' ? `<label class="cl-lb">A chi si rivolge</label>${cgBrChecks({id:z.id, rivolta:z.rivolta}, 'cgAzBr', '')}${tr}` : '';
-  return `<details ${cgOpenAttr(z.id)} style="border:1px solid #D8D8D0;border-radius:12px;padding:10px 12px;margin-top:10px;background:#FAFAF6"><summary style="cursor:pointer;font-size:13.5px;font-weight:800">Azione ${n} <span style="font-weight:400;font-size:12px;color:#5f5f58">· ${esc(k)}${z.pdgAz ? ' · dal Piano' : ''}${cgT(z.testo) ? ' · ' + esc(z.testo.trim().slice(0, 50)) : ''}</span></summary>
+  return `<details data-rvk="${cgRk('az', z.id)}" ${cgOpenAttr(z.id)} style="border:1px solid #D8D8D0;border-radius:12px;padding:10px 12px;margin-top:10px;background:#FAFAF6"><summary style="cursor:pointer;font-size:13.5px;font-weight:800">Azione ${n} <span style="font-weight:400;font-size:12px;color:#5f5f58">· ${esc(k)}${z.pdgAz ? ' · dal Piano' : ''}${cgT(z.testo) ? ' · ' + esc(z.testo.trim().slice(0, 50)) : ''}</span></summary>
     ${cgAzTestoHTML(z)}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px"><div><label class="cl-lb">Dal</label><input type="date" class="cl-in" value="${esc(z.dal)}" aria-label="Tempistica: dal" onchange="cgAzSet('${z.id}','dal',this.value)"></div><div><label class="cl-lb">Al · facoltativo</label><input type="date" class="cl-in" value="${esc(z.al)}" aria-label="Tempistica: al" onchange="cgAzSet('${z.id}','al',this.value)"></div></div>
     <label class="cl-lb">Persone coinvolte</label><input class="cl-in" maxlength="200" value="${esc(z.persone)}" aria-label="Persone coinvolte" placeholder="Chi fa cosa" oninput="cgAzSet('${z.id}','persone',this.value)">
@@ -25960,7 +26015,7 @@ window.cgPercVerifica = async function(){
 };
 function cgPercAHTML(p){
   const Z = p.azioni;
-  return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso 2 · A scelta</h3><span class="sh-pill sh-pill-${cgPercOk(p) ? 'ok' : cgPercAny(p) ? 'wait' : 'no'}">${cgPercOk(p) ? 'Pronto' : cgPercAny(p) ? 'In corso' : 'Da iniziare'}</span></div>
+  return `<div class="sh-card2" data-rvk="pc3_A" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso 2 · A scelta</h3><span class="sh-pill sh-pill-${cgPercOk(p) ? 'ok' : cgPercAny(p) ? 'wait' : 'no'}">${cgPercOk(p) ? 'Pronto' : cgPercAny(p) ? 'In corso' : 'Da iniziare'}</span></div>
     <div class="sub" style="font-size:12.5px;color:#3D3D38;line-height:1.5;margin-top:4px">Per un Obiettivo di una Minima Entità tra Formativa, Gestionale, Sviluppo e Territoriale: una o due azioni concrete e raggiungibili, a cui sia facile rispondere con un sì o con un no. Per ogni azione, tempistica e persone coinvolte (sostenibili). Se l’azione richiede un’attività educativa o formativa, aggiungi una traccia con Lancio, Sviluppo e Conclusione.</div>
     ${cgObBox(p)}
     ${cgAzPianoBoxHTML(p)}
@@ -26008,10 +26063,10 @@ function cgVerCardHTML(p){
   const E = p.tipo === 'E'; const o = cgPercObj(p); const L = cgVerItems().filter(x => x.tipo === p.tipo); const oggi = cgOggiIso();
   const items = L.map(x => { const v = cgVerGet(x.id); const futura = /^\d{4}-\d{2}-\d{2}$/.test(x.dal || '') && x.dal > oggi; const s = cgVerOk(x.id) ? 'Completata' : cgVerAny(x.id) ? 'In corso' : 'Da iniziare';
     const nome = (E ? 'Attività ' : 'Azione ') + x.n + (x.tit ? ' — ' + x.tit.slice(0, 60) : '');
-    return `<details ${cgOpenAttr('v' + x.id)} style="border:1px solid #D8D8D0;border-radius:12px;padding:10px 12px;margin-top:10px;background:#FAFAF6"><summary style="cursor:pointer;font-size:13.5px;font-weight:800">${esc(nome)} <span id="cg-vp-${x.id}" style="margin-left:6px">${cgPillS(s)}</span></summary>
+    return `<details data-rvk="${cgRk('vr', x.id)}" ${cgOpenAttr('v' + x.id)} style="border:1px solid #D8D8D0;border-radius:12px;padding:10px 12px;margin-top:10px;background:#FAFAF6"><summary style="cursor:pointer;font-size:13.5px;font-weight:800">${esc(nome)} <span id="cg-vp-${x.id}" style="margin-left:6px">${cgPillS(s)}</span></summary>
       ${futura ? `<div style="font-size:12px;color:#8a5a00;margin-top:6px">${E ? 'Questa attività' : 'Quest’azione'} è fissata per il ${esc(x.dal.split('-').reverse().join('/'))}: se non l’hai ancora ${E ? 'fatta' : 'fatta'}, torna a scrivere dopo. È solo una nota.</div>` : ''}
       ${CG_VER_F.map(f => cgTa(f[1], v[f[0]], `cgVerSet.bind(null,'${x.id}','${f[0]}')`, 3, f[2])).join('')}</details>`; }).join('');
-  return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso ${E ? '1 · Educativo' : '2 · A scelta'}</h3>${cgPillS(L.length && L.every(x => cgVerOk(x.id)) ? 'Completata' : L.some(x => cgVerAny(x.id)) ? 'In corso' : 'Da iniziare')}</div>
+  return `<div class="sh-card2" data-rvk="pc4_${p.tipo}" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso ${E ? '1 · Educativo' : '2 · A scelta'}</h3>${cgPillS(L.length && L.every(x => cgVerOk(x.id)) ? 'Completata' : L.some(x => cgVerAny(x.id)) ? 'In corso' : 'Da iniziare')}</div>
     ${o && cgT(o.testo) ? `<div style="font-size:12.5px;margin-top:6px;line-height:1.45"><b>Obiettivo</b>: ${esc(o.testo)}</div>` : '<div style="font-size:12px;color:#8a5a00;margin-top:6px">Non c’è ancora un Obiettivo scelto per questo percorso: lo scegli nella <a href="#" onclick="shPP(\'3\');return false">Sezione 3</a>.</div>'}
     ${L.length ? items : `<div style="font-size:12.5px;color:#5f5f58;margin-top:8px">Nella Sezione 3 non c’è ancora nessuna ${E ? 'attività' : 'azione'}: scrivile lì, poi torna qui a verificarle.</div>`}</div>`;
 }
@@ -26033,14 +26088,14 @@ function cgValCardHTML(p){
   const I = (o.idr || []).filter(i => cgT(i.testo));
   const righe = I.map((i, k) => { const v = cgValGet(i.id);
     const bt = CG_ESITI.map(e => `<button type="button" class="${v.esito === e[0] ? 'btn-primary' : 'btn-ghost'}" style="min-height:36px;padding:2px 12px" aria-pressed="${v.esito === e[0]}" onclick="cgValEsito('${i.id}','${e[0]}')">${e[1]}</button>`).join('');
-    return `<div style="border-top:1px solid #E6E6DE;padding:10px 0"><div style="font-size:13px;line-height:1.45"><b>Indicatore ${k + 1}</b>: ${esc(i.testo)}${i.data ? ` <span style="color:#5f5f58">· entro il ${esc(i.data.split('-').reverse().join('/'))}</span>` : ''}</div>
+    return `<div data-rvk="${cgRk('ix', i.id)}" style="border-top:1px solid #E6E6DE;padding:10px 0"><div style="font-size:13px;line-height:1.45"><b>Indicatore ${k + 1}</b>: ${esc(i.testo)}${i.data ? ` <span style="color:#5f5f58">· entro il ${esc(i.data.split('-').reverse().join('/'))}</span>` : ''}</div>
       ${i.ag && i.ag.id ? `<div data-cg-ag="${i.id}" style="margin-top:4px">${cgAgOggiHTML(i.id)}</div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px" role="group" aria-label="Esito dell’Indicatore ${k + 1}">${bt}</div>
       <label class="cl-lb">Note sull’esito</label><textarea class="cl-in" rows="2" aria-label="Note sull’esito dell’Indicatore ${k + 1}" placeholder="Dati e osservazioni che sostengono l’esito" oninput="cgValNote('${i.id}',this.value)">${esc(v.note)}</textarea>
       ${(v.esito === 'parz' || v.esito === 'no') && !cgT(v.note) ? '<div style="font-size:11.5px;color:#8a5a00;margin-top:3px">Quando un Indicatore non è raggiunto del tutto conviene spiegare perché. È solo un suggerimento.</div>' : ''}</div>`; }).join('');
   const ok = I.length && I.every(i => cgValGet(i.id).esito) && cgT(cgValCompl(p.tipo));
   const any = I.some(i => cgValGet(i.id).esito) || cgT(cgValCompl(p.tipo));
-  return `<div class="sh-card2" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso ${E ? '1 · Educativo' : '2 · A scelta'}</h3>${cgPillS(ok ? 'Completata' : any ? 'In corso' : 'Da iniziare')}</div>
+  return `<div class="sh-card2" data-rvk="pc5_${p.tipo}" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="flex:1;margin:0">Percorso ${E ? '1 · Educativo' : '2 · A scelta'}</h3>${cgPillS(ok ? 'Completata' : any ? 'In corso' : 'Da iniziare')}</div>
     <div style="font-size:12.5px;margin-top:6px;line-height:1.45"><b>Obiettivo</b>: ${esc(o.testo)}</div>
     ${righe || '<div style="font-size:12.5px;color:#5f5f58;margin-top:8px">Questo Obiettivo non ha ancora Indicatori di Risultato: li scrivi nella <a href="#" onclick="shPP(\'2\');return false">Sezione 2</a>.</div>'}
     ${cgTa('Valutazione complessiva del percorso', cgValCompl(p.tipo), `cgValCompl.bind(null,'${p.tipo}')`, 5, 'Hai raggiunto l’Obiettivo prefissato? Motiva la risposta con gli esiti degli Indicatori. Cosa riproporresti e cosa modificheresti?')}</div>`;
@@ -26287,6 +26342,11 @@ async function exportCgDocx(mode){
   const tema0 = [GREEN, PALE, ONG, GRTXT]; GREEN = '2C3E7A'; PALE = 'EEF0FB'; ONG = 'FFFFFF'; GRTXT = '2C3E7A';
   try{ await exportCgDocx2(mode); } finally { [GREEN, PALE, ONG, GRTXT] = tema0; }
 }
+// id del dato → nome del segnalibro nel Word (solo lettere, cifre e «_», al massimo 40 caratteri) e attributo nella pagina: stessa regola, così chi rivede e chi compila si ritrovano
+function cgRk(kind, id){ return cgBm(kind, id).replace(/^pee_/, ''); }   // stessa regola per l'attributo data-rvk della pagina
+window.cgRk = cgRk;
+function cgBm(kind, id){ return ('pee_' + kind + '_' + String(id).replace(/[^A-Za-z0-9]/g, '_')).slice(0, 40); }
+window.cgBm = cgBm;
 async function exportCgDocx2(mode){
   const pp = scheda.pp || {}, c = cg2(); const T_ = t => (t || '').trim().length > 0;
   // le Sezioni 4–5 ci sono: «completo» le include sempre; senza modo, si includono se c'è qualcosa di scritto
@@ -26334,7 +26394,7 @@ async function exportCgDocx2(mode){
     const rows = [];
     obs.forEach((o, n) => {
       const nec = o.nec && (e.righe.find(x => x[0] === o.nec) || null);
-      rows.push([dCell(dPara('Priorità ' + (n + 1) + (o.pdg && cgPdgDi(o) ? ' · Obiettivo del Piano di Gruppo' : o.pdg ? ' · tolto dal Piano di Gruppo' : ' · proposta da portare al Piano di Gruppo'), {size:17, bold:true, color:ONG, after:0}), {w:CW, span:4, fill:GREEN, border:GREEN})]);
+      rows.push([dCell(dPara('Priorità ' + (n + 1) + (o.pdg && cgPdgDi(o) ? ' · Obiettivo del Piano di Gruppo' : o.pdg ? ' · tolto dal Piano di Gruppo' : ' · proposta da portare al Piano di Gruppo'), {size:17, bold:true, color:ONG, after:0, bm:cgBm('ob', o.id)}), {w:CW, span:4, fill:GREEN, border:GREEN})]);
       rows.push([dCell(dPara('Necessità', {size:17, bold:true, after:0}), {w:w2[0], fill:PALE}), dCell(dMulti(nec ? nec[1] + ': ' + cgRiga(e.k, o.nec).nec : '', {size:17}), {w:CW - w2[0], span:3})]);
       const idr = (o.idr || []).filter(i => T_(i.testo)).map((i, k) => dPara((k + 1) + '. ' + plain(i.testo).replace(/\s+/g, ' ').trim() + (i.data ? ' (entro il ' + dmy(i.data) + ')' : '') + agW(i), {size:17, after:40}));
       rows.push([dCell(dPara('Obiettivo', {size:17, bold:true, after:0}), {w:w2[0], fill:PALE}), dCell(dMulti(o.testo, {size:17}), {w:w2[1]}), dCell(dPara('Indicatori di risultato', {size:17, bold:true, after:0}), {w:w2[2], fill:PALE}), dCell(idr.length ? idr : [dPara('—', {size:17, after:0})], {w:w2[3]})]);
@@ -26355,7 +26415,7 @@ async function exportCgDocx2(mode){
       const rl = a.rivolta.map(b => T_(a.riel[b]) ? cgBrN(b) + ': ' + plain(a.riel[b]) : '').filter(Boolean).join('\n');
       const ou = a.rivolta.map(b => T_(a.obU[b]) ? cgBrN(b) + ': ' + plain(a.obU[b]) : '').filter(Boolean).join('\n');
       const rt = (a.rielTipo || []).map(x => x === 'cogn' ? 'cognitiva' : 'emotiva').join(' ed ');
-      ch.push(dPara('Attività ' + (n + 1) + (T_(a.titolo) ? ' — ' + plain(a.titolo) : ''), {size:19, bold:true, before:100, after:40, keepNext:true}));
+      ch.push(dPara('Attività ' + (n + 1) + (T_(a.titolo) ? ' — ' + plain(a.titolo) : ''), {size:19, bold:true, before:100, after:40, keepNext:true, bm:cgBm('at', a.id)}));
       ch.push(dTable([kv('A chi si rivolge', (a.rivolta.length ? brs(a.rivolta) : '—') + (a.sinc && a.rivolta.length > 1 ? ' · nello stesso momento (momento di Gruppo)' : '')), kv('Quando', a.dal ? dmy(a.dal) : '—'), kv('Persone coinvolte', a.persone || '—')].concat((() => { const pz = cgPnAzDi(a), ch = pz ? pz.chi : a.chi, br = pz ? pz.br : cgBrOrd(a.rivolta), rf = pz ? pz.ref : a.ref, iN = pz ? pz.ind : a.ind.filter(cgT); return (ch.length || cgT(rf) || iN.length) ? [kv('Chi (nel Piano)', ch.length ? cgChiTxt(ch, br) : '—'), kv('Referente', rf || '—'), kv('Indicatori', iN.length ? iN.join(' · ') : '—')] : []; })()).concat(ou ? [kv('Obiettivo specifico per Unità', ou)] : []).concat([kv('Strumenti del Metodo', str || '—'),
         kv('Lancio', a.lancio), kv('Sviluppo', a.sviluppo), kv('Conclusione', a.conclusione), kv('Rielaborazione' + (rt ? ' (' + rt + ')' : ''), rl || '—'), kv('Come capirò che ha funzionato', a.verifica || '—')]), w3, true));
     });
@@ -26373,15 +26433,15 @@ async function exportCgDocx2(mode){
       if(z.kind === 'form'){ rows.push(kv('A cosa serve', z.f.scopo || '—'), kv('Per chi', z.f.gruppo || '—'), kv('Durata', z.f.dur ? z.f.dur + ' minuti' : '—')); }
       if(z.kind){ rows.push(kv('Lancio', z.tr.lancio), kv('Sviluppo', z.tr.sviluppo), kv('Conclusione', z.tr.conclusione)); }
       if(z.kind === 'form'){ rows.push(kv('Materiali', z.f.mat || '—'), kv('Attenzioni', z.f.att || '—')); }
-      ch.push(dPara('Azione ' + (n + 1), {size:19, bold:true, before:100, after:40, keepNext:true})); ch.push(dTable(rows, w3, true)); }); }
+      ch.push(dPara('Azione ' + (n + 1), {size:19, bold:true, before:100, after:40, keepNext:true, bm:cgBm('az', z.id)})); ch.push(dTable(rows, w3, true)); }); }
   if(fin){
-    const w3 = [2300, CW - 2300]; const kv = (k, v) => [dCell(dPara(k, {size:17, bold:true, after:0}), {w:w3[0], fill:PALE}), dCell(dMulti(v, {size:17}), {w:w3[1]})];
+    const w3 = [2300, CW - 2300]; const kv = (k, v, bm) => [dCell(dPara(k, {size:17, bold:true, after:0, bm:bm}), {w:w3[0], fill:PALE}), dCell(dMulti(v, {size:17}), {w:w3[1]})];
     ch.push(dH2('Sezione 4 — ' + CG_SEZ_L[3]));
     const V4 = cgVerItems(); if(!V4.length) ch.push(dNote('Nessuna attività o azione da verificare.'));
     cgPerc().forEach(p => { const L = V4.filter(x => x.tipo === p.tipo); if(!L.length) return; const E = p.tipo === 'E';
       ch.push(dH3(E ? 'Percorso 1 — Educativo' : 'Percorso 2 — Obiettivo a scelta'));
       L.forEach(x => { const v = cgVerGet(x.id);
-        ch.push(dPara((E ? 'Attività ' : 'Azione ') + x.n + (x.tit ? ' — ' + plain(x.tit) : ''), {size:19, bold:true, before:100, after:40, keepNext:true}));
+        ch.push(dPara((E ? 'Attività ' : 'Azione ') + x.n + (x.tit ? ' — ' + plain(x.tit) : ''), {size:19, bold:true, before:100, after:40, keepNext:true, bm:cgBm('vr', x.id)}));
         ch.push(dTable(CG_VER_F.map(f => kv(f[1], v[f[0]] || '—')), w3, true)); }); });
     ch.push(dH2('Sezione 5 — ' + CG_SEZ_L[4]));
     const P5 = cgValPerc(); if(!P5.length) ch.push(dNote('Nessun percorso con un Obiettivo da valutare.'));
@@ -26389,7 +26449,7 @@ async function exportCgDocx2(mode){
       ch.push(dH3(E ? 'Percorso 1 — Educativo' : 'Percorso 2 — Obiettivo a scelta'));
       const rows = [kv('Obiettivo', o.testo || '—')];
       I.forEach((i, k) => { const v = cgValGet(i.id); const es = (CG_ESITI.find(e => e[0] === v.esito) || [0, 'Da indicare'])[1];
-        rows.push(kv('Indicatore ' + (k + 1), plain(i.testo).replace(/\s+/g, ' ').trim() + (i.data ? ' (entro il ' + dmy(i.data) + ')' : '') + agW(i) + '\nEsito: ' + es + (T_(v.note) ? '\n' + plain(v.note) : ''))); });
+        rows.push(kv('Indicatore ' + (k + 1), plain(i.testo).replace(/\s+/g, ' ').trim() + (i.data ? ' (entro il ' + dmy(i.data) + ')' : '') + agW(i) + '\nEsito: ' + es + (T_(v.note) ? '\n' + plain(v.note) : ''), cgBm('ix', i.id))); });
       rows.push(kv('Valutazione complessiva', cgValCompl(p.tipo) || '—'));
       ch.push(dTable(rows, w3, true)); });
     if(T_((c.valutazione || {}).complessiva)){ ch.push(dPara('Valutazione complessiva scritta in precedenza', {size:18, bold:true, before:100, after:40, keepNext:true})); ch.push(...dMulti(c.valutazione.complessiva)); }

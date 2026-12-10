@@ -64,8 +64,9 @@ const ob2 = await ea(() => ({who: !!document.querySelector('#usc-b-b1 .usc-fld[d
 console.log(JSON.stringify(ob2));
 ok(ob2.who, 'attività dai percorsi: «Chi osserva» nel calendario');
 await ea(() => { ['u1|tipo','u1|met','u1|obj','u1|sic','u1|pb'].forEach(k => USC_FOPEN[k] = true); ['b1|a:tipo','b1|a:met','b1|a:obj','b1|a:sic','b1|a:pb','b1|lsc'].forEach(k => USC_FOPEN[k] = true); uscRe(); }); await sleep(800);
-await A.locator('#usc-b-b1').screenshot({path:'/tmp/blk_att.png'}); await A.locator('#usc-b-u1').screenshot({path:'/tmp/blk_nuova.png'});
-await C.locator('#usc-b-u1').screenshot({path:'/tmp/blk_nuova_carla.png'});
+// istantanee di controllo (non verifiche): su WebKit lo scatto di un elemento più alto dello schermo non diventa mai «stabile» → si scatta la pagina intera ritagliata sull'elemento
+const shotEl = async (pg, sel, path) => { try { await pg.locator(sel).screenshot({path, timeout:6000, animations:'disabled'}); } catch (e) { try { const bb = await pg.locator(sel).boundingBox(); if (bb) await pg.screenshot({path, fullPage:true, clip:{x:bb.x, y:bb.y + await pg.evaluate(() => window.scrollY), width:bb.width, height:Math.min(bb.height, 4000)}}); } catch (e2) {} } };
+await shotEl(A, '#usc-b-b1', '/tmp/blk_att.png'); await shotEl(A, '#usc-b-u1', '/tmp/blk_nuova.png'); await shotEl(C, '#usc-b-u1', '/tmp/blk_nuova_carla.png');
 // pagina «Condividi con lo staff»
 await ea(() => shShare()); await sleep(1500);
 const sh = await ea(() => ({page: !!document.getElementById('sh-share'), inv: !!document.getElementById('cl-inv'), modal: document.getElementById('cl-ov').classList.contains('show'), mem: (document.getElementById('cl-mem')||{}).innerText, h1:(document.querySelector('#panel-pp h1')||{}).innerText, active: (document.querySelector('#sh-side .on, #sh-side [aria-current]')||{}).innerText}));

@@ -9,11 +9,13 @@ const U = {
   anna: db.addUser('anna@x.it', 'password123', 'Anna Rossi'), bruno: db.addUser('bruno@x.it', 'password123', 'Bruno Verdi'),
   carla: db.addUser('carla@x.it', 'password123', 'Carla Neri'), dario: db.addUser('dario@x.it', 'password123', 'Dario Blu'),
   elena: db.addUser('elena@x.it', 'password123', 'Elena Gialli'), luca: db.addUser('luca.bartolomei@cngei.it', 'password123', 'Luca Bartolomei') };
-const br = await launch(engine);
+const br = await launch(engine);   // browser di Anna (resta aperto per tutta la prova)
+let bm = null;   // browser della matrice: WebKit, dopo molte sessioni di dispositivi diversi, può cadere da solo → se ne apre uno nuovo a ogni dispositivo (e se cade)
+const bmOk = async (fresh) => { if (fresh && bm) { try { await bm.close(); } catch (e) {} bm = null; } if (!bm || !bm.isConnected()) bm = await launch(engine); return bm; };
 const ctxFor = d => { if(d === 'desktop') return {}; const x = Object.assign({}, devices[d]); delete x.defaultBrowserType; if(engine === 'firefox') delete x.isMobile; return {ctx: x}; };
 const innerHeightOf = d => d === 'desktop' ? 900 : devices[d].viewport.height;
 const errsAll = [];
-const open = async (dev, user) => { db.t.pee_membri.forEach(m => { m.visto_il = null; }); const p = await person(br, db, ctxFor(dev)); await p.ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'html{scroll-behavior:auto!important}'; document.head.appendChild(s); }); }); await loginAs(p.page, base, user); p.ev = (f, a) => p.page.evaluate(f, a); return p; };
+const open = async (dev, user) => { const B = user === U.anna && !bm ? br : await bmOk(); db.t.pee_membri.forEach(m => { m.visto_il = null; }); const p = await person(B, db, ctxFor(dev)); await p.ctx.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = 'html{scroll-behavior:auto!important}'; document.head.appendChild(s); }); }); await loginAs(p.page, base, user); p.ev = (f, a) => p.page.evaluate(f, a); return p; };
 const noOverflow = p => p.ev(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const openInv = async p => { for (let i = 0; i < 8; i++) { if (await p.ev(() => (CL._inv || []).length)) break; await sleep(500); } await p.ev(pid => { const x = (CL._inv || [])[0]; if (x) clInvOpen(x.id); else clOpenProject(pid); }, pid); await sleep(3800); };
 const finish = p => { errsAll.push(...p.errors); return p.ctx.close().catch(() => {}); };
@@ -46,7 +48,9 @@ ok(dbTTu() === 'Spiegazione,Caccia,Giro finale', 'preparazione: uscita con attiv
 // ───────── 2. matrice ruolo × dispositivo ─────────
 const NU = await ea(() => Object.keys(scheda.uscite || {}).length);
 const ROLES = [['bruno', 'cotitolare', true], ['carla', 'collaboratore', true], ['dario', 'lettore', false]];
+let _lastDev = null;
 for (const dev of DEVS) for (const [nome, ruolo, edita] of ROLES) {
+  if (dev !== _lastDev) { await bmOk(true); _lastDev = dev; }
   const L = `${ruolo}/${dev}`; let p;
   try {
     p = await open(dev, U[nome]); const P = p.page, ev = p.ev; await sleep(1500);
@@ -210,4 +214,4 @@ await finish(pA2);
 for (const p of [pB, pC, pD, pL, pE]) await finish(p);
 await finish(pa);
 ok(errsAll.length === 0, 'nessun errore JS in tutto il collaudo' + (errsAll.length ? ': ' + errsAll.slice(0, 3).map(e => e.slice(0, 160)).join(' | ') : ''));
-const f = summary(); await br.close(); process.exit(f ? 1 : 0);
+const f = summary(); try { if (bm) await bm.close(); } catch (e) {} await br.close(); process.exit(f ? 1 : 0);

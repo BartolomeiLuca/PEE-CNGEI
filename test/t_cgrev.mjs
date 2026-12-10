@@ -90,6 +90,19 @@ ok(lab.br === '#2C3E7A', 'Revisore: il colore è il blu del Capo Gruppo (' + lab
 const dock = await pe(() => { const d = document.getElementById('rv-dock'); return d ? d.innerText.replace(/\s+/g, ' ') : ''; });
 ok(/Il Percorso di azioni proposto è utile/.test(dock) || /Osservazione e analisi delle Minime Entità/.test(dock) || dock.length > 50, 'Revisore: il pannello è aperto (' + dock.slice(0, 60) + ')');
 ok(perr.length === 0, 'Revisore: nessun errore di pagina ' + perr.join(' | '));
+// turno nei due sensi: tocca al revisore → può scrivere; tocca a chi ha scritto il progetto → il revisore legge soltanto
+{ const nR0 = db.t.pee_giri_rev.length;
+  const w0 = await pe(async () => { await rvStLoad(_rd.g.archivio_id); rvRender(); rvDocPaint(); return {wait:rvWaitC(), cls:!!document.querySelector('.rv-wait')}; });
+  ok(w0.wait === false && w0.cls === false, 'Turno: quando tocca al revisore il pannello è libero');
+  const rv0 = db.t.pee_revisioni.find(x => x.archivio_id === 'c1'); if (rv0) { rv0.fase = 'compilatore'; rv0.revisore_email = 'luca.bartolomei@cngei.it'; }
+  const w1 = await pe(async () => { await rvStLoad(_rd.g.archivio_id); rvRender(); rvDocPaint(); try { const a0 = _rd.anchors.find(x => x.sec === 2 && x.kind === 'row'); rvDocOpen(a0.key); } catch (e) {} await new Promise(r => setTimeout(r, 600)); rvDocPaint(); const tx = Array.from(document.querySelectorAll('#rv-dock textarea, .rv-foot textarea, #rv-doc textarea, .rv-ed textarea')); return {wait:rvWaitC(), cls:!!document.querySelector('.rv-wait'), ro:tx.length ? tx.every(x => x.readOnly || x.disabled) : null, n:tx.length}; });
+  ok(w1.wait === true && w1.cls === true, 'Turno: quando tocca a chi ha scritto il progetto il pannello del revisore è bloccato: ' + JSON.stringify(w1));
+  ok(w1.ro === true && w1.n > 0, 'Turno: i campi di nota del revisore sono in sola lettura (' + w1.n + ' campi)');
+  await pe(() => rvPut('nota', 'c:1|minima-entità-educativa|aspetti-positivi', '', 'Nota che non deve partire')); await sleep(800);
+  ok(db.t.pee_giri_rev.length === nR0, 'Turno: nessuna nota del revisore viene salvata mentre tocca al compilatore');
+  if (rv0) { rv0.fase = 'revisore'; }
+  await pe(async () => { await rvStLoad(_rd.g.archivio_id); rvRender(); rvDocPaint(); });
+  ok(await pe(() => !rvWaitC() && !document.querySelector('.rv-wait')), 'Turno: restituito il turno, il pannello si sblocca'); }
 db.t.pee_piani_contributi.push(...carte);
 
 // ── 4. il compilatore recepisce: dal commento alla Sezione ──

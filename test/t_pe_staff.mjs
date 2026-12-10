@@ -105,6 +105,8 @@ const midB = mem(C3).find(m => m.email === 'bruno@x.it').id;
 await An.ev(m => dbRevoke(m), midB); await sleep(800);
 ok(![C1, C2, C3, AN].some(id => mem(id).some(m => m.email === 'bruno@x.it')), 'revoca di Bruno su un ciclo → fuori da tutta la PE');
 await Bu.ev(async () => { try{ _shRaw = null; }catch(e){} return 1; });
+// sotto carico (Firefox) la sessione di Bruno può essere ancora in ripristino: si attende che CL.user ci sia prima di interrogare
+for (let k = 0; k < 30 && !(await Bu.ev(() => !!(typeof CL !== 'undefined' && CL.user)).catch(() => false)); k++) await sleep(500);
 ok(await Bu.ev(async () => (await dbShared(true)).length) === 0, 'Bruno: non vede più nulla di Anna');
 ok(db.t.pee_archivi.filter(r => r.user_id === A.id).length === 5 && db.t.pee_archivi.find(r => r.id === AN).data.ver.bene.includes('+DARIO'), 'i dati di Anna (3 cicli, la copia e la verifica) sono intatti');
 

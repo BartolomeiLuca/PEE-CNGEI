@@ -12,7 +12,7 @@ const PROFILES = {
 const name = process.argv[2] || 'chrome-win'; const [engine, dev] = PROFILES[name];
 const base = (await serve()) + 'anteprima/';
 const db = new FakeDB(); const u = db.addUser('luca@x.it', 'password123', 'Luca Titolare');
-db.t.pee_profili.push({user_id:u.id, nome:'Luca Titolare', ruolo:'cg', branca:null, sezione:'Pesaro', gruppo:'1', area_rcdf:'altoadriatico', dashboard:{}});
+db.t.pee_profili.push({user_id:u.id, nome:'Luca Titolare', ruolo:'cds',   /* dal 28/11 il Progetto di Sezione lo scrive solo il Commissario: chi ha un altro ruolo lo legge soltanto */ branca:null, sezione:'Pesaro', gruppo:'1', area_rcdf:'altoadriatico', dashboard:{}});
 const br = await launch(engine); const d = Object.assign({}, dev); delete d.defaultBrowserType; if(engine === 'firefox') delete d.isMobile;
 const pa = await person(br, db, {ctx: d}); const P = pa.page, ev = (f, a) => P.evaluate(f, a);
 console.log('— ' + name + ' (' + engine + ', ' + (d.viewport || {}).width + '×' + (d.viewport || {}).height + ')');
@@ -40,6 +40,8 @@ db.t.pee_piani.push({id:'s1', owner_id:uc.id, owner_email:'comm@x.it', tipo:'sez
   data:{v:1, sezione:'Pesaro', analisi:[], swot:null, obiettivi:[0, 1, 2, 3].map(n => ({id:'so' + n, testo:lungo2 + ' ' + n, aree:['educativa', 'gestionale', 'territorio'], ricadute:false, origine:'', rif:'', indirizzi:['ps26:1.1', 'ps26:2.1', 'ps26:4.2']})), azioni:[], uniti:[], spunti:[], spg:[], tappe:[], delibera:{data:'', luogo:''}}});
 db.t.pee_piani.push({id:'g1', owner_id:u.id, owner_email:'luca@x.it', tipo:'gruppo', titolo:'Piano di Gruppo', anno_inizio:2026, durata:3, stato:'bozza', archivio_id:null, rev:1, updated_at:new Date().toISOString(), created_at:new Date().toISOString(),
   data:{v:1, titolareNome:'Luca', sezione:'Pesaro', analisi:[], swot:null, obiettivi:[ob('go1', 'Più famiglie nel Gruppo', [])], azioni:[], uniti:[], spunti:[], spg:[], tappe:[], delibera:{data:'', luogo:''}}});
+// il Piano di Gruppo lo scrive il Capo Gruppo: il profilo torna «cg»
+db.t.pee_profili.find(x => x.user_id === u.id).ruolo = 'cg'; await ev(() => location.reload()); await sleep(3500);
 await ev(() => pnOpen('g1')); await sleep(1800); await ev(() => pnSez('obi')); await sleep(600);
 ok(await ev(() => document.querySelectorAll('#pn-pds .pn-ni').length) === 4, 'Piano di Gruppo: elenco «Dal Progetto di Sezione» con 4 obiettivi');
 await sw('Dal Progetto di Sezione'); ok(await fuori() === 0, 'Dal Progetto di Sezione: niente esce dalle schede');

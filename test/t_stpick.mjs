@@ -5,7 +5,7 @@ const base = await serve(); const db = new FakeDB(); db.sql13 = true;
 const A = db.addUser('anna@x.it', 'password123', 'Anna Rossi');
 const br = await launch(engine); const pa = await person(br, db), P = pa.page, ev = (f, a) => P.evaluate(f, a);
 const toStaff = () => ev(() => { window._pjPick = true; confirmBackToLanding(); selectMode('staff'); try{ selectRuolo('CU'); }catch(e){} STAFF_RUOLO = STAFF_RUOLO || 'CU'; startTool(); });
-const waitMode = m => P.waitForFunction(m => MODE === m && document.getElementById('main-app').style.display === 'block', m, {timeout: 20000});
+const waitMode = m => P.waitForFunction(m => typeof MODE !== 'undefined' && MODE === m && document.getElementById('main-app').style.display === 'block', m, {timeout: 20000});
 await loginAs(P, base, A);
 // la mia Unità vera
 await ev(() => { document.getElementById('cl-ov') || 0; }); await ev(() => clOpen()); await sleep(800);
