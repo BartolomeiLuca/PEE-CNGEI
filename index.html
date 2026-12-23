@@ -9189,7 +9189,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612031014'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612230818'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -15991,7 +15991,8 @@ async function clLogout(){
   try{ sessionStorage.removeItem('bussola_ro'); sessionStorage.setItem('bussola_opened_msg', 'Sei uscito dall’account: il tuo lavoro è al sicuro nel cloud e lo ritrovi quando rientri.'); }catch(e){}
   appReload();
 }
-function clForget(){ CL.ctx = null; CL.pending = false; clearTimeout(CL.timer); clSaveCtx(); try{ localStorage.removeItem(CL_LS); localStorage.removeItem(CL_BASE); localStorage.removeItem('bussola_pee_ro_v1'); localStorage.removeItem('bussola_cloud_ctx_ro'); }catch(e){} }
+function clForget(){ CL.ctx = null; CL.pending = false; clearTimeout(CL.timer); clSaveCtx(); try{ localStorage.removeItem(CL_LS); localStorage.removeItem(CL_BASE); localStorage.removeItem('bussola_pee_ro_v1'); localStorage.removeItem('bussola_cloud_ctx_ro'); }catch(e){}
+  try{ Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k)).forEach(k => localStorage.removeItem(k)); ['bussola_giro_word', 'bussola_giro_docq', 'bussola_giro_wcap', 'bussola_rp_open', 'bussola_view'].forEach(k => sessionStorage.removeItem(k)); }catch(e){} }   // 23/12: anche i documenti di revisione aperti (contengono il testo del progetto)
 // progetto aperto in questo browser da un altro account: lo tolgo (resta al sicuro nel cloud di chi lo ha)
 async function clCtxGuard(){
   try{
@@ -17959,6 +17960,9 @@ window.cloudDetach = clDetach;
 let _clTouched = false, _clUserAt = 0, _clLast = null;
 // 11/11: contano anche i trascinamenti (drop, dragend, pointerup) e la tastiera: un trascinamento fatto dopo una pausa non lasciava traccia e non arrivava al cloud
 ['input','change','click','drop','dragend','pointerup','keydown'].forEach(ev => document.addEventListener(ev, e => { if(e.isTrusted){ _clTouched = true; _clUserAt = Date.now(); } }, true));
+// 23/12: il tempo passato a leggere una domanda del browser non deve far scadere il gesto che l'ha aperta: rispondendo dopo 10 secondi la modifica non partiva verso il cloud, pur con scritto «Salvato»
+['confirm','prompt','alert'].forEach(k => { const nat = window[k]; if(typeof nat !== 'function') return;
+  window[k] = function(...a){ const recente = Date.now() - _clUserAt < 10000; const r = nat.apply(window, a); if(recente){ _clTouched = true; _clUserAt = Date.now(); } return r; }; });
 // annoto quali campi ha cambiato davvero la persona: servono a decidere chi vince quando due versioni toccano lo stesso campo
 function clNoteUserPaths(){
   try{
@@ -20099,6 +20103,8 @@ function cduPayload(st, pre, nome){
   if(pre && pre.num){ o.n = {tot:pre.num.tot || 0, m:pre.num.m || 0, f:pre.num.f || 0, ann:(pre.num.ann || []).map(x => parseInt(x, 10) || 0), staff:(pre.staff && pre.staff.n) || 0, ruoli:(pre.staff && pre.staff.ruoli) || []}; }
   else { const n = st.n || {}; o.n = {tot:parseInt(n.tot, 10) || 0, m:parseInt(n.m, 10) || 0, f:parseInt(n.f, 10) || 0, ann:[], staff:parseInt(n.staff, 10) || 0, ruoli:[]}; }
   // 27/11: la Carta si consegna solo dalla programmazione dell’Unità (la regola è anche nel database: fonte 'pee')
+  // 23/12: le righe scritte con la Carta nuova non si perdono se si riconsegna da una pagina rimasta aperta con questa versione
+  if(st.r && typeof st.r === 'object' && Object.keys(st.r).length){ o.v = 2; o.r = {}; Object.keys(st.r).forEach(k => { const x = st.r[k] || {}, p = String(x.p || ''), n = String(x.n || ''); if(p.trim() || n.trim()) o.r[k] = {p:p.slice(0, 1200), n:n.slice(0, 1200)}; }); }
   if(pre){ o.fonte = 'pee'; if(pre.edu && pre.edu.length) o.edu = pre.edu.map(x => ({amb:x.amb, pri:x.pri, nec:String(x.nec || '').slice(0, 400), ob:(x.ob || []).slice(0, 4).map(t => String(t).slice(0, 300))})); } else o.fonte = 'libera';
   return o;
 }
