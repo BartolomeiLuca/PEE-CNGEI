@@ -1,0 +1,8 @@
+// F4 · Consegno la Carta dalla nuova, poi apro lo stesso progetto con la versione in uso (altra scheda rimasta aperta, altro computer) e premo di nuovo «Consegna». Le righe della Carta nuova restano? Nel progetto e nel Gruppo?
+import { avvia, fine, ripeti, chi, mondoCarta, carta, sleep } from '../lib.mjs'; await avvia();
+await ripeti('F4 Carta nuova riconsegnata dalla versione in uso', async () => {
+  const {db, cu} = mondoCarta(); const apri = async v => { const w = await chi(db, cu, v); await w.ev(() => { shOpen('a1', 0); }).catch(() => {}); await sleep(4000); await w.ev(() => shCdU()); await sleep(1800); await w.ev(() => document.querySelectorAll('#panel-pp details').forEach(x => { x.open = true; })); return w; };
+  let w = await apri('nuova'); await w.P.fill('#cdu-r-gs-n', 'RIGA NUOVA'); await sleep(3500); await w.P.click('#cdu-go'); await sleep(3500); const g1 = /RIGA NUOVA/.test(JSON.stringify(carta(db))); await w.ctx.close();
+  w = await apri('uso'); const vede = await w.ev(() => /RIGA NUOVA/.test(document.getElementById('panel-pp').innerHTML)); await w.P.fill('#cdu-b5', 'aggiunta dalla vecchia'); await sleep(3500); await w.P.click('#cdu-go'); await sleep(3500); await w.ctx.close();
+  const g2 = JSON.stringify(carta(db)), pj = JSON.stringify(db.t.pee_archivi.find(a => a.id === 'a1').data.scheda.cdu); return {atteso:'«RIGA NUOVA» resta nel progetto e nella Carta letta dal Gruppo', ottenuto:`Gruppo dopo la nuova: ${g1}; la vecchia la mostra: ${vede}; dopo la riconsegna dalla vecchia: nel progetto ${/RIGA NUOVA/.test(pj)}, nel Gruppo ${/RIGA NUOVA/.test(g2)}`, difetto:g1 ? !(/RIGA NUOVA/.test(pj) && /RIGA NUOVA/.test(g2)) : null}; });
+await fine();
