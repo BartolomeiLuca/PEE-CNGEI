@@ -9189,7 +9189,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612230818'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612231807'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -15792,6 +15792,7 @@ async function clInit(){
     const {data} = await CL.sb.auth.getSession();
     CL.user = data.session ? data.session.user : null;
     if(CL.user){ try{ localStorage.setItem('bussola_had_account', '1'); }catch(e){} }
+    if(CL.user && window.BRO && clPuliziaAltri(CL.user.id)){ try{ sessionStorage.removeItem('bussola_ro'); }catch(e){} appReload(); return; }   // la lettura aperta era di un'altra persona
     if(CL.user && !window.BRO && await clCtxGuard()){ appReload(); return; }
     try{ const cr = sessionStorage.getItem('bussola_creato'); if(cr){ sessionStorage.removeItem('bussola_creato'); if(CL.user) setTimeout(() => clCreatoShow(cr), 900); } }catch(e){}
     clSetStatus(CL.user && CL.ctx ? 'ok' : '');
@@ -15992,10 +15993,22 @@ async function clLogout(){
   appReload();
 }
 function clForget(){ CL.ctx = null; CL.pending = false; clearTimeout(CL.timer); clSaveCtx(); try{ localStorage.removeItem(CL_LS); localStorage.removeItem(CL_BASE); localStorage.removeItem('bussola_pee_ro_v1'); localStorage.removeItem('bussola_cloud_ctx_ro'); }catch(e){}
-  try{ Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k)).forEach(k => localStorage.removeItem(k)); ['bussola_giro_word', 'bussola_giro_docq', 'bussola_giro_wcap', 'bussola_rp_open', 'bussola_view'].forEach(k => sessionStorage.removeItem(k)); }catch(e){} }   // 23/12: anche i documenti di revisione aperti (contengono il testo del progetto)
+  try{ Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k)).forEach(k => localStorage.removeItem(k)); ['bussola_giro_word', 'bussola_giro_docq', 'bussola_giro_wcap', 'bussola_rp_open', 'bussola_view', 'bussola_mail_ok'].forEach(k => sessionStorage.removeItem(k)); }catch(e){} clPuliziaAltri(null); }   // 23/12: anche i documenti di revisione aperti (contengono il testo del progetto)
 // progetto aperto in questo browser da un altro account: lo tolgo (resta al sicuro nel cloud di chi lo ha)
+// 23/12: nome, ruolo ed email non restano nel browser dopo «Esci»; se la sessione cade e poi entra un'altra persona, spariscono anche i documenti di chi c'era prima
+function clPuliziaAltri(uid){
+  try{
+    const prima = localStorage.getItem('bussola_ult_uid'), altra = !!(uid && prima && prima !== uid); if(uid && prima === uid) return false;
+    if(uid && window.BRO && !altra){ localStorage.setItem('bussola_ult_uid', uid); return false; }   // prima volta su questo browser con una lettura già aperta: non le tolgo il documento sotto gli occhi
+    Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k) || (/^pee_profilo_/.test(k) && k !== 'pee_profilo_' + uid)).forEach(k => localStorage.removeItem(k));
+    if(!window.BRO || altra){ localStorage.removeItem('bussola_pee_ro_v1'); localStorage.removeItem('bussola_cloud_ctx_ro'); }
+    if(uid) localStorage.setItem('bussola_ult_uid', uid); else localStorage.removeItem('bussola_ult_uid');
+    return altra;
+  }catch(e){ return false; }
+}
 async function clCtxGuard(){
   try{
+    if(CL.user && !window.BRO) clPuliziaAltri(CL.user.id);
     if(!CL.user || !CL.ctx || window.BRO) return false;
     if(CL.ctx.uid === CL.user.id) return false;
     let mine = false;
@@ -25622,8 +25635,9 @@ window.cduDeliver = async function(){
   if(!confirm('Consegni la Carta di Unità all’Ascolto ' + it.g.n + ' di «' + (it.p.titolo || 'Piano di Gruppo') + '»?\n\nControlla che non ci siano nomi di ragazzi e ragazze né giudizi sulle persone. Puoi consegnarla di nuovo fino alla chiusura dell’Ascolto.')) return;
   const b = $('cdu-go'); if(b) b.disabled = true;
   try{
+    const t0 = Date.now();   // 23/12: ciò che si corregge mentre la Carta è in viaggio risulta «cambiato dopo la consegna»
     await PIANI.contributoSalva(it.g.id, 'unita', cduPayload(c, cduPre(), cduUnitaNome()), true);
-    c.cons = {gid:it.g.id, pid:it.p.id, g:it.g.n, t:it.p.titolo || '', il:isoOggi(), ts:Date.now(), uid:(CL.user && CL.user.id) || '', dn:clMyName() || ''}; scheda.cdu = c; saveData(true);
+    c.cons = {gid:it.g.id, pid:it.p.id, g:it.g.n, t:it.p.titolo || '', il:isoOggi(), ts:t0, uid:(CL.user && CL.user.id) || '', dn:clMyName() || ''}; scheda.cdu = c; saveData(true);
     showToast('Carta di Unità consegnata.'); if(SH.ppv === 'cdu') shCdU();
   }catch(e){ if(b) b.disabled = false; showToast(typeof pianoErr === 'function' ? pianoErr(e) : clErr(e)); }
 };
