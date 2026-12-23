@@ -4558,8 +4558,9 @@ function saveDataDebounced() {
 // Qui ogni identificativo con caratteri non ammessi diventa innocuo, e con lui tutti i richiami uguali (così i collegamenti restano). I dati normali non cambiano.
 function idSani(d){
   try{
-    const RX = /["'<>`&\\\s]/, map = new Map(), pul = x => { let h = 0; for(let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; return x.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30) + '_' + (h >>> 0).toString(36); };
-    const cerca = o => { if(!o || typeof o !== 'object') return; if(Array.isArray(o)){ o.forEach(cerca); return; } Object.keys(o).forEach(k => { const v = o[k]; if((k === 'id' || k === 'aid' || k === 'uid' || k === 'gid') && typeof v === 'string' && RX.test(v)) map.set(v, pul(v)); else cerca(v); }); };
+    const RX = /["'<>`&\\]/, map = new Map(), pul = x => { let h = 0; for(let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; return x.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30) + '_' + (h >>> 0).toString(36); };
+    const cerca = o => { if(!o || typeof o !== 'object') return; if(Array.isArray(o)){ o.forEach(cerca); return; } Object.keys(o).forEach(k => { const v = o[k]; if((k === 'uscite' || k === 'prog') && v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(z => { if(RX.test(z)) map.set(z, pul(z)); });   // qui l'identificativo è il nome della casella
+      if((k === 'id' || k === 'aid' || k === 'uid' || k === 'gid') && typeof v === 'string' && RX.test(v)) map.set(v, pul(v)); else cerca(v); }); };
     cerca(d); if(!map.size) return d;
     const cambia = o => { if(typeof o === 'string') return map.has(o) ? map.get(o) : o; if(!o || typeof o !== 'object') return o; if(Array.isArray(o)) return o.map(cambia); const r = {}; Object.keys(o).forEach(k => { r[map.has(k) ? map.get(k) : k] = cambia(o[k]); }); return r; };
     return cambia(d);
@@ -9203,7 +9204,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612231209'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612232155'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -15644,7 +15645,7 @@ function dbArcInval(){ _arcRaw = null; _memRaw = {}; _shRaw = null; }
 function dbArcRaw(){
   const uid = CL.user.id;
   if(_arcRaw && _arcRaw.uid === uid && Date.now() - _arcRaw.t < 300) return _arcRaw.p;
-  const p = (async () => { const {data, error} = await CL.sb.from('pee_archivi').select('id,anno,titolo,meta,updated_at').eq('user_id', uid); if(error) throw error; return data || []; })();
+  const p = (async () => { const {data, error} = await CL.sb.from('pee_archivi').select('id,anno,titolo,meta,updated_at').eq('user_id', uid); if(error) throw error; return idSani(data || []); })();
   const rec = {uid, t:Date.now(), p}; _arcRaw = rec; p.catch(() => { if(_arcRaw === rec) _arcRaw = null; });
   return p;
 }
@@ -15690,7 +15691,7 @@ async function clTrashKill(id){ if(!confirm('Eliminare questo progetto per sempr
 async function dbGet(id){
   const {data, error} = await CL.sb.from('pee_archivi').select('id,anno,titolo,data,updated_at').eq('id', id).maybeSingle();
   if(error) throw error;
-  return data ? {id:data.id, anno:data.anno, titolo:data.titolo, data:data.data||{}, ts:clTs(data.updated_at), raw:data.updated_at} : null;
+  return data ? {id:data.id, anno:data.anno, titolo:data.titolo, data:idSani(data.data||{}), ts:clTs(data.updated_at), raw:data.updated_at} : null;
 }
 async function dbTs(id){
   const {data, error} = await CL.sb.from('pee_archivi').select('updated_at').eq('id', id).maybeSingle();
@@ -15830,6 +15831,7 @@ async function clInit(){
     const {data} = await CL.sb.auth.getSession();
     CL.user = data.session ? data.session.user : null;
     if(CL.user){ try{ localStorage.setItem('bussola_had_account', '1'); }catch(e){} }
+    if(CL.user && window.BRO && clPuliziaAltri(CL.user.id)){ try{ sessionStorage.removeItem('bussola_ro'); }catch(e){} appReload(); return; }   // la lettura aperta era di un'altra persona
     if(CL.user && !window.BRO && await clCtxGuard()){ appReload(); return; }
     try{ const cr = sessionStorage.getItem('bussola_creato'); if(cr){ sessionStorage.removeItem('bussola_creato'); if(CL.user) setTimeout(() => clCreatoShow(cr), 900); } }catch(e){}
     clSetStatus(CL.user && CL.ctx ? 'ok' : '');
@@ -16030,10 +16032,22 @@ async function clLogout(){
   appReload();
 }
 function clForget(){ CL.ctx = null; CL.pending = false; clearTimeout(CL.timer); clSaveCtx(); try{ localStorage.removeItem(CL_LS); localStorage.removeItem(CL_BASE); localStorage.removeItem('bussola_pee_ro_v1'); localStorage.removeItem('bussola_cloud_ctx_ro'); }catch(e){}
-  try{ Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k)).forEach(k => localStorage.removeItem(k)); ['bussola_giro_word', 'bussola_giro_docq', 'bussola_giro_wcap', 'bussola_rp_open', 'bussola_view'].forEach(k => sessionStorage.removeItem(k)); }catch(e){} }   // 23/12: anche i documenti di revisione aperti (contengono il testo del progetto)
+  try{ Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k)).forEach(k => localStorage.removeItem(k)); ['bussola_giro_word', 'bussola_giro_docq', 'bussola_giro_wcap', 'bussola_rp_open', 'bussola_view', 'bussola_mail_ok'].forEach(k => sessionStorage.removeItem(k)); }catch(e){} clPuliziaAltri(null); }   // 23/12: anche i documenti di revisione aperti (contengono il testo del progetto)
 // progetto aperto in questo browser da un altro account: lo tolgo (resta al sicuro nel cloud di chi lo ha)
+// 23/12: nome, ruolo ed email non restano nel browser dopo «Esci»; se la sessione cade e poi entra un'altra persona, spariscono anche i documenti di chi c'era prima
+function clPuliziaAltri(uid){
+  try{
+    const prima = localStorage.getItem('bussola_ult_uid'), altra = !!(uid && prima && prima !== uid); if(uid && prima === uid) return false;
+    if(uid && window.BRO && !altra){ localStorage.setItem('bussola_ult_uid', uid); return false; }   // prima volta su questo browser con una lettura già aperta: non le tolgo il documento sotto gli occhi
+    Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k) || (/^pee_profilo_/.test(k) && k !== 'pee_profilo_' + uid)).forEach(k => localStorage.removeItem(k));
+    if(!window.BRO || altra){ localStorage.removeItem('bussola_pee_ro_v1'); localStorage.removeItem('bussola_cloud_ctx_ro'); }
+    if(uid) localStorage.setItem('bussola_ult_uid', uid); else localStorage.removeItem('bussola_ult_uid');
+    return altra;
+  }catch(e){ return false; }
+}
 async function clCtxGuard(){
   try{
+    if(CL.user && !window.BRO) clPuliziaAltri(CL.user.id);
     if(!CL.user || !CL.ctx || window.BRO) return false;
     if(CL.ctx.uid === CL.user.id) return false;
     let mine = false;
@@ -16270,9 +16284,11 @@ async function clRestoreVersion(vid){
     const v = await dbVersionGet(vid); if(!v){ clToast('Versione non trovata'); return; }
     await dbSnap(CL.ctx.id, clSnapshot(), 'Prima del ripristino');
     // 23/12: tornare a una versione vecchia non riaccende un consenso tolto né cambia ciò che risulta consegnato: valgono quelli di adesso
-    try{ const vs = v.data && v.data.scheda, P0 = ((scheda || {}).cg2 || {}).piano || {}, k0 = ((scheda || {}).cdu || {}).cons;
-      if(vs && vs.cg2 && vs.cg2.piano){ const stesso = P0.cond && P0.id === vs.cg2.piano.id; vs.cg2.piano.cond = !!stesso; delete vs.cg2.piano.vh; if(!stesso) delete vs.cg2.vetrina; }
-      if(vs && vs.cdu){ if(k0) vs.cdu.cons = JSON.parse(JSON.stringify(k0)); else delete vs.cdu.cons; } }catch(e){}
+    try{ const vs = v.data && v.data.scheda, P0 = Object.assign({}, ((scheda || {}).cg2 || {}).piano), k0 = ((scheda || {}).cdu || {}).cons;
+      if(vs && vs.cg2 && vs.cg2.piano){ const stesso = P0.cond && P0.id === vs.cg2.piano.id; vs.cg2.piano.cond = !!stesso; delete vs.cg2.piano.vh; delete vs.cg2.vetrina;
+        if(stesso){ const q = scheda.cg2; try{ scheda.cg2 = vs.cg2; cgVetrinaAgg(); } finally{ scheda.cg2 = q; } } }   // chi legge il Piano continua a vedere il percorso, com'è nella versione ripristinata
+      if(vs && k0){ vs.cdu = vs.cdu || window.cduVuota(); vs.cdu.cons = JSON.parse(JSON.stringify(k0)); } else if(vs && vs.cdu) delete vs.cdu.cons; }catch(e){}
+    try{ const cd = (((scheda || {}).cg2 || {}).piano || {}).cond, vd = (((v.data || {}).scheda || {}).cg2 || {}).piano || {}; if(cd && !vd.cond) sessionStorage.setItem('bussola_opened_msg', 'Versione ripristinata. Qui il Piano collegato non è lo stesso: il tuo percorso non si legge più dal Piano. Se vuoi, riattivalo nella Sezione 3.'); }catch(e){}
     lsSet(CL_LS, JSON.stringify(v.data||{}));
     CL.ctx.ts = await dbUpdate(CL.ctx.id, v.data||{}, clMeta(v.data||{})); CL.ctx.dirty = false; clSaveCtx(); clBaseSet(v.data||{});
     appReload();
@@ -16382,7 +16398,7 @@ const PIANI = {
       if(((SH.prof || {}).ruolo) === 'snr'){ try{ const r = (await this.pdcSenior()).find(x => x.id === id); if(r) return Object.assign({owner_id:'', owner_email:'', archivio_id:null, updated_by_nome:''}, r, {tipo:'clan', ruolo:'lettore'}); }catch(e){} }
       return null;
     }
-    data.ruolo = await this.ruolo(data); return data;
+    data.data = idSani(data.data); data.ruolo = await this.ruolo(data); return data;
   },
   async ruolo(p){
     if(p.owner_id === (CL.user && CL.user.id)) return 'titolare';
@@ -16394,7 +16410,7 @@ const PIANI = {
     const row = {tipo:o.tipo, titolo:String(o.titolo || '').slice(0, 160), anno_inizio:o.anno_inizio, durata:o.durata || 3, data:o.data || {}};
     if(o.stato) row.stato = o.stato; if(o.archivio_id) row.archivio_id = o.archivio_id;
     const {data, error} = await CL.sb.from('pee_piani').insert(row).select('*').single(); if(error) throw error;
-    data.ruolo = 'titolare'; return data;
+    data.data = idSani(data.data); data.ruolo = 'titolare'; return data;
   },
   // salva modifiche (patch: titolo, anno_inizio, durata, stato, archivio_id, data); p = il piano com'è stato letto
   // restituisce il piano aggiornato; se un'altra persona ha salvato prima lancia un errore con .conflitto = true
@@ -16408,7 +16424,7 @@ const PIANI = {
     if(ac && ac.signal.aborted && error) throw Object.assign(new Error('Il server non ha risposto in tempo: riprovo tra poco.'), {code:'timeout'});
     if(error){ if(error.code === '40001' || error.code === 'PE409' || /modificato da un.altra persona/i.test(error.message || '')){ const e = new Error(error.message); e.code = '40001'; e.conflitto = true; throw e; } throw error; }
     if(!data) throw Object.assign(new Error('row-level security'), {code:'42501'});
-    data.ruolo = p.ruolo; return data;
+    data.data = idSani(data.data); data.ruolo = p.ruolo; return data;
   },
   async elimina(id){ const {error} = await CL.sb.from('pee_piani').delete().eq('id', id); if(error) throw error; const c = await CL.sb.from('pee_piani').select('id').eq('id', id).maybeSingle(); if(c.data) throw Object.assign(new Error('row-level security'), {code:'42501'}); },
   // storico (mai modificato): motivo = manuale | stato | verifica | aggiornamento | staffetta | auto
@@ -16419,7 +16435,7 @@ const PIANI = {
   async versioni(id, conDati){
     const {data, error} = await CL.sb.from('pee_piani_versioni').select('id,n,motivo,nota,stato,autore_nome,created_at' + (conDati ? ',data' : '')).eq('piano_id', id).order('n', {ascending:false}); if(error) throw error; return data || [];
   },
-  async versioneDati(vid){ const {data, error} = await CL.sb.from('pee_piani_versioni').select('id,n,motivo,nota,stato,autore_nome,created_at,data').eq('id', vid).maybeSingle(); if(error) throw error; return data; },
+  async versioneDati(vid){ const {data, error} = await CL.sb.from('pee_piani_versioni').select('id,n,motivo,nota,stato,autore_nome,created_at,data').eq('id', vid).maybeSingle(); if(error) throw error; if(data) data.data = idSani(data.data); return data; },
   // inviti al piano
   async membri(id){ const {data, error} = await CL.sb.from('pee_piani_membri').select('id,email,ruolo,etichetta,nome,visto_il,created_at').eq('piano_id', id).order('created_at'); if(error) throw error; return data || []; },
   async invita(id, email, ruolo, etichetta, nome){
@@ -16480,17 +16496,19 @@ const PIANI = {
   async calInviti(anno){ const {data, error} = await CL.sb.rpc('pee_cal_inviti', {p_anno:anno}); if(error) throw error; return Array.isArray(data) ? data : []; },
   async calSezione(anno){ const {data, error} = await CL.sb.rpc('pee_cal_sezione', {p_anno:anno}); if(error) throw error; return Array.isArray(data) ? data : []; },
   // 29/11: i piani deliberati/approvati della mia Sezione (Progetto di Sezione, Progetto di Clan) e del mio Gruppo (Piano di Gruppo), interi, in sola lettura, senza invito
-  async lettiSezione(){ const {data, error} = await CL.sb.rpc('pee_piani_letti'); if(error) throw error; return Array.isArray(data) ? data : []; },
+  async lettiSezione(){ const {data, error} = await CL.sb.rpc('pee_piani_letti'); if(error) throw error; return Array.isArray(data) ? idSani(data) : []; },
   async pdcSenior(){ const {data, error} = await CL.sb.rpc('pee_pdc_per_senior'); if(error) throw error; return Array.isArray(data) ? data : []; },
   async pdcSezione(){ const {data, error} = await CL.sb.rpc('pee_pdc_della_mia_sezione'); if(error) throw error; return Array.isArray(data) ? data : []; },
   async giroStato(g){ const {data, error} = await CL.sb.rpc('pee_piano_giro_stato', {g}); if(error) throw error; return data || []; },
   async giroChiudi(g, tipo){ const {error} = await CL.sb.rpc('pee_piano_giro_chiudi', {g, tipo_:tipo || 'anticipata'}); if(error) throw error; },
   // contributi con il nome: i miei sempre; quelli delle altre persone solo se consegnati e dopo aver consegnato le mie carte (o ad Ascolto chiuso)
   async contributi(g){ const col = 'id,giro_id,autore_id,autore_nome,tipo,data,consegnato,consegnato_il,updated_at'; let q = await CL.sb.from('pee_piani_contributi').select(col + ',autore_etichetta,autore_branca').eq('giro_id', g).order('created_at'); if(q.error && /autore_etichetta|autore_branca|column/i.test(String(q.error.message || ''))) q = await CL.sb.from('pee_piani_contributi').select(col).eq('giro_id', g).order('created_at'); const {data, error} = q; if(error) throw error; return data || []; },
-  async contributoSalva(g, tipo, dati, consegnato){
+  // se = updated_at letto prima: scrive solo se nel frattempo non è cambiato niente (altrimenti restituisce false)
+  async contributoSalva(g, tipo, dati, consegnato, se){
     const me = CL.user.id;
     const una = async () => { const r = await CL.sb.from('pee_piani_contributi').select('id,consegnato').eq('giro_id', g).eq('autore_id', me).eq('tipo', tipo).maybeSingle(); if(r.error) throw r.error; return r.data; };
     let ex = await una();
+    if(se){ if(!ex) return false; const {data, error} = await CL.sb.from('pee_piani_contributi').update({data:dati, consegnato:!!consegnato}).eq('id', ex.id).eq('updated_at', se).select('id').maybeSingle(); if(error) throw error; return !!data; }
     if(!ex){ const {error} = await CL.sb.from('pee_piani_contributi').insert({giro_id:g, tipo, data:dati, consegnato:!!consegnato}); if(!error) return; if(error.code !== '23505') throw error; ex = await una(); }
     if(ex){ const {data, error} = await CL.sb.from('pee_piani_contributi').update({data:dati, consegnato:!!consegnato}).eq('id', ex.id).select('id').maybeSingle(); if(error) throw error; if(!data) throw Object.assign(new Error('row-level security'), {code:'42501'}); }
   },
@@ -16629,7 +16647,7 @@ async function dbSharedRaw(){
   const {data, error} = await CL.sb.from('pee_membri').select('id,archivio_id,owner_email' + (roles ? ',ruolo,visto_il' : '')).eq('email', clLc(CL.user.email));
   if(error) throw error; const rows = data||[]; if(!rows.length) return [];
   const {data:ar, error:e2} = await CL.sb.from('pee_archivi').select('id,anno,titolo,meta,updated_at').in('id', rows.map(r=>r.archivio_id));
-  if(e2) throw e2;
+  if(e2) throw e2; (ar || []).forEach(x => { x.meta = idSani(x.meta); });
   return rows.map(r => { const a = (ar||[]).find(x=>x.id===r.archivio_id&&!(x.meta&&x.meta.cest)); return a ? {mid:r.id, id:a.id, anno:a.anno, titolo:a.titolo, meta:a.meta||{}, ts:clTs(a.updated_at), owner:r.owner_email, ruolo:(roles && (clEditRole(r.ruolo) || r.ruolo === 'commissario')) ? r.ruolo : 'lettore', nuovo:!!(roles && !r.visto_il)} : null; }).filter(Boolean);
 }
 async function dbSgList(id){
@@ -20405,7 +20423,7 @@ function cduFormHTML(o){
         if(pe && x.k === 'fi'){ const f = pre.form, c = f.c || {};
           b += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla tabella del vostro staff (sola lettura, solo conteggi)</span><div class="cdu-ed"><i>Formazione dello staff</i><div class="gi-tx">${f.dic} ${f.dic === 1 ? 'persona' : 'persone'} su ${f.tot} ${f.dic === 1 ? 'ha indicato' : 'hanno indicato'} la formazione: FOR.IN ${c.for_in || 0}, FOR.M ${c.for_m || 0}, FOR.A ${c.for_a || 0}, FOR.G ${c.for_g || 0}${f.dic < f.tot ? '. Dato incompleto: mancano ' + (f.tot - f.dic) + ' ' + (f.tot - f.dic === 1 ? 'persona' : 'persone') : ''}.</div></div></div>`; }
         if(pe && x.k === 'sc'){ const n = pre.num, stt = numRifStato(n.tot, br), rf = NUM_RIF[br];
-          b += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla vostra programmazione (sola lettura)</span><div class="cdu-ed"><i>Quanti siete</i><div class="gi-tx"><b>${n.tot}</b> tra ragazzi e ragazze${rf ? ' · ' + (stt === 'dentro' ? 'nell’intervallo ' + rf.min + '-' + rf.max + ' del Regolamento (' + rf.art + ')' : stt === 'sotto' ? 'sotto il minimo di ' + rf.min + ' del Regolamento (' + rf.art + '): ammesso per un breve periodo, con un progetto' : 'sopra il massimo di ' + rf.max + ' del Regolamento (' + rf.art + '): ammesso per un breve periodo, con un progetto') : ''}${n.m || n.f ? '. ' + (n.m || 0) + ' maschi, ' + (n.f || 0) + ' femmine' : ''}${(n.ann || []).some(v => v) ? '. Per anno: ' + n.ann.map((v, i) => (i + 1) + '° ' + v).join(', ') : ''}${n.patt ? '. ' + n.patt + (n.patt === 1 ? ' pattuglia' : ' pattuglie') : ''}.</div></div></div>`; }
+          b += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla vostra programmazione (sola lettura)</span><div class="cdu-ed"><i>Quanti siete</i><div class="gi-tx"><b>${n.tot}</b> tra ragazzi e ragazze${rf ? ' · ' + (stt === 'dentro' ? 'nell’intervallo ' + rf.min + '-' + rf.max + ' del Regolamento (' + rf.art + ')' : stt === 'sotto' ? 'sotto il minimo di ' + rf.min + ' del Regolamento (' + rf.art + '): ammesso per un breve periodo, con un progetto' : 'sopra il massimo di ' + rf.max + ' del Regolamento (' + rf.art + '): ammesso per un breve periodo, con un progetto') : ''}${n.m || n.f ? '. ' + numMFTxt(n) : ''}${(n.ann || []).some(v => v) ? '. Per anno: ' + n.ann.map((v, i) => (i + 1) + '° ' + v).join(', ') : ''}${n.patt ? '. ' + n.patt + (n.patt === 1 ? ' pattuglia' : ' pattuglie') : ''}.</div></div></div>`; }
         if(pe && x.k === 'ti'){ const u = pre.q.usc, pl = (n, a, b2) => n + ' ' + (n === 1 ? a : b2);
           b += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dal vostro calendario (sola lettura, solo conteggi)</span><div class="cdu-ed"><i>Uscite e riunioni</i><div class="gi-tx">${pl(u.sede, 'riunione', 'riunioni')}, ${pl(u.giorno, 'uscita in giornata', 'uscite in giornata')}, ${pl(u.bivacco, 'bivacco', 'bivacchi')}, ${pl(u.campo, 'campo', 'campi')}.</div></div></div>`; }
         if(pe && x.k === 'sg'){ const c = pre.q.per.cl.costruita, nn = c[0] + c[1] + c[2];
@@ -20465,10 +20483,21 @@ function cduApplicaDer(o, d){
 }
 // 23/12: a Carta già consegnata si aggiornano da soli SOLO numeri e conteggi. I testi liberi (osservazione, necessità delle priorità, Appunti) possono nominare ragazzi e ragazze:
 // partono solo quando la persona preme «Consegna», mai da soli.
-function cduVivi(d){ return d ? {n:d.n || null, form:d.form || null, q:d.q || null, edu:d.edu.map(x => ({amb:x.amb, id:x.id, pri:x.pri, ob:x.ob}))} : null; }
-function cduTestiSig(d){ return d ? JSON.stringify([d.oss, d.edu.map(x => x.nec), d.appPdg || '']) : ''; }
-function cduApplicaVivi(o, d){
-  const v = cduVivi(d); if(!v) return o; const prima = {}; (o.edu || []).forEach(x => { if(x) prima[x.id || x.pri] = x.nec || ''; });
+function cduVivi(d){ if(!d) return null; let q = d.q || null; if(q && q.st){ q = Object.assign({}, q, {st:Object.assign({}, q.st)}); delete q.st.prof; delete q.st.disp; }   // professioni e disponibilità sono testi: solo con «Consegna»
+  return {n:d.n || null, form:d.form || null, q, edu:d.edu.map(x => ({amb:x.amb, id:x.id, pri:x.pri, ob:x.ob}))}; }
+const cduStT = q => { const s = (q && q.st) || {}; return [s.prof || [], s.disp || []]; };
+function cduTestiSig(d){ return d ? JSON.stringify([d.oss, d.edu.map(x => x.nec), d.appPdg || '', cduStT(d.q)]) : ''; }
+function cduHaTesti(d){ return !!d && (Object.keys(d.oss || {}).length > 0 || d.edu.some(x => x.nec) || !!d.appPdg || cduStT(d.q).some(a => a.length)); }
+// i testi di una Carta, in una forma che si può confrontare: serve a dire se al Gruppo c'è proprio quello che si legge qui
+function cduTestiDi(o){ o = o || {}; const T = v => String(v == null ? '' : v).trim(), L = [];
+  Object.keys(o.r || {}).sort().forEach(k => { const x = o.r[k] || {}; if(T(x.p) || T(x.n)) L.push(['r', k, T(x.p), T(x.n)]); });
+  ['b', 's'].forEach(z => Object.keys(o[z] || {}).sort().forEach(k => { if(T(o[z][k])) L.push([z, k, T(o[z][k])]); }));
+  (o.edu || []).map(x => [T(x && (x.id || x.pri)), T(x && x.nec)]).filter(x => x[1]).sort((a, b) => a[0] < b[0] ? -1 : 1).forEach(x => L.push(['e'].concat(x)));
+  L.push(['a', T(o.appPdg)], ['st', cduStT(o.q)]); return JSON.stringify(L); }
+// nec = le necessità consegnate, ricordate nel progetto: se una priorità si toglie e poi si rimette, al Gruppo torna il testo già consegnato
+function cduApplicaVivi(o, d, nec){
+  const v = cduVivi(d); if(!v) return o; const prima = Object.assign({}, nec || {}), st0 = cduStT(o.q); (o.edu || []).forEach(x => { if(x && x.nec) prima[x.id || x.pri] = x.nec; });
+  if(v.q && v.q.st){ v.q.st.prof = st0[0]; v.q.st.disp = st0[1]; }
   if(v.n) o.n = v.n; if(v.form) o.form = v.form; else delete o.form; if(v.q) o.q = v.q; else delete o.q;
   if(v.edu.length) o.edu = v.edu.map(x => Object.assign({}, x, {nec:prima[x.id] || prima[x.pri] || ''})); else delete o.edu;
   return o;
@@ -20484,7 +20513,7 @@ function cduPayload(st, pre, nome){
   return o;
 }
 function cduVuotaDel(st){ const b = st.b || {}, r = st.r || {}, sm = st.s || {}; return !Object.keys(b).some(k => String(b[k] || '').trim()) && !Object.keys(r).some(k => String((r[k] || {}).p || '').trim() || String((r[k] || {}).n || '').trim()) && !Object.keys(sm).some(k => CDU_RK.has(k) && sm[k]); }
-Object.assign(window, {cduFormHTML, cduApplica, cduPayload, cduGuidaHTML, cduVuota, cduVuotaDel, CDU_BLOCCHI, CDU_SEM, CDU_ENT, CDU_RIGHE, CDU_RK, CDU_SEMS, CDU_DISC, cduDerivati, cduApplicaDer, cduApplicaVivi, cduVivi, cduTestiSig, cduChip, cduNuova, cduSNuova, giChip});
+Object.assign(window, {cduFormHTML, cduApplica, cduPayload, cduGuidaHTML, cduVuota, cduVuotaDel, CDU_BLOCCHI, CDU_SEM, CDU_ENT, CDU_RIGHE, CDU_RK, CDU_SEMS, CDU_DISC, cduDerivati, cduApplicaDer, cduApplicaVivi, cduVivi, cduTestiSig, cduTestiDi, cduHaTesti, cduChip, cduNuova, cduSNuova, giChip});
 
 // ── Carta di Unità nella pagina dell’Ascolto (27/11): qui si legge soltanto. La si scrive e si consegna dalla programmazione dell’Unità ──
 const giSonoCU = () => /^(cu|vcu|senior)$/.test((SH.prof || {}).ruolo || '') || !!unitaOf();
@@ -20557,11 +20586,15 @@ const numLiv = (d, a) => { const L = (d.q || {}).liv; if(!L) return null; const 
 const numCl = (d, k, i) => { const c = (((d.q || {}).per || {}).cl || {})[k]; return Array.isArray(c) ? Number(c[i]) || 0 : null; };
 const numRuoli = (d, re) => { const r = (d.n || {}).ruoli; return Array.isArray(r) ? r.filter(x => re.test(String(x))).length : null; };
 const numSem = (d, ent, k) => { const s = d.s || {}, rows = (CDU_ENT.find(e => e.k === ent) || {righe:[]}).righe.map(x => x.k); const L = rows.map(r => String(s[r] || '').split('|')[0]).filter(Boolean); return L.length ? L.filter(x => x === k).length : null; };
+// 23/12: nella Carta un campo lasciato vuoto arriva come 0. Se maschi e femmine non fanno il totale, lo zero è un dato che manca e non un vero zero
+function numMF(n){ n = n || {}; const t = Number(n.tot) || 0, m = Number(n.m) || 0, f = Number(n.f) || 0; if(!m && !f) return {m:null, f:null}; const torna = !t || m + f === t; return {m:m || (torna ? 0 : null), f:f || (torna ? 0 : null)}; }
+function numMFTxt(n){ const x = numMF(n); if(x.m == null && x.f == null) return ''; return (x.m == null ? 'maschi non indicati' : x.m + ' maschi') + ', ' + (x.f == null ? 'femmine non indicate' : x.f + ' femmine'); }
+window.numMF = numMF; window.numMFTxt = numMFTxt;
 // ogni indicatore: u = valore per Unità, g = valore del Gruppo (se ha senso sommarlo), fmt = come si scrive
 const NUM_IND = [
   {e:'E', id:'tot', lab:'Ragazzi e ragazze', u:d => numN((d.n || {}).tot) || null, g:a => numSum(a)},
-  {e:'E', id:'m', lab:'di cui maschi', sub:1, u:d => d.n && (d.n.m != null) && (Number(d.n.m) || Number(d.n.f)) ? Number(d.n.m) || 0 : null, g:a => numSum(a)},
-  {e:'E', id:'f', lab:'di cui femmine', sub:1, u:d => d.n && (d.n.f != null) && (Number(d.n.m) || Number(d.n.f)) ? Number(d.n.f) || 0 : null, g:a => numSum(a)},
+  {e:'E', id:'m', lab:'di cui maschi', sub:1, u:d => numMF(d.n).m, g:a => numSum(a)},
+  {e:'E', id:'f', lab:'di cui femmine', sub:1, u:d => numMF(d.n).f, g:a => numSum(a)},
   {e:'E', id:'patt', lab:'Pattuglie o equipaggi del Reparto (Regolamento: da 2 a 6)', u:(d, br) => br === 'E' ? (numN((d.n || {}).patt) || null) : null, g:a => numSum(a)},
   {e:'E', id:'rif', lab:'Dimensione rispetto al Regolamento (Branco 10-36 · Reparto 10-36 · Compagnia 6-18)', u:(d, br) => { const t = numN((d.n || {}).tot), st = numRifStato(t, br), r = NUM_RIF[br]; return !st ? null : st === 'dentro' ? t + ' · nell’intervallo ' + r.min + '-' + r.max : t + ' · ' + (st === 'sotto' ? 'sotto il minimo (' + r.min + ')' : 'sopra il massimo (' + r.max + ')') + ': ammesso per un breve periodo, con un progetto'; }, gs:(L) => { const x = L.filter(c => numRifStato(numN((c.data.n || {}).tot), c.autore_branca)); if(!x.length) return null; const dentro = x.filter(c => numRifStato(numN(c.data.n.tot), c.autore_branca) === 'dentro').length; return dentro + ' Unità su ' + x.length + ' nell’intervallo'; }, txt:1},
   ...[0, 1, 2, 3].map(i => ({e:'E', id:'a' + i, lab:(i + 1) + '° anno', sub:1, u:d => numAnnN(d, i), g:a => numSum(a)})),
@@ -20632,7 +20665,7 @@ function numSemaforo(cur, prev){
 // il nome senza la parola della Branca già scritta nel segno (E · Reparto + «Aquile»)
 const numUShort = (n, b) => { n = String(n || ''); const w = GI_BR_NOME[b] || ''; return w && n.toLowerCase().startsWith(w.toLowerCase() + ' ') ? n.slice(w.length + 1) : n; };
 window.numUShort = numUShort;
-window.numCalcola = numCalcola; window.numSemaforo = numSemaforo; window.numCarte = numCarte;
+window.NUM_IND_LAB = () => NUM_IND.map(x => x.lab); window.numCalcola = numCalcola; window.numSemaforo = numSemaforo; window.numCarte = numCarte;
 // Indicatore di Risultato agganciato a un numero del Gruppo (PP del Capo Gruppo, Sezioni 2-3): solo numeri interi che si sommano tra le Unità.
 // Niente livelli (non si fa la media del Gruppo), niente testi, niente rapporti: sono dati su cui un Obiettivo di Gruppo può avere un traguardo.
 const NUM_AG = [['tot', 'Ragazzi e ragazze'], ['m', 'Maschi'], ['f', 'Femmine'], ['patt', 'Pattuglie o equipaggi del Reparto'], ['occ', 'Occasioni osservative fatte'], ['idrv', 'Indicatori di risultato delle Unità valutati'], ['idra', 'Indicatori delle Unità a livello Presente o Consolidato'],
@@ -22303,7 +22336,9 @@ window.pnElimina = async function(pid){
   // 23/12: ad Ascolto aperto le Carte altrui non si leggono (nemmeno qui), ma si sa chi ha consegnato: si contano anche quelle
   const chi = gir ? await conta(async () => { const o = {}; for(const g of gir) o[g] = (await PIANI.giroStato(g)).filter(x => clLc(x.email) !== clLc((CL.user || {}).email)); return o; }) : null;
   const quante = t => altri && chi ? gir.reduce((s, g) => s + Math.max(altri.filter(c => c.giro_id === g && c.tipo === t).length, chi[g].filter(x => x[t]).length), 0) : null;
-  const carte = quante('carte'), unita = quante('unita');
+  // chi è stato tolto dal piano non compare in quell'elenco: il conteggio vero lo dà il database (SQL del 23 dicembre), se c'è
+  const veri = await conta(async () => { const r = await CL.sb.rpc('pee_piano_conta_consegne', {p_piano:id}); if(r.error) throw r.error; return r.data; });
+  const carte = veri ? Number(veri.carte) || 0 : quante('carte'), unita = veri ? Number(veri.unita) || 0 : quante('unita');
   const n = (v, u, m) => v == null ? `<li>${E(m)}: <b>non riesco a contarle</b></li>` : (v ? `<li><b>${v}</b> ${E(v === 1 ? u[0] : u[1])}</li>` : '');
   const righe = [
     n(mem, ['persona con accesso al piano', 'persone con accesso al piano'], 'Persone invitate'),
@@ -23946,8 +23981,8 @@ async function ppGiroCongela(){
       try{ const sn = await cgNumPronti(); const fo = sn === 'ok' ? cgNumFotoBuild() : null; if(fo) c.scheda.cg2.foto = fo; else delete c.scheda.cg2.foto; }catch(e){ delete c.scheda.cg2.foto; } }
     // 23/12: ciò che non si è scelto di inviare non parte: le bozze di verifica (Sezione 4) e valutazione (Sezione 5) restano a chi scrive
     if(c.scheda){ const no = k => !f.sez.map(Number).includes(k), cg = c.scheda.cg2;
-      if(no(4)){ (c.scheda.percorsiExtra || []).forEach(p => ((p && p.attivita) || []).forEach(a => { if(a){ a.vBene = ''; a.vMigl = ''; a.vAgg = ''; } })); if(cg) cg.verifica = {}; }
-      if(no(5)){ c.scheda.idrComp = {}; c.scheda.valCompl = {}; delete c.scheda.riobs; if(cg) cg.valutazione = {idr:{}, complessiva:''}; } }
+      if(no(4)){ const via = o => { if(!o || typeof o !== 'object') return; Object.keys(o).forEach(k => { if(/^v(Bene|Migl|Agg)$/.test(k)) o[k] = ''; else if(/^v(Idr[A-Z]?|Ref)$/.test(k)) delete o[k]; else via(o[k]); }); }; via(c.scheda); if(cg) cg.verifica = {}; }   // attività, momenti, uscite, indicatori e note di chi conduce
+      if(no(5)){ c.scheda.idrComp = {}; c.scheda.idrRaggiunto = {}; c.scheda.valCompl = {}; delete c.scheda.riobs; if(cg) cg.valutazione = {idr:{}, complessiva:''}; } }
     if(!f.nomi && c.scheda){ delete c.scheda.griglia; ((c.scheda.pp || {}).occMan || []).forEach(r => { if(r) delete r.foc; }); }
     const n = ppGiroNextN();
     const r = await CL.sb.from('pee_giri').insert({archivio_id:CL.ctx.id, n, sezioni:f.sez.slice().sort(), nomi_inclusi:!!f.nomi, nota:(f.nota || '').trim(), meta:{nome:clMyName(), titolo:CL.ctx.titolo || '', anno:CL.ctx.anno || '', fascia:(isPPR() ? 'CG' : String(FASCIA || ''))}, data:c}).select('id,n,created_at').single();
@@ -25278,7 +25313,7 @@ function cgCduItems(r){
   C.forEach(c => { const d = c.data || {}, b = d.b || {}, u = String(d.unita || c.autore_nome || 'Unità').trim() || 'Unità', br = c.autore_branca || '', sem = d.s || {}, x = (d.r && d.r[r]) || {};
     const sm = SE[sem[r]] && (window.CDU_RK && window.CDU_RK.has(r)) ? sem[r] : '';
     if(T(x.p) || T(x.n) || sm) out.push({u, br, k:'r', lab:x.src === 'pee' ? 'Dalla programmazione' : '', p:T(x.p), n:T(x.n), sm, sem:sm ? SE[sm][1] : ''});
-    if(r === 'ce' && d.n && Number(d.n.tot) > 0) out.push({u, br, k:'num', lab:'Numeri', t:Number(d.n.tot) + ' tra ragazzi e ragazze' + (Number(d.n.m) || Number(d.n.f) ? ' (' + (Number(d.n.m) || 0) + ' maschi, ' + (Number(d.n.f) || 0) + ' femmine)' : ''), sem:''});
+    if(r === 'ce' && d.n && Number(d.n.tot) > 0) out.push({u, br, k:'num', lab:'Numeri', t:Number(d.n.tot) + ' tra ragazzi e ragazze' + (Number(d.n.m) || Number(d.n.f) ? ' (' + window.numMFTxt(d.n) + ')' : ''), sem:''});
     if(r === 'sa' && d.n && Number(d.n.staff) > 0) out.push({u, br, k:'num', lab:'Numeri', t:Number(d.n.staff) + (Number(d.n.staff) === 1 ? ' persona' : ' persone') + ' di staff', sem:''});
     (CG_CDU_RIGHE[r] || []).forEach(k => { let t = T(b[k]); if(!t) return;
       if(k === 'b1' && d.n && Number(d.n.tot) > 0) t = (Number(d.n.tot) + ' tra ragazzi e ragazze' + (d.n.staff ? ', ' + d.n.staff + ' di staff' : '') + '. ') + t;
@@ -25368,9 +25403,11 @@ window.cgNumPorta = function(r, f){
   const a = cg2().analisi; a[r] = a[r] || {pos:'', nec:''}; const cur = String(a[r][f] || '');
   if(cur.includes(tx)){ clToast('Questi dati ci sono già.'); return; }
   // 23/12: se da questo stesso Ascolto si era già portato, il blocco si aggiorna invece di raddoppiare
-  const testa = tx.split('\n')[0], R0 = cur.split('\n'), i0 = R0.indexOf(testa);
-  if(i0 >= 0){ let i1 = i0 + 1; while(i1 < R0.length && /^· /.test(R0[i1])) i1++;
-    if(!confirm('Qui ci sono già i dati di questo Ascolto. Li sostituisco con quelli di oggi?\n\nIl resto del testo non cambia.')) return;
+  // (anche se nel frattempo l'Ascolto si è chiuso). Si riscrivono solo le righe dei numeri: una riga scritta dalla persona resta, pure se comincia con il pallino
+  const et = window.giEtichetta && CGCDU.g ? window.giEtichetta(CGCDU.g, CGCDU.giriL || []) : 'Ascolto', LB = new Set(NUM_IND_LAB().concat(cgNumRows(r).map(x => x.lab)));
+  const R0 = cur.split('\n'), i0 = R0.findIndex(t => t.startsWith('Dati dal Gruppo (' + et + ',') && /\):$/.test(t)), mia = t => { for(const l of LB) if(t.startsWith('· ' + l + ': ')) return true; return false; };
+  if(i0 >= 0){ let i1 = i0 + 1; while(i1 < R0.length && mia(R0[i1])) i1++;
+    if(!confirm('Qui ci sono già i dati di questo Ascolto. Li sostituisco con quelli di oggi?\n\nLe righe con i numeri vengono riscritte, anche se le hai ritoccate. Quello che hai aggiunto tu resta.')) return;
     R0.splice(i0, i1 - i0, ...tx.split('\n')); a[r][f] = R0.join('\n'); }
   else a[r][f] = (cur.replace(/\s+$/, '') ? cur.replace(/\s+$/, '') + '\n' : '') + tx;
   const ta = document.getElementById('cg-an-' + r + '-' + f); if(ta) ta.value = a[r][f];
@@ -27528,7 +27565,7 @@ async function sezLoad(){
     const all = (await dbShared()).filter(x => x.ruolo === 'commissario' && sezIsGr(x.meta));
     const y = Number(CL.ctx.anno); const mine = all.filter(x => Number(x.anno) === y);
     const need = mine.filter(x => !S.cache[x.id] || S.cache[x.id].ts !== x.ts).map(x => x.id);
-    if(need.length){ const {data, error} = await CL.sb.from('pee_archivi').select('id,data,updated_at').in('id', need); if(error) throw error; (data || []).forEach(r => { S.cache[r.id] = {ts:clTs(r.updated_at), d:(r.data && typeof r.data === 'object') ? r.data : {}}; }); }
+    if(need.length){ const {data, error} = await CL.sb.from('pee_archivi').select('id,data,updated_at').in('id', need); if(error) throw error; (data || []).forEach(r => { S.cache[r.id] = {ts:clTs(r.updated_at), d:(r.data && typeof r.data === 'object') ? idSani(r.data) : {}}; }); }
     S.list = mine.filter(x => S.cache[x.id]); S.altri = all.length - mine.length; S.st = 'ok'; S.err = '';
     sezRemember(S.list);
   }catch(e){ S.st = 'err'; S.err = clErr(e); }
@@ -27821,11 +27858,11 @@ function cduArrivaHTML(pre){
   const R = [
     ['Quanti siete', num && num.tot ? num.tot + ' tra ragazzi e ragazze' : '', 'La mia unità'],
     ...(FASCIA === 'E' ? [['Pattuglie o equipaggi', num && num.patt ? num.patt + (num.patt === 1 ? ' pattuglia' : ' pattuglie') : '', 'La mia unità']] : []),
-    ['Maschi e femmine', num && (num.m || num.f) ? num.m + ' maschi, ' + num.f + ' femmine' : '', 'La mia unità'],
+    ['Maschi e femmine', num && (num.m || num.f) ? window.numMFTxt(num) : '', 'La mia unità'],
     ['Quanti per anno', num && (num.ann || []).some(v => v) ? num.ann.map((v, i) => (i + 1) + '° ' + v).join(', ') : '', 'La mia unità'],
     ['Persone dello staff e ruoli', stf.n ? stf.n + (stf.n === 1 ? ' persona' : ' persone') + (stf.ruoli.length ? ', ruoli: ' + stf.ruoli.join(', ') : '') : '', 'Il mio staff'],
     ['Età dello staff (solo quante persone per fascia)', etaN ? etaN + ' di ' + st.n + ' con l’età indicata' : '', 'Il mio staff'],
-    ['Professioni e disponibilità dello staff (senza nomi)', st && (st.prof.length || st.disp.length) ? st.prof.length + ' professioni, ' + st.disp.length + ' disponibilità' : '', 'Il mio staff'],
+    ['Professioni e disponibilità dello staff (testi, senza nomi)', st && (st.prof.length || st.disp.length) ? st.prof.length + ' professioni, ' + st.disp.length + ' disponibilità' : '', 'Il mio staff'],
     ['Formazione dello staff (For.In, For.M, For.A, For.G): solo conteggi', fd ? fd.dic + ' persone su ' + fd.tot + ' l’hanno indicata' : '', 'Il mio staff'],
     ['Livelli osservati per ambito', nl ? nl + ' livelli' : '', 'Sviluppo Personale, Comunitario e Spirituale'],
     ['Aspetti positivi e necessità per ambito (testi)', pre.oss ? Object.keys(pre.oss).length + ' ambiti su 3' : '', 'Sviluppo Personale, Comunitario e Spirituale'],
@@ -27840,7 +27877,7 @@ function cduArrivaHTML(pre){
   const ok = R.filter(r => r[1]).length;
   const riga = r => `<tr><th scope="row" style="text-align:left;font-weight:600">${E(r[0])}</th><td>${r[1] ? '<b>Presente</b> · ' + E(r[1]) : '<b>Manca</b> · si compila in «' + E(r[2]) + '»'}</td></tr>`;
   return `<section class="sh-card2 wide" aria-labelledby="cdu-ar-h"><h3 id="cdu-ar-h">Cosa arriva al Gruppo</h3>
-    <p class="sh-hint" style="margin:0 0 8px">Quando consegni la Carta, il Capo Gruppo riceve questi dati dalla vostra programmazione, senza che tu li riscriva. <b>Numeri e conteggi</b> si aggiornano da soli finché l’Ascolto è aperto. <b>I testi</b> (aspetti positivi e necessità per ambito, necessità delle priorità, Appunti) arrivano così come li avete scritti. Partono solo quando premi «Consegna»: prima controlla che non ci siano nomi di ragazzi e ragazze. Qui li leggi soltanto; se un dato manca, si compila nella pagina indicata. ${ok} dati su ${R.length} sono presenti.</p>
+    <p class="sh-hint" style="margin:0 0 8px">Quando consegni la Carta, il Capo Gruppo riceve questi dati dalla vostra programmazione, senza che tu li riscriva. <b>Numeri e conteggi</b> si aggiornano da soli finché l’Ascolto è aperto. <b>I testi</b> (aspetti positivi e necessità per ambito, necessità delle priorità, professioni e disponibilità dello staff, Appunti) arrivano così come li avete scritti. Partono solo quando premi «Consegna»: prima controlla che non ci siano nomi di ragazzi e ragazze. Qui li leggi soltanto; se un dato manca, si compila nella pagina indicata. ${ok} dati su ${R.length} sono presenti.</p>
     <div style="overflow-x:auto"><table class="pn-tab" style="width:100%;font-size:12.5px"><thead><tr><th scope="col" style="text-align:left">Dato</th><th scope="col" style="text-align:left">Stato</th></tr></thead><tbody>${R.map(riga).join('')}</tbody></table></div>
     <p class="sh-hint" style="margin:8px 0 0">Le risposte che scrivi tu, riga per riga, sono nelle cinque Minime Entità qui sotto: lì decidi cosa dire. Dopo la consegna si aggiornano da soli soltanto i numeri: se cambi un testo, consegna di nuovo.</p></section>`;
 }
@@ -27873,7 +27910,9 @@ async function cduLoadDest(){
     { const cs = (scheda.cdu || {}).cons, st = $('cdu-st'); if(cs && st){
       const giorno = String(cs.il || '').split('-').reverse().join('/');
       if(!piani.some(p => p.id === cs.pid)) st.textContent = 'L’avevi consegnata il ' + giorno + ' a «' + (cs.t || 'Piano di Gruppo') + '»: quel Piano non c’è più, oppure non ne fai più parte. La tua Carta resta qui.';
-      else if(out.some(x => x.g.id === cs.gid)){ try{ const mio = (await PIANI.contributi(cs.gid)).find(x => x.tipo === 'unita' && CL.user && x.autore_id === CL.user.id); if(mio && mio.data && Number(mio.data.v || 1) < 2 && Object.keys((scheda.cdu || {}).r || {}).length) st.textContent = 'La Carta è stata consegnata da una pagina non aggiornata e al Gruppo mancano alcune righe: consegnala di nuovo.'; }catch(e){} if(SH.ppv !== 'cdu' || !$('cdu-dest')) return; } } }
+      else if(out.some(x => x.g.id === cs.gid)){ try{ const mio = (await PIANI.contributi(cs.gid)).find(x => x.tipo === 'unita' && CL.user && x.autore_id === CL.user.id); const st2 = $('cdu-st'), c2 = scheda.cdu;
+        if(mio && mio.consegnato && mio.data && st2 && c2 && c2.cons){ const uguali = cduTestiDi(mio.data) === cduTestiDi(cduPayload(c2, cduPre(), cduUnitaNome()));   // si guarda che cosa c'è davvero al Gruppo
+          st2.textContent = 'Consegnata il ' + giorno + ' all’Ascolto ' + (cs.ga || cs.g) + ' di «' + (cs.t || 'Piano di Gruppo') + '».' + (uguali ? '' : ' Al Gruppo però ci sono testi diversi da quelli che leggi qui: se vuoi mandare questi, consegna la Carta di nuovo.'); } }catch(e){} if(SH.ppv !== 'cdu' || !$('cdu-dest')) return; } } }
     if(!out.length){ b2.innerHTML = `<p class="sh-hint">${piani.length ? 'Il Capo Gruppo non ha ancora aperto l’Ascolto. Quando lo apre, consegni la Carta da qui.' : 'Non vedi ancora nessun Piano di Gruppo: chiedi al Capo Gruppo di invitarti con la tua email.'}</p>`; return; }
     b2.innerHTML = `${out.length > 1 ? `<label class="sh-lb" for="cdu-dsel">A quale Piano la consegni?</label><select class="sh-in" id="cdu-dsel" style="max-width:420px">${out.map(x => `<option value="${esc(x.g.id)}">${esc((x.p.titolo || 'Piano di Gruppo') + ' · ' + (window.giEtichetta ? window.giEtichetta(x.g, []) : 'Ascolto ' + x.g.n))}</option>`).join('')}</select>` : `<p class="sh-hint" style="margin:0 0 6px">${esc(window.giEtichetta ? window.giEtichetta(out[0].g, []) : 'Ascolto ' + out[0].g.n)} di «${esc(out[0].p.titolo || 'Piano di Gruppo')}»${out[0].g.scadenza ? ', scadenza ' + esc(out[0].g.scadenza.split('-').reverse().join('/')) : ''}.</p>`}
       <div class="anv-act"><button type="button" class="sh-btn" id="cdu-go" onclick="cduDeliver()">Consegna all’Ascolto del Piano di Gruppo</button></div>`;
@@ -27882,20 +27921,26 @@ async function cduLoadDest(){
 // La Carta consegnata resta sempre aggiornata: a ogni salvataggio della programmazione, se i dati ricavati (numeri, staff, formazione, osservazioni, priorità) sono cambiati,
 // si riscrivono nella Carta già consegnata. Le risposte scritte a mano restano quelle consegnate (si cambiano solo riconsegnando). A Ascolto chiuso la Carta è ferma.
 window.cduSyncDer = function(){ try{ const c = scheda && scheda.cdu; if(!c || !c.cons || window.BRO) return; }catch(e){ return; } clearTimeout(SH._cduSyT); SH._cduSyT = setTimeout(cduSyncRun, 2500); };
-// 23/12: aggiornamento automatico e consegna si mettono in fila: prima, partendo insieme, l'aggiornamento poteva riscrivere la Carta vecchia sopra quella appena consegnata
-function cduInCoda(f){ const p = (SH._cduCoda || Promise.resolve()).then(f, f); SH._cduCoda = p.catch(() => {}); return p; }
-function cduSyncRun(){ return cduInCoda(cduSyncOra); }
+// 23/12: l'aggiornamento automatico riscrive la Carta solo se al Gruppo c'è ancora quella che ha appena letto (updated_at): se nel frattempo è arrivata una consegna, da qui o da un'altra scheda, si ferma e riparte.
+// La consegna non aspetta mai l'aggiornamento. Ogni richiesta ha un tempo massimo: senza risposta dalla rete non resta niente di appeso.
+function cduEntro(p, ms){ let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error('La rete non risponde. Non so se la Carta è arrivata: controlla la connessione e consegna di nuovo.'), {code:'cdu_rete'})), ms); })]).finally(() => clearTimeout(t)); }
+async function cduSyncRun(){
+  if(SH._cduSyOn){ window.cduSyncDer(); return; }
+  SH._cduSyOn = true; try{ await cduEntro(cduSyncOra(), 25000); }catch(e){} finally{ SH._cduSyOn = false; }
+}
 async function cduSyncOra(){
   try{
     const c = scheda.cdu; if(window.BRO || MODE === 'staff' || !c || !c.cons || !c.cons.gid || !CL.sb || !CL.user || !giPuoConsegnareCU()) return;
     if(c.cons.uid && c.cons.uid !== CL.user.id) return;
-    const der = cduDerivati(cduPre()); if(!der) return; const sig = JSON.stringify(cduVivi(der)); if(c.cons.sig === sig) return;
+    const cons = c.cons, der = cduDerivati(cduPre()); if(!der) return; const sig = JSON.stringify(cduVivi(der)); if(cons.sig === sig) return;
     if(!(await PIANI.giriPronti())) return;
-    const gi = (await PIANI.giri(c.cons.pid)).find(x => x.id === c.cons.gid); if(!gi || gi.stato !== 'aperto') return;
-    const mio = (await PIANI.contributi(c.cons.gid)).find(x => x.tipo === 'unita' && x.autore_id === CL.user.id && x.consegnato); if(!mio) return;
-    await PIANI.contributoSalva(c.cons.gid, 'unita', cduApplicaVivi(JSON.parse(JSON.stringify(mio.data || {})), der), true);
-    const ora = scheda && scheda.cdu; if(!ora || !ora.cons || ora.cons.gid !== c.cons.gid) return;   // nel frattempo si è aperto un altro progetto
-    ora.cons.sig = sig; saveData(true);
+    const gi = (await PIANI.giri(cons.pid)).find(x => x.id === cons.gid); if(!gi || gi.stato !== 'aperto') return;
+    const mio = (await PIANI.contributi(cons.gid)).find(x => x.tipo === 'unita' && x.autore_id === CL.user.id && x.consegnato); if(!mio) return;
+    const nec = Object.assign({}, cons.nec || {}); ((mio.data || {}).edu || []).forEach(x => { if(x && x.nec) nec[x.id || x.pri] = x.nec; });
+    const ok = await PIANI.contributoSalva(cons.gid, 'unita', cduApplicaVivi(JSON.parse(JSON.stringify(mio.data || {})), der, nec), true, mio.updated_at);
+    const ora = scheda && scheda.cdu; if(!ora || !ora.cons || ora.cons.gid !== cons.gid || ora.cons.ts !== cons.ts) return;   // nel frattempo: altro progetto aperto o nuova consegna
+    if(ok === false){ window.cduSyncDer(); return; }
+    ora.cons.sig = sig; ora.cons.nec = nec; saveData(true);
   }catch(e){}
 }
 window.cduSyncRun = cduSyncRun;
@@ -27905,14 +27950,14 @@ window.cduDeliver = async function(){
   const L = SH._cduG || []; if(!L.length){ showToast('Non c’è un Ascolto aperto a cui consegnarla.'); return; }
   const sel = $('cdu-dsel'); const it = (sel && L.find(x => x.g.id === sel.value)) || L[0];
   if(c.cons && c.cons.gid === it.g.id && c.cons.uid && CL.user && c.cons.uid !== CL.user.id){ showToast('La Carta è già stata consegnata da ' + (c.cons.dn || 'un’altra persona dello staff') + ': per cambiarla deve riconsegnarla lei o lui.'); return; }
-  if(!confirm('Consegni la Carta di Unità all’Ascolto ' + (window.giAnnoG ? window.giAnnoG(it.g) : it.g.n) + ' di «' + (it.p.titolo || 'Piano di Gruppo') + '»?\n\nControlla che non ci siano nomi di ragazzi e ragazze (nei Casi particolari puoi scrivere solo il nome, senza cognome) né giudizi sulle persone.' + (cduTestiSig(cduDerivati(cduPre())) !== cduTestiSig({oss:{}, edu:(cduDerivati(cduPre()) || {edu:[]}).edu.map(() => ({nec:''}))}) ? ' Arrivano anche i testi della vostra programmazione: aspetti positivi, necessità e Appunti.' : '') + ' Puoi consegnarla di nuovo fino alla chiusura dell’Ascolto.')) return;
+  if(!confirm('Consegni la Carta di Unità all’Ascolto ' + (window.giAnnoG ? window.giAnnoG(it.g) : it.g.n) + ' di «' + (it.p.titolo || 'Piano di Gruppo') + '»?\n\nControlla che non ci siano nomi di ragazzi e ragazze (nei Casi particolari puoi scrivere solo il nome, senza cognome) né giudizi sulle persone.' + (cduHaTesti(cduDerivati(cduPre())) ? ' Arrivano anche i testi della vostra programmazione: aspetti positivi, necessità, professioni e disponibilità dello staff, Appunti.' : '') + ' Puoi consegnarla di nuovo fino alla chiusura dell’Ascolto.')) return;
   const b = $('cdu-go'); if(b) b.disabled = true;
   try{
-    clearTimeout(SH._cduSyT); let der = null;
-    await cduInCoda(() => { const pre = cduPre(); der = cduDerivati(pre); return PIANI.contributoSalva(it.g.id, 'unita', cduPayload(c, pre, cduUnitaNome()), true); });
-    c.cons = {gid:it.g.id, pid:it.p.id, g:it.g.n, ga:(window.giAnnoG ? window.giAnnoG(it.g) : ''), t:it.p.titolo || '', il:isoOggi(), ts:Date.now(), uid:(CL.user && CL.user.id) || '', dn:clMyName() || '', sig:JSON.stringify(cduVivi(der)), tx:cduTestiSig(der)}; scheda.cdu = c; saveData(true);
+    clearTimeout(SH._cduSyT); const pre = cduPre(), der = cduDerivati(pre), t0 = Date.now(), nec = {}; der.edu.forEach(x => { if(x.nec) nec[x.id || x.pri] = x.nec; });   // t0: ciò che si corregge mentre la Carta è in viaggio risulta «cambiato dopo»
+    await cduEntro(PIANI.contributoSalva(it.g.id, 'unita', cduPayload(c, pre, cduUnitaNome()), true), 25000);
+    c.cons = {gid:it.g.id, pid:it.p.id, g:it.g.n, ga:(window.giAnnoG ? window.giAnnoG(it.g) : ''), t:it.p.titolo || '', il:isoOggi(), ts:t0, uid:(CL.user && CL.user.id) || '', dn:clMyName() || '', sig:JSON.stringify(cduVivi(der)), tx:cduTestiSig(der), nec}; scheda.cdu = c; saveData(true);
     showToast('Carta di Unità consegnata.'); if(SH.ppv === 'cdu') shCdU();
-  }catch(e){ if(b) b.disabled = false; showToast(typeof pianoErr === 'function' ? pianoErr(e) : clErr(e)); }
+  }catch(e){ if(b) b.disabled = false; showToast(e && e.code === 'cdu_rete' ? e.message : typeof pianoErr === 'function' ? pianoErr(e) : clErr(e)); }
 };
 
 // ── Registro delle spese: spese libere e voci recuperate dalle attività, con importo effettivo, giustificativo e report ──

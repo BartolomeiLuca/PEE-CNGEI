@@ -24,9 +24,9 @@ await ripeti('T1c Carta: numeri vivi da soli, testi solo con «Consegna»', asyn
   r.primo = carta(db).r.pp.n === 'TESTO UNO' && carta(db).n.tot === 22; r.chiede_dei_testi = /testi della vostra programmazione/.test(JSON.stringify(w.P.__dialogs || []));
   await w.P.keyboard.press('Shift'); await w.ev(() => { scheda.osservazione.P.necessita = 'TESTO DUE'; scheda.pp.appPdg = 'APPUNTO NUOVO'; scheda.pp.numTot = '27'; saveDataDebounced(); }); await sleep(8000);
   r.numero_vivo = carta(db).n.tot === 27; r.testo_fermo = carta(db).r.pp.n === 'TESTO UNO'; r.appunti_fermi = !/APPUNTO NUOVO/.test(JSON.stringify(carta(db)));
-  await w.ev(() => shCdU()); await sleep(1500); r.lo_dice = await w.ev(() => /testi della programmazione sono cambiati/.test(document.getElementById('cdu-st').textContent));
+  await w.ev(() => shCdU()); await sleep(1500); r.lo_dice = await w.ev(() => /testi diversi/.test(document.getElementById('cdu-st').textContent));
   await w.P.click('#cdu-go'); await sleep(2500); r.riconsegna = carta(db).r.pp.n === 'TESTO DUE' && carta(db).appPdg === 'APPUNTO NUOVO' && carta(db).r.gs.n === 'Sede umida';
-  await w.ev(() => shCdU()); await sleep(1200); r.non_lo_dice_piu = await w.ev(() => !/sono cambiati/.test(document.getElementById('cdu-st').textContent)); await w.ctx.close(); return R(r, 'tutto vero'); });
+  await w.ev(() => shCdU()); await sleep(1200); r.non_lo_dice_piu = await w.ev(() => !/testi diversi/.test(document.getElementById('cdu-st').textContent)); await w.ctx.close(); return R(r, 'tutto vero'); });
 
 await ripeti('T1d Carta senza numeri: la pagina si apre e si consegna', async () => {
   const {db, cu} = mondoCarta(); db.t.pee_archivi[0].data.scheda.pp = {}; const w = await chi(db, cu); await apri(w); const r = {aperta:await w.ev(() => !!document.getElementById('cdu-go'))};
