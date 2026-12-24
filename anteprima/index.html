@@ -2162,7 +2162,9 @@ window.LSK = window.BRO ? 'bussola_pee_ro_v1' : 'bussola_pee_v6';
 window._lsMem = window._lsMem || {};
 function lsKeys(){ const a = []; try{ for(let i = 0; i < localStorage.length; i++) a.push(localStorage.key(i)); }catch(e){} return a; }
 function lsPut(k, v){
-  const put = () => { try{ localStorage.setItem(k, v); delete window._lsMem[k]; return true; }catch(e){ return false; } };
+  // 24/12: ogni scheda ricorda il SUO progetto. La memoria del browser è una sola per tutte le schede: prima una scheda rimasta indietro leggeva lì il lavoro dell'altra, credeva di averlo e poi lo cancellava
+  if(k === window.LSK) window._lsTab = v;
+  const put = () => { try{ localStorage.setItem(k, v); delete window._lsMem[k]; if(k === window.LSK && window.clMia) window.clMia(); return true; }catch(e){ return false; } };
   if(put()) return true;
   const quiet = (typeof CL === 'undefined' || !CL || (!CL.pending && !(CL.ctx && CL.ctx.dirty)));
   const stages = [
@@ -2177,7 +2179,7 @@ function lsPut(k, v){
   window._lsMem[k] = v; lsWarn(); return false;
 }
 // come lsPut, ma con un errore leggibile (per i punti in cui chi chiama gestisce già le eccezioni)
-function lsSet(k, v){ if(!lsPut(k, v)){ delete window._lsMem[k]; /* chi chiama considera fallita la scrittura: niente copia in memoria di pagina */ const e = new Error('la memoria di questo browser è piena'); e.quota = true; throw e; } }
+function lsSet(k, v){ const t0 = window._lsTab; if(!lsPut(k, v)){ delete window._lsMem[k]; if(k === window.LSK) window._lsTab = t0; /* chi chiama considera fallita la scrittura: niente copia in memoria di pagina */ const e = new Error('la memoria di questo browser è piena'); e.quota = true; throw e; } }
 function lsWarn(){
   try{
     if(document.getElementById('ls-warn')) return;
@@ -4540,7 +4542,7 @@ function refreshUnitName(){
 // rete di sicurezza del turno del revisore: se qualcosa cambia lo stato in memoria, si riporta com'era l'ultimo salvataggio (stessa routine degli aggiornamenti in diretta)
 function rvLockRevert(){
   try{
-    if(window._rvlBusy) return; const raw = localStorage.getItem(LSK); if(!raw) return; const stored = JSON.parse(raw);
+    if(window._rvlBusy) return; const raw = window._lsTab || localStorage.getItem(LSK); if(!raw) return; const stored = JSON.parse(raw);
     const cur = {obs,pris,vals,scheda,MODE,FASCIA,STAFF_TYPE,STAFF_RUOLO,STAFF_MEMBERS,staffObs,staffProfiles,staffTimeline,autoObs,CURRENT_MEMBER,autoProfile,UNIT_NAME,v:1};
     const canon = x => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)) ? Object.keys(v).sort().reduce((o, q) => { o[q] = v[q]; return o; }, {}) : v);
     const st = Object.assign({}, stored); delete st.ts; const a = canon(JSON.parse(JSON.stringify(cur))), b = canon(st);
@@ -4556,9 +4558,15 @@ function saveDataDebounced() {
 }
 // 23/12: gli identificativi finiscono dentro i pulsanti delle pagine: se qualcuno ne manomette uno in un progetto condiviso, potrebbe far partire del codice a chi lo apre.
 // Qui ogni identificativo con caratteri non ammessi diventa innocuo, e con lui tutti i richiami uguali (così i collegamenti restano). I dati normali non cambiano.
+const ID_RX = /["'<>`&\\]/, ID_ORIG = new Map();   // ID_ORIG: identificativo ripulito → com'è nel database
+function idPul(x){ let h = 0; for(let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; return x.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30) + '_' + (h >>> 0).toString(36); }
+function idSano(x){ if(typeof x !== 'string' || !ID_RX.test(x)) return x; const r = idPul(x); ID_ORIG.set(r, x); return r; }
+// 24/12: quando si riscrive nel Piano, gli identificativi tornano com'erano: così le risposte delle Branche restano collegate e chi usa un'altra pagina non si trova doppioni
+function idGrezzi(o){ if(!ID_ORIG.size) return o; const g = o => { if(typeof o === 'string') return ID_ORIG.has(o) ? ID_ORIG.get(o) : o; if(!o || typeof o !== 'object') return o; if(Array.isArray(o)) return o.map(g); const r = {}; Object.keys(o).forEach(k => { r[ID_ORIG.has(k) ? ID_ORIG.get(k) : k] = g(o[k]); }); return r; }; return g(o); }
+window.idSano = idSano; window.idGrezzi = idGrezzi;
 function idSani(d){
   try{
-    const RX = /["'<>`&\\]/, map = new Map(), pul = x => { let h = 0; for(let i = 0; i < x.length; i++) h = (h * 31 + x.charCodeAt(i)) | 0; return x.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 30) + '_' + (h >>> 0).toString(36); };
+    const RX = ID_RX, map = new Map(), pul = x => { const r = idPul(x); ID_ORIG.set(r, x); return r; };
     const cerca = o => { if(!o || typeof o !== 'object') return; if(Array.isArray(o)){ o.forEach(cerca); return; } Object.keys(o).forEach(k => { const v = o[k]; if((k === 'uscite' || k === 'prog') && v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(z => { if(RX.test(z)) map.set(z, pul(z)); });   // qui l'identificativo è il nome della casella
       if((k === 'id' || k === 'aid' || k === 'uid' || k === 'gid') && typeof v === 'string' && RX.test(v)) map.set(v, pul(v)); else cerca(v); }); };
     cerca(d); if(!map.size) return d;
@@ -4568,6 +4576,7 @@ function idSani(d){
 }
 window.idSani = idSani;
 function loadSaved() {
+  try{ window._lsTab = localStorage.getItem(LSK) || ''; }catch(e){}
   try {
     const d = idSani(JSON.parse(localStorage.getItem(LSK)||'{}'));
     if(d.obs) Object.assign(obs,d.obs);
@@ -4683,7 +4692,7 @@ function confirmReset(){
     chkPP:{partecipante:'',formatore:'',rev:'01',items:{}}
   };
   schedaStep = 'A';
-  localStorage.removeItem(LSK);
+  (window._lsTab = '', localStorage.removeItem(LSK));
   if(window.cloudReset) cloudReset(); else if(window.cloudDetach) cloudDetach();
   closeModal(); refreshObs(); goPhase(1); showToast('Dati ripristinati');
 }
@@ -7306,11 +7315,11 @@ async function exStart(kind){
       if(CL.ctx && CL.pending){ await clPush(); if(CL.pending){ showToast('Sto ancora salvando il lavoro attuale: riprova tra qualche secondo'); return; } }
       const rows=await dbList(); const yr=new Date().getFullYear(); const titolo=await clUniqueTitle(rows, yr, window._exKind==='PP' ? 'Esempio · Progetto Personale' : 'Esempio · Reparto Kontiki');
       const r=await dbInsert(yr, titolo, {}, {});
-      localStorage.removeItem(LSK); CL.ctx={id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts, dirty:true, udirty:true}; clSaveCtx(); clBaseSet({});
+      (window._lsTab = '', localStorage.removeItem(LSK)); CL.ctx={id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts, dirty:true, udirty:true}; clSaveCtx(); clBaseSet({});
       try{ CL._mem=[]; CL._nMem=0; edInit(); clRealtime(); clPresence(); }catch(e){}
     } else {
       if(typeof clHasLocal==='function' && clHasLocal() && !confirm('Su questo dispositivo c’è già un lavoro: l’esempio lo sostituirebbe. Accedi al tuo spazio per tenerli tutti e due.\n\nSostituire comunque?')) return;
-      localStorage.removeItem(LSK); window._exNoAcc = true;
+      (window._lsTab = '', localStorage.removeItem(LSK)); window._exNoAcc = true;
     }
     exReset(); if(window._exKind==='PP') exBuildPP(); else exBuild();
     try{ if(typeof clPush==='function' && CL.ctx){ CL.pending=true; await clPush(); } }catch(e){}
@@ -7748,7 +7757,7 @@ async function exDelete(){ if(!confirm('Eliminare il progetto di esempio?')) ret
       // la scheda dell'anno dell'esempio (verifica e spese) se ne va con lui
       try{ const {data}=await CL.sb.from('pee_archivi').select('id,titolo,meta').eq('user_id', CL.user.id); for(const r of (data||[])){ if((r.meta||{}).mode==='anno' && /^Esempio/i.test(r.titolo||'')) await dbDelete(r.id); } }catch(e){} }
   }catch(e){}
-  localStorage.removeItem(LSK); appReload(); }
+  (window._lsTab = '', localStorage.removeItem(LSK)); appReload(); }
 document.addEventListener('DOMContentLoaded',()=>{ let f=null; try{ f=sessionStorage.getItem('bussola_esempio'); sessionStorage.removeItem('bussola_esempio'); }catch(e){} if(f) setTimeout(exBuild, 400); });
 function setObs(id,s){
   if(mvOn() && !window.BRO && mvMe()){ mvSetMine(id,s); s=mvFinal(id); }
@@ -9204,7 +9213,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612232155'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612242153'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -15613,10 +15622,10 @@ const $cl = id => document.getElementById(id);
 
 function clLoadCtx(){ try{ CL.ctx = JSON.parse(localStorage.getItem(CL_CTX)||'null'); }catch(e){ CL.ctx = null; } }
 let _sgCtx = null;
-function clSaveCtx(){ try{ setTimeout(pjBarUpdate,0); }catch(e){} try{ if(CL.ctx && CL.user && !CL.ctx.uid && !window.BRO) CL.ctx.uid = CL.user.id; }catch(e){} try{ CL.ctx ? localStorage.setItem(CL_CTX, JSON.stringify(CL.ctx)) : localStorage.removeItem(CL_CTX); }catch(e){}
+function clSaveCtx(){ try{ setTimeout(pjBarUpdate,0); }catch(e){} try{ if(CL.ctx && CL.user && !CL.ctx.uid && !window.BRO) CL.ctx.uid = CL.user.id; }catch(e){} try{ if(CL.ctx && typeof _clBaseM !== 'undefined') clMia(); CL.ctx ? localStorage.setItem(CL_CTX, JSON.stringify(CL.ctx)) : localStorage.removeItem(CL_CTX); }catch(e){}
   const id = CL.ctx ? CL.ctx.id : null;
   if(id !== _sgCtx){ try{ _sgCtx = id; SG.list = []; SG.open = {}; SG.form = null; SG.announced = 0; sgRender(); if(id && !window.BRO) setTimeout(() => sgLoad(false), 0); }catch(e){} } }
-function clSnapshot(){ try{ return JSON.parse((window._lsMem && window._lsMem[CL_LS]) || localStorage.getItem(CL_LS) || '{}'); }catch(e){ return {}; } }
+function clSnapshot(){ try{ return JSON.parse((window._lsMem && window._lsMem[CL_LS]) || window._lsTab || localStorage.getItem(CL_LS) || '{}'); }catch(e){ return {}; } }
 function clHasLocal(){ const d = clSnapshot(); return !!(d.MODE || (d.STAFF_MEMBERS||[]).length || Object.values(d.obs||{}).some(v=>v&&v!=='n')); }
 function clMeta(d){
   return {nome:d.UNIT_NAME||'', mode:d.MODE||null, fascia:d.FASCIA||null, staff:(d.STAFF_MEMBERS||[]).length,
@@ -15803,7 +15812,8 @@ function clSetStatus(s){
 }
 
 async function clInit(){
-  clLoadCtx();
+  clLoadCtx(); clBaseGet();   // si prende subito la base di questa scheda, prima che un'altra la cambi
+  try{ clSenzaMail(); }catch(e){}
   // arrivo dal link «scegli la nuova password» (o da un link scaduto): niente aperture automatiche finché non si è scelta
   try{ const H = decodeURIComponent((location.hash || '') + '&' + (location.search || '').replace(/^\?/, '')).replace(/\+/g, ' ');
     CL.recovery = /type=recovery/.test(H);
@@ -15839,7 +15849,7 @@ async function clInit(){
     { if(CL.user && !window.BRO && /^#progetti\b/.test(String(location.hash))){ try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){} let _t = 0; const _gh = setInterval(() => { if(typeof window.shGoHome === 'function' && document.getElementById('sh-side')){ clearInterval(_gh); try{ window.shGoHome(); }catch(e){} } else if(++_t > 30) clearInterval(_gh); }, 500); } }
     if(window.BRO){ if(!CL.user){ roExit(); return; } roInit(); if(!window.BRO.giro){ roRefresh(false); sgWatch(); sgLoad(true); } }
     else if(CL.user && CL.recovery){ clShow('recovery'); }
-    else if(CL.user && CL.ctx){ if(!clBaseGet() && !CL.ctx.dirty) clBaseSet(clSnapshot()); clCheckRemoteNewer(); sgWatch(); sgLoad(); }
+    else if(CL.user && CL.ctx){ if(!clBaseGet() && !CL.ctx.dirty) clBaseSet(clSnapshot()); clCheckRemoteNewer().then(clRiprendi); sgWatch(); sgLoad(); }
     else if(CL.user) clAutoOpen();
     if(CL.linkErr && !CL.user){ $cl('cl-ov').classList.add('show'); clShow('reset'); clMsg(/expired|invalid|access_denied/i.test(CL.linkErr) ? 'Il link non è più valido: è scaduto o è già stato usato (a volte la posta lo «apre» da sola per controllarlo). Scrivi qui la tua email e te ne mandiamo uno nuovo: aprilo appena arriva.' : 'Il link non ha funzionato. Scrivi la tua email e te ne mandiamo uno nuovo.', 'err'); try{ history.replaceState(null, '', location.pathname); }catch(e){} }
     if(!window.BRO){ edInit(); if(CL.user) clCheckInvites(); if(CL.user && CL.ctx){ edWatch(); clPresence(); clMemLoad(); } }
@@ -16031,12 +16041,21 @@ async function clLogout(){
   try{ sessionStorage.removeItem('bussola_ro'); sessionStorage.setItem('bussola_opened_msg', 'Sei uscito dall’account: il tuo lavoro è al sicuro nel cloud e lo ritrovi quando rientri.'); }catch(e){}
   appReload();
 }
-function clForget(){ CL.ctx = null; CL.pending = false; clearTimeout(CL.timer); clSaveCtx(); try{ localStorage.removeItem(CL_LS); localStorage.removeItem(CL_BASE); localStorage.removeItem('bussola_pee_ro_v1'); localStorage.removeItem('bussola_cloud_ctx_ro'); }catch(e){}
+function clForget(){ CL.ctx = null; CL.pending = false; clearTimeout(CL.timer); clSaveCtx(); try{ (window._lsTab = '', localStorage.removeItem(CL_LS)); _clBaseM = ''; localStorage.removeItem(CL_BASE); localStorage.removeItem('bussola_pee_ro_v1'); localStorage.removeItem('bussola_cloud_ctx_ro'); }catch(e){}
   try{ Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k)).forEach(k => localStorage.removeItem(k)); ['bussola_giro_word', 'bussola_giro_docq', 'bussola_giro_wcap', 'bussola_rp_open', 'bussola_view', 'bussola_mail_ok'].forEach(k => sessionStorage.removeItem(k)); }catch(e){} clPuliziaAltri(null); }   // 23/12: anche i documenti di revisione aperti (contengono il testo del progetto)
 // progetto aperto in questo browser da un altro account: lo tolgo (resta al sicuro nel cloud di chi lo ha)
 // 23/12: nome, ruolo ed email non restano nel browser dopo «Esci»; se la sessione cade e poi entra un'altra persona, spariscono anche i documenti di chi c'era prima
+// 24/12: gli avvisi già visti si ricordano senza scrivere l'email (né i titoli) nel browser: al loro posto c'è un'impronta
+function clImp(s){ s = String(s || ''); let a = 5381, b = 52711; for(let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
+function clSenzaMail(){
+  try{ Object.keys(localStorage).forEach(k => { const m = /^(bussola_pt_visti_|bussola_pt_ok_|bussola_sgrep:)([^:]*@[^:]*)(:.*)?$/.exec(k); if(!m) return;
+    const nk = m[1] + clImp(clLc(m[2])) + (m[3] || ''); let v = localStorage.getItem(k);
+    try{ const o = JSON.parse(v); if(m[1] === 'bussola_pt_visti_') v = JSON.stringify((o || []).map(clImp)); else if(m[1] === 'bussola_pt_ok_'){ const r = {}; Object.keys(o || {}).forEach(x => { r[clImp(x)] = o[x]; }); v = JSON.stringify(r); } }catch(e){}
+    if(localStorage.getItem(nk) === null) localStorage.setItem(nk, v); localStorage.removeItem(k); }); }catch(e){}
+}
 function clPuliziaAltri(uid){
   try{
+    clSenzaMail(); if(!uid) Object.keys(localStorage).filter(k => /^bussola_nome:/.test(k)).forEach(k => localStorage.removeItem(k));
     const prima = localStorage.getItem('bussola_ult_uid'), altra = !!(uid && prima && prima !== uid); if(uid && prima === uid) return false;
     if(uid && window.BRO && !altra){ localStorage.setItem('bussola_ult_uid', uid); return false; }   // prima volta su questo browser con una lettura già aperta: non le tolgo il documento sotto gli occhi
     Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k) || (/^pee_profilo_/.test(k) && k !== 'pee_profilo_' + uid)).forEach(k => localStorage.removeItem(k));
@@ -16287,7 +16306,7 @@ async function clRestoreVersion(vid){
     try{ const vs = v.data && v.data.scheda, P0 = Object.assign({}, ((scheda || {}).cg2 || {}).piano), k0 = ((scheda || {}).cdu || {}).cons;
       if(vs && vs.cg2 && vs.cg2.piano){ const stesso = P0.cond && P0.id === vs.cg2.piano.id; vs.cg2.piano.cond = !!stesso; delete vs.cg2.piano.vh; delete vs.cg2.vetrina;
         if(stesso){ const q = scheda.cg2; try{ scheda.cg2 = vs.cg2; cgVetrinaAgg(); } finally{ scheda.cg2 = q; } } }   // chi legge il Piano continua a vedere il percorso, com'è nella versione ripristinata
-      if(vs && k0){ vs.cdu = vs.cdu || window.cduVuota(); vs.cdu.cons = JSON.parse(JSON.stringify(k0)); } else if(vs && vs.cdu) delete vs.cdu.cons; }catch(e){}
+      if(vs && k0){ vs.cdu = vs.cdu || window.cduVuota(); vs.cdu.cons = JSON.parse(JSON.stringify(k0)); } else if(vs && vs.cdu) delete vs.cdu.cons; if(vs && vs.cdu){ delete vs.cdu.att; if(((scheda || {}).cdu || {}).att) vs.cdu.att = JSON.parse(JSON.stringify(scheda.cdu.att)); } }catch(e){}
     try{ const cd = (((scheda || {}).cg2 || {}).piano || {}).cond, vd = (((v.data || {}).scheda || {}).cg2 || {}).piano || {}; if(cd && !vd.cond) sessionStorage.setItem('bussola_opened_msg', 'Versione ripristinata. Qui il Piano collegato non è lo stesso: il tuo percorso non si legge più dal Piano. Se vuoi, riattivalo nella Sezione 3.'); }catch(e){}
     lsSet(CL_LS, JSON.stringify(v.data||{}));
     CL.ctx.ts = await dbUpdate(CL.ctx.id, v.data||{}, clMeta(v.data||{})); CL.ctx.dirty = false; clSaveCtx(); clBaseSet(v.data||{});
@@ -16418,7 +16437,7 @@ const PIANI = {
     if(patch && patch.data !== undefined && JSON.stringify(patch.data).length > 2000000){ const e = new Error('pee_piani_data_check 2000000'); throw e; }
     // 6/12: se il server non risponde (visto in prova con due schede aperte) il salvataggio restava «Salvo…» per sempre: dopo 25 secondi si interrompe e si riprova
     const ac = typeof AbortController === 'function' ? new AbortController() : null, to = ac ? setTimeout(() => ac.abort(), 25000) : 0;
-    let q = CL.sb.from('pee_piani').update(Object.assign({}, patch, {rev:p.rev})).eq('id', p.id).select('*'); if(ac && q.abortSignal) q = q.abortSignal(ac.signal);
+    let q = CL.sb.from('pee_piani').update(Object.assign({}, idGrezzi(patch), {rev:p.rev})).eq('id', p.id).select('*'); if(ac && q.abortSignal) q = q.abortSignal(ac.signal);
     let res; try{ res = await q.maybeSingle(); }catch(e){ throw (ac && ac.signal.aborted) ? Object.assign(new Error('Il server non ha risposto in tempo: riprovo tra poco.'), {code:'timeout'}) : e; } finally { clearTimeout(to); }
     const {data, error} = res;
     if(ac && ac.signal.aborted && error) throw Object.assign(new Error('Il server non ha risposto in tempo: riprovo tra poco.'), {code:'timeout'});
@@ -16429,7 +16448,7 @@ const PIANI = {
   async elimina(id){ const {error} = await CL.sb.from('pee_piani').delete().eq('id', id); if(error) throw error; const c = await CL.sb.from('pee_piani').select('id').eq('id', id).maybeSingle(); if(c.data) throw Object.assign(new Error('row-level security'), {code:'42501'}); },
   // storico (mai modificato): motivo = manuale | stato | verifica | aggiornamento | staffetta | auto
   async versione(p, o){
-    const row = {piano_id:p.id, motivo:o.motivo || 'manuale', nota:String(o.nota || '').slice(0, 500), stato:o.stato || p.stato || 'bozza', data:o.data || p.data || {}};
+    const row = {piano_id:p.id, motivo:o.motivo || 'manuale', nota:String(o.nota || '').slice(0, 500), stato:o.stato || p.stato || 'bozza', data:idGrezzi(o.data || p.data || {})};
     const {data, error} = await CL.sb.from('pee_piani_versioni').insert(row).select('id,n,motivo,nota,stato,autore_nome,created_at').single(); if(error) throw error; return data;
   },
   async versioni(id, conDati){
@@ -16480,15 +16499,15 @@ const PIANI = {
   async giroScadenza(g, d){ const {error} = await CL.sb.rpc('pee_piano_giro_scadenza', {g, scadenza_:d || null}); if(error) throw error; },
   async unitaSemaforo(g){ const {data, error} = await CL.sb.rpc('pee_giro_unita_semaforo', {g}); if(error) throw error; return data || []; },
   // Progetti di Sezione deliberati/approvati della mia Sezione: solo titolo, periodo e obiettivi (funzione in sola lettura sul database)
-  async pdsSezione(){ const {data, error} = await CL.sb.rpc('pee_pds_della_mia_sezione'); if(error) throw error; return Array.isArray(data) ? data : []; },
+  async pdsSezione(){ const {data, error} = await CL.sb.rpc('pee_pds_della_mia_sezione'); if(error) throw error; return Array.isArray(data) ? idSani(data) : []; },
   // Piani di Gruppo (anche in bozza) della mia Sezione, per chi guida la Sezione: solo titolo, Gruppo, periodo, stato e obiettivi (funzione in sola lettura)
   // Percorso del Capo Gruppo (SQL del 4 dicembre): la vetrina del PP di titolare e co-titolari che hanno dato il consenso, per chi ha un ruolo nel Piano di Gruppo (funzione in sola lettura)
   // «Le Branche rispondono al Piano» (4/12 sera): le risposte dei Capi Unità alle azioni del Piano di Gruppo (SQL del 4 dicembre, seconda parte)
-  async risposte(id){ const {data, error} = await CL.sb.rpc('pee_piano_risposte_lista', {p_piano:id}); if(error) throw error; return Array.isArray(data) ? data : []; },
-  async rispondi(o){ const {error} = await CL.sb.rpc('pee_piano_risposta_imposta', {p_piano:o.piano, p_azione:o.azione, p_branca:o.branca, p_stato:o.stato, p_attivita:o.attivita || '', p_quando:o.quando || null, p_motivo:o.motivo || ''}); if(error) throw error; },
-  async togliRisposta(o){ const {error} = await CL.sb.rpc('pee_piano_risposta_togli', {p_piano:o.piano, p_azione:o.azione, p_branca:o.branca}); if(error) throw error; },
-  async percorsoCG(id){ const {data, error} = await CL.sb.rpc('pee_percorso_cg_del_piano', {p_piano:id}); if(error) throw error; return Array.isArray(data) ? data : []; },
-  async pdgSezione(){ const {data, error} = await CL.sb.rpc('pee_pdg_della_mia_sezione'); if(error) throw error; return Array.isArray(data) ? data : []; },
+  async risposte(id){ const {data, error} = await CL.sb.rpc('pee_piano_risposte_lista', {p_piano:id}); if(error) throw error; (Array.isArray(data) ? data : []).forEach(x => { x.azione_id = idSano(x.azione_id); }); return Array.isArray(data) ? data : []; },
+  async rispondi(o){ const {error} = await CL.sb.rpc('pee_piano_risposta_imposta', {p_piano:o.piano, p_azione:idGrezzi(o.azione), p_branca:o.branca, p_stato:o.stato, p_attivita:o.attivita || '', p_quando:o.quando || null, p_motivo:o.motivo || ''}); if(error) throw error; },
+  async togliRisposta(o){ const {error} = await CL.sb.rpc('pee_piano_risposta_togli', {p_piano:o.piano, p_azione:idGrezzi(o.azione), p_branca:o.branca}); if(error) throw error; },
+  async percorsoCG(id){ const {data, error} = await CL.sb.rpc('pee_percorso_cg_del_piano', {p_piano:id}); if(error) throw error; return Array.isArray(data) ? idSani(data) : []; },
+  async pdgSezione(){ const {data, error} = await CL.sb.rpc('pee_pdg_della_mia_sezione'); if(error) throw error; return Array.isArray(data) ? idSani(data) : []; },
   // Richieste «Chi: Clan» dei Piani di Gruppo della mia Sezione, per il Coordinatore Senior: solo azione, obiettivo, anno, mese, stato (funzione in sola lettura)
   async richiesteClan(){ const {data, error} = await CL.sb.rpc('pee_richieste_al_clan'); if(error) throw error; return Array.isArray(data) ? data : []; },
   // Progetti di Clan (anche in bozza) della mia Sezione, per chi guida la Sezione: solo obiettivi e «Disponibilità e prospettive» (funzione in sola lettura)
@@ -16511,6 +16530,17 @@ const PIANI = {
     if(se){ if(!ex) return false; const {data, error} = await CL.sb.from('pee_piani_contributi').update({data:dati, consegnato:!!consegnato}).eq('id', ex.id).eq('updated_at', se).select('id').maybeSingle(); if(error) throw error; return !!data; }
     if(!ex){ const {error} = await CL.sb.from('pee_piani_contributi').insert({giro_id:g, tipo, data:dati, consegnato:!!consegnato}); if(!error) return; if(error.code !== '23505') throw error; ex = await una(); }
     if(ex){ const {data, error} = await CL.sb.from('pee_piani_contributi').update({data:dati, consegnato:!!consegnato}).eq('id', ex.id).select('id').maybeSingle(); if(error) throw error; if(!data) throw Object.assign(new Error('row-level security'), {code:'42501'}); }
+  },
+  // «Consegna»: scrive solo sopra la riga che ha appena letto. Una consegna rimasta indietro sulla rete non può più coprire quella fatta dopo. vivo() = falso quando la pagina ha smesso di aspettarla
+  async contributoConsegna(g, dati, vivo){
+    const T = () => CL.sb.from('pee_piani_contributi'), me = CL.user.id, basta = () => { if(vivo && !vivo()) throw Object.assign(new Error('superata'), {code:'cdu_superata'}); }; let prima = null;
+    for(let i = 0; i < 6; i++){
+      const r = await T().select('id,consegnato,updated_at').eq('giro_id', g).eq('autore_id', me).eq('tipo', 'unita').maybeSingle(); if(r.error) throw r.error; const ex = r.data; basta();
+      if(!ex){ const {error} = await T().insert({giro_id:g, tipo:'unita', data:dati, consegnato:true}); if(!error) return true; if(error.code !== '23505') throw error; continue; }
+      const {data, error} = await T().update({data:dati, consegnato:true}).eq('id', ex.id).eq('updated_at', ex.updated_at).select('id').maybeSingle(); if(error) throw error; if(data) return true;
+      if(prima === ex.updated_at) throw Object.assign(new Error('row-level security'), {code:'42501'}); prima = ex.updated_at;   // stessa riga e nessuna scrittura: non è un conflitto, manca il permesso
+    }
+    throw new Error('Il Piano è molto occupato: riprova tra poco.');
   },
   async contributoTogli(id){ const {error} = await CL.sb.from('pee_piani_contributi').delete().eq('id', id); if(error) throw error; },
   // Mazzo persona: voci = [{q:'p1', scelta:[…], testo:'…'}]; una sola volta, senza autore
@@ -16764,8 +16794,18 @@ function clUpdBar(show){
 // si tengono le modifiche di entrambi. Se lo stesso campo è cambiato da tutte e due le parti vince la mia
 // (l'ultima) e l'altra resta in Versioni precedenti.
 const CL_BASE = CL_CTX + '_base';
-function clBaseSet(d){ try{ localStorage.setItem(CL_BASE, JSON.stringify(d||{})); }catch(e){} }
-function clBaseGet(){ try{ const v = localStorage.getItem(CL_BASE); return v ? JSON.parse(v) : null; }catch(e){ return null; } }
+// 24/12: la base di confronto è quella di QUESTA scheda. Quando una scheda scrive nella memoria comune, riscrive insieme progetto, base e collegamento: così chi ricarica non trova pezzi di schede diverse.
+let _clBaseM; const CL_TAB = Math.random().toString(36).slice(2) + Date.now().toString(36);
+function clMia(){
+  if(window.BRO) return;
+  try{ if(localStorage.getItem('bussola_scheda') === CL_TAB) return; localStorage.setItem('bussola_scheda', CL_TAB);
+    if(window._lsTab) localStorage.setItem(CL_LS, window._lsTab);
+    if(_clBaseM) localStorage.setItem(CL_BASE, _clBaseM); else localStorage.removeItem(CL_BASE);
+    if(CL.ctx) localStorage.setItem(CL_CTX, JSON.stringify(CL.ctx)); }catch(e){}
+}
+window.clMia = clMia;
+function clBaseSet(d){ _clBaseM = JSON.stringify(d||{}); try{ clMia(); localStorage.setItem(CL_BASE, _clBaseM); }catch(e){} }
+function clBaseGet(){ try{ if(_clBaseM === undefined) _clBaseM = localStorage.getItem(CL_BASE) || ''; return _clBaseM ? JSON.parse(_clBaseM) : null; }catch(e){ return null; } }
 const clJ = v => JSON.stringify(v === undefined ? null : v);
 const clIsObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const clSameData = (a, b) => clJ(Object.assign({}, a||{}, {ts:0})) === clJ(Object.assign({}, b||{}, {ts:0}));
@@ -16956,14 +16996,32 @@ function clRestoreView(){
     }, 250);
   }, 450);
 }
+// 24/12: ciò che una persona scrive MENTRE l'app aspetta la risposta del cloud. Prima, finita l'attesa, la versione arrivata prendeva il posto di tutto e quelle parole sparivano.
+// Dice se qualcosa è cambiato rispetto a «prima». Se sì (o se la persona sta ancora scrivendo) la pagina non si tocca: si riprova appena è ferma, unendo anche il pezzo nuovo.
+function clScrittoIntanto(prima, t0, subito){
+  if((subito || _clUserAt > t0) && typeof saveData === 'function') saveData(true);
+  const ora = clSnapshot(); if(!clSameData(ora, prima)) return ora;
+  return !subito && _clUserAt > t0 && !clIdle() ? prima : null;
+}
+function clRiprova(prima, ora){
+  const nuovo = ora !== prima;
+  if(nuovo){
+    let ul = clDiffPaths(prima, ora);
+    for(let dep = 4; ul.length > 400 && dep >= 1; dep--) ul = [...new Set(ul.map(x => x.split('/').slice(0, dep + 1).join('/')))];
+    CL.ctx.upaths = ul; }
+  CL.ctx.upExtra = nuovo; CL.ctx.dirty = nuovo; CL.ctx.udirty = nuovo; CL.pending = nuovo; clSaveCtx(); clSetStatus('sync');
+  const id = CL.ctx.id, vai = () => { if(!CL.ctx || CL.ctx.id !== id) return; if(CL.busy) return setTimeout(() => clWhenIdle(vai), 500); clPush(); };
+  setTimeout(() => clWhenIdle(vai), 300);
+}
 // unisce la versione del cloud con la mia, salva e mostra il risultato
-async function clMergeNow(){
+async function clMergeNow(subito, giro){
   if(!CL.ctx || window.BRO) return;
   const id = CL.ctx.id;
   if(typeof saveData==='function') saveData(true);
   const base = clBaseGet();
   const r = await dbGet(id); if(!r) return;
-  const local = clSnapshot();
+  if(!CL.ctx || CL.ctx.id !== id) return;
+  const local = clSnapshot(), t0 = Date.now();
   if(!base){ clSetStatus('off'); clShow('conflict'); return; }
   const out = {conf:[]};
   const remote = r.data||{};
@@ -16975,6 +17033,11 @@ async function clMergeNow(){
     try{ ts = await dbUpdate(id, merged, clMeta(merged), r.raw); }
     catch(e){ if(e.message === 'stale'){ CL.pending = true; setTimeout(() => clWhenIdle(() => clPush()), 300); return; } throw e; }
     clAutoSnap(id, merged);
+    if(!CL.ctx || CL.ctx.id !== id) return;
+    const ora = clScrittoIntanto(local, t0, subito);
+    if(ora){   // nel cloud c'è già «merged», che contiene «local»: il pezzo nuovo si unisce a partire da lì
+      clBaseSet(local); clRiprova(local, ora);
+      return subito ? ((giro || 0) < 3 ? clMergeNow(true, (giro || 0) + 1) : 'applied') : undefined; }
   }
   lsSet(CL_LS, JSON.stringify(merged));
   CL.ctx.ts = ts; CL.ctx.dirty = false; CL.ctx.udirty = false; CL.ctx.upExtra = false; CL.ctx.upaths = []; clSaveCtx(); clBaseSet(merged);
@@ -16993,8 +17056,11 @@ window.clPushSync = clPushSync;
 // prende la versione del cloud così com'è (nessuna modifica di una persona da unire)
 async function clAdoptRemote(){
   if(!CL.ctx || window.BRO) return;
-  const r = await dbGet(CL.ctx.id); if(!r) return;
-  const local = clSnapshot(), remote = r.data||{};
+  const id = CL.ctx.id, prima = clSnapshot(), t0 = Date.now();
+  const r = await dbGet(id); if(!r || !CL.ctx || CL.ctx.id !== id) return;
+  const ora = clScrittoIntanto(prima, t0);
+  if(ora){ if(!clBaseGet()) clBaseSet(prima); clRiprova(prima, ora); return; }
+  const local = prima, remote = r.data||{};
   CL.ctx.ts = r.ts; CL.ctx.dirty = false; CL.ctx.udirty = false; clSaveCtx(); clBaseSet(remote); CL.pending = false;
   if(clSameData(remote, local)){ clSetStatus('ok'); return; }
   const dp = clDiffPaths(local, remote);
@@ -17049,11 +17115,11 @@ async function dbSgNuovi(){
 }
 let _ptBusy = false;
 // «Per te»: un incarico accende il pallino finché non lo apri; poi solo quando l'attività è entro 7 giorni
-function ptKey(x){ return [x.id,(x.t||'').slice(0,80)||('#'+x.j),(x.parti||x.cose||[]).join(','),x.k==='mat'?'m':''].join(':'); }
-function ptSeenSet(){ try{ return JSON.parse(localStorage.getItem('bussola_pt_visti_'+((CL.user&&CL.user.email)||''))||'[]'); }catch(e){ return []; } }
+function ptKey(x){ return clImp([x.id,(x.t||'').slice(0,80)||('#'+x.j),(x.parti||x.cose||[]).join(','),x.k==='mat'?'m':''].join(':')); }
+function ptSeenSet(){ try{ return JSON.parse(localStorage.getItem('bussola_pt_visti_'+clImp(clLc(CL.user&&CL.user.email)))||'[]'); }catch(e){ return []; } }
 function ptSeen(x){ return ptSeenSet().includes(ptKey(x)); }
 function ptMarkSeen(id,idx,j){ try{ const S=ptSeenSet(); (CL.perte||[]).filter(x=>(x.k==='att'||x.k==='mat')&&x.id===id&&(idx==null||(x.idx===idx&&x.j===j))).forEach(x=>{ const k=ptKey(x); if(!S.includes(k)) S.push(k); x.hot=ptSoon(x.d); });
-  localStorage.setItem('bussola_pt_visti_'+((CL.user&&CL.user.email)||''), JSON.stringify(S.slice(-300))); clSetStatus(CL.status); }catch(e){} }
+  localStorage.setItem('bussola_pt_visti_'+clImp(clLc(CL.user&&CL.user.email)), JSON.stringify(S.slice(-300))); clSetStatus(CL.status); }catch(e){} }
 function ptSoon(d){ if(!d) return false; const t=new Date(String(d).slice(0,10)+'T12:00:00'); if(isNaN(t)) return false; const g=(t-Date.now())/864e5; return g>=-1 && g<=7; }
 function ptHot(){ try{ return ptHotN(CL.perte||[]); }catch(e){ return (CL.perte||[]).filter(x=>x.hot!==false).length; } }
 // materiali da procurare affidati a me (attività non ancora verificate)
@@ -17062,10 +17128,10 @@ function ptMatMine(list, people){ const out=[]; (list||[]).forEach((per,idx)=>(p
 // avvisi e suggerimenti lasciati a me da chi ha il progetto
 const PT_KEEP_DAYS=15; // gli avvisi letti restano in «Per te» 15 giorni, poi si archiviano (restano nel progetto)
 function ptAvMine(d, people){ const A=(d&&d.scheda&&Array.isArray(d.scheda.avvisi))?d.scheda.avvisi:[]; return A.filter(a=>a&&affIsMe(a.a,people)&&(!a.letto||(a.lettoAt&&Date.now()-a.lettoAt<PT_KEEP_DAYS*864e5))); }
-function ptAckKey(x){ return [x.k,x.id,x.mid,x.idx,x.j,x.av,x.u,x.g,x.k==='usc'?x.t:'',x.prima,x.email,(x.parti||x.cose||[]).join(','),(x.k==='rvg'||x.k==='gfb')?(x.n||0)+'/'+(x.pend||0):''].join('|'); }
-function ptAckGet(){ try{ return JSON.parse(localStorage.getItem('bussola_pt_ok_'+((CL.user&&CL.user.email)||''))||'{}')||{}; }catch(e){ return {}; } }
+function ptAckKey(x){ return clImp([x.k,x.id,x.mid,x.idx,x.j,x.av,x.u,x.g,x.k==='usc'?x.t:'',x.prima,x.email,(x.parti||x.cose||[]).join(','),(x.k==='rvg'||x.k==='gfb')?(x.n||0)+'/'+(x.pend||0):''].join('|')); }
+function ptAckGet(){ try{ return JSON.parse(localStorage.getItem('bussola_pt_ok_'+clImp(clLc(CL.user&&CL.user.email)))||'{}')||{}; }catch(e){ return {}; } }
 // «Ho capito»: l'avviso resta nell'elenco ma non conta più fra le novità
-function ptAckPt(n){ const x=(CL.perte||[])[n]; if(!x) return; try{ const S=ptAckGet(); S[ptAckKey(x)]=Date.now(); const ks=Object.keys(S); if(ks.length>400) ks.sort((a,b)=>S[a]-S[b]).slice(0,ks.length-400).forEach(k=>delete S[k]); localStorage.setItem('bussola_pt_ok_'+((CL.user&&CL.user.email)||''), JSON.stringify(S)); }catch(e){}
+function ptAckPt(n){ const x=(CL.perte||[])[n]; if(!x) return; try{ const S=ptAckGet(); S[ptAckKey(x)]=Date.now(); const ks=Object.keys(S); if(ks.length>400) ks.sort((a,b)=>S[a]-S[b]).slice(0,ks.length-400).forEach(k=>delete S[k]); localStorage.setItem('bussola_pt_ok_'+clImp(clLc(CL.user&&CL.user.email)), JSON.stringify(S)); }catch(e){}
   x.ack=true; x.hot=false; if(x.k==='av'&&x.cur&&!x.ro) ptAvRead(x.av); clSetStatus(CL.status); const pt=$cl('cl-perte'); if(pt) pt.innerHTML=clPerTeHTML(); try{ if(window.shPerTeRe) shPerTeRe(); }catch(e){} }
 function ptAckWrap(h,x,n){ if(x.ack||x.letto) h=h.replace('class="cl-row"','class="cl-row" style="opacity:.72"'); if(x.hot===false) return h; const b=`<button type="button" class="cl-btn ghost sm" onclick="ptAckPt(${n})">Ho capito</button>`;
   let st=h.lastIndexOf('<div style="display:flex;gap:6px;flex-shrink:0">'); if(st<0) st=h.lastIndexOf('<button class="cl-btn'); if(st<0||!h.endsWith('</div>')) return h; return h.slice(0,st)+'<div class="cl-act">'+h.slice(st,h.length-6)+b+'</div></div>'; }
@@ -17261,14 +17327,14 @@ async function clRoleCheck(){
     if(!it){
       if(ro) return;  // la sola lettura gestisce già l'accesso tolto
       clearTimeout(CL.timer); CL.pending = false;
-      CL.ctx = null; clSaveCtx(); localStorage.removeItem(CL_LS);
+      CL.ctx = null; clSaveCtx(); (window._lsTab = '', localStorage.removeItem(CL_LS));
       msg('Non hai più accesso a quel progetto: ti riporto ai tuoi PEE.');
       appReload(); return;
     }
     if(ro && clEditRole(it.ruolo)){
       // promosso: da sola lettura a modifica
       const r = await dbGet(id); if(!r) return;
-      localStorage.setItem('bussola_pee_v6', JSON.stringify(r.data||{}));
+      localStorage.setItem('bussola_pee_v6', JSON.stringify(r.data||{})); localStorage.setItem('bussola_cloud_ctx_base', JSON.stringify(r.data||{}));
       localStorage.setItem('bussola_cloud_ctx', JSON.stringify({id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts, dirty:false, ruolo:it.ruolo, owner:it.owner||''}));
       sessionStorage.removeItem('bussola_ro'); sessionStorage.setItem('bussola_autoresume','1');
       msg('Ora puoi modificare questo progetto come ' + CL_RUOLI[it.ruolo].toLowerCase() + '.');
@@ -17283,7 +17349,7 @@ async function clRoleCheck(){
     if(!ro && !clEditRole(it.ruolo)){
       // passato a lettore: il progetto si riapre in sola lettura
       clearTimeout(CL.timer); CL.pending = false;
-      CL.ctx = null; clSaveCtx(); localStorage.removeItem(CL_LS);
+      CL.ctx = null; clSaveCtx(); (window._lsTab = '', localStorage.removeItem(CL_LS));
       const r = await dbGet(id); if(!r){ appReload(); return; }
       localStorage.setItem('bussola_pee_ro_v1', JSON.stringify(r.data||{}));
       localStorage.setItem('bussola_cloud_ctx_ro', JSON.stringify({id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts, dirty:false}));
@@ -17491,7 +17557,7 @@ async function sgLoad(quiet){
     SG.list = await dbSgList(CL.ctx.id); sgRender();
     // il Commissario viene avvisato (una volta sola per risposta) quando il Capo Gruppo risponde a un suo parere
     if(window.BRO && clIsComm() && CL._sgRep){ try{
-      const key = 'bussola_sgrep:' + clLc(CL.user.email) + ':' + CL.ctx.id, seen = JSON.parse(localStorage.getItem(key) || '{}'); let n = 0;
+      const key = 'bussola_sgrep:' + clImp(clLc(CL.user.email)) + ':' + CL.ctx.id, seen = JSON.parse(localStorage.getItem(key) || '{}'); let n = 0;
       SG.list.forEach(x => { if(x.risposta && seen[x.id] !== x.risposta_il){ n++; seen[x.id] = x.risposta_il; } });
       if(n){ localStorage.setItem(key, JSON.stringify(seen)); clToast(n === 1 ? 'Il Capo Gruppo ha risposto a un tuo parere' : `Il Capo Gruppo ha risposto a ${n} tuoi pareri`); }
     }catch(e){} }
@@ -18066,7 +18132,7 @@ async function clNew(){
   try{
     if(!titolo) titolo = await clUniqueTitle(await dbList(), anno, `PEE ${anno}`);
     const r = await dbInsert(anno, titolo, {}, {});
-    localStorage.removeItem(CL_LS); clBaseSet({}); CL.pending = false;
+    (window._lsTab = '', localStorage.removeItem(CL_LS)); clBaseSet({}); CL.pending = false;
     CL.ctx = {id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts}; clSaveCtx();
     appReload();
   }catch(e){ clToast(e.message==='duplicate' ? 'Esiste già un progetto con questo titolo in quell\'anno' : 'Errore: '+clErr(e)); }
@@ -18103,7 +18169,7 @@ function clDupAsk(id){ const box=document.getElementById('cl-dup-'+id); if(!box)
     <button class="cl-btn sm" onclick="clDup('${id}',+document.getElementById('cl-dup-y-${id}').value)">Crea la copia</button><button class="cl-btn ghost sm" onclick="document.getElementById('cl-dup-${id}').hidden=true">Annulla</button></div>`;
   box.hidden=false; }
 // 23/12: una copia (o un file ricaricato) non eredita ciò che la persona ha concesso o consegnato con l'originale: consenso a leggere il percorso nel Piano, legame con la Carta consegnata
-function copiaPulisci(d){ try{ const s = d && d.scheda; if(s && typeof s === 'object'){ if(s.cdu && s.cdu.cons) delete s.cdu.cons; const c = s.cg2; if(c && typeof c === 'object'){ delete c.vetrina; if(c.piano && typeof c.piano === 'object'){ c.piano.cond = false; delete c.piano.vh; } } } }catch(e){} return d; }
+function copiaPulisci(d){ try{ const s = d && d.scheda; if(s && typeof s === 'object'){ if(s.cdu){ delete s.cdu.cons; delete s.cdu.att; } const c = s.cg2; if(c && typeof c === 'object'){ delete c.vetrina; if(c.piano && typeof c.piano === 'object'){ c.piano.cond = false; delete c.piano.vh; } } } }catch(e){} return d; }
 window.copiaPulisci = copiaPulisci;
 async function clDup(id, anno){
   try{ const r=await dbGet(id); if(!r){ clToast('Progetto non trovato'); return; }
@@ -18135,7 +18201,7 @@ async function clDelete(id, msg){
     // era il progetto aperto: tolgo anche la copia di lavoro di questo dispositivo, così un nuovo progetto parte pulito
     window._pjBusy = true; clearTimeout(_saveTimer);
     CL.ctx = null; clSaveCtx(); clSetStatus('');
-    try{ localStorage.removeItem(CL_LS); clBaseSet({}); CL.pending = false; sessionStorage.removeItem('bussola_autoresume'); sessionStorage.removeItem('bussola_ro'); sessionStorage.setItem('bussola_opened_msg', 'Progetto eliminato. Scegli da dove ripartire: puoi aprirne un altro dall’archivio o iniziarne uno nuovo.'); }catch(e){}
+    try{ (window._lsTab = '', localStorage.removeItem(CL_LS)); clBaseSet({}); CL.pending = false; sessionStorage.removeItem('bussola_autoresume'); sessionStorage.removeItem('bussola_ro'); sessionStorage.setItem('bussola_opened_msg', 'Progetto eliminato. Scegli da dove ripartire: puoi aprirne un altro dall’archivio o iniziarne uno nuovo.'); }catch(e){}
     appReload(); return;
   }
   if(!(window.SH && SH.on)) clRenderArchive();
@@ -18195,7 +18261,7 @@ async function clPush(force){
       let t0 = null; try{ t0 = await dbTsRaw(CL.ctx.id); }catch(e){}
       if(t0){ raw = t0.raw;
         if(t0.ts > CL.ctx.ts && clBaseGet()){
-          let mr = null; try{ mr = await clMergeNow(); }catch(e){ clSetStatus('off'); CL.pending = true; clRetrySoon(); }
+          let mr = null; try{ mr = await clMergeNow(true); }catch(e){ clSetStatus('off'); CL.pending = true; clRetrySoon(); }
           CL.busy = false; return mr === 'applied' ? 'merged' : undefined; } }
     }
     if(!force){
@@ -18288,6 +18354,8 @@ window.cloudReset = async function(){
     CL.ctx = {id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts, dirty:false}; clSaveCtx(); clSetStatus('ok');
   }catch(e){ clSetStatus(''); }
 };
+// 24/12: pagina chiusa o ricaricata prima che il salvataggio arrivasse al cloud: il lavoro è rimasto qui, l'invio riprende da solo (prima aspettava la modifica successiva)
+function clRiprendi(){ try{ if(window.BRO || !CL.user || !CL.ctx || !CL.ctx.dirty || !CL.ctx.udirty || CL.pending || CL.busy || !clBaseGet()) return; CL.pending = true; clSetStatus('sync'); clearTimeout(CL.timer); CL.timer = setTimeout(() => clPush(), 800); }catch(e){} }
 async function clCheckRemoteNewer(){
   try{
     const ts = await dbTs(CL.ctx.id);
@@ -19970,8 +20038,10 @@ window.pnScarta = async function(){
 async function pnUnisci(){
   const rem = await PIANI.apri(PN.p.id); if(!rem) throw new Error('Il piano non esiste più.');
   const rd = (rem.data && typeof rem.data === 'object') ? rem.data : {};
-  const m = pnMerge(PN.base, PN.d, rd);
+  const pid = PN.p.id; let m = pnMerge(PN.base, PN.d, rd);
   if(m.overl > 0 && PIANI.puoScrivere(PN.ruolo)){ try{ await PIANI.versione(rem, {motivo:'auto', nota:'Prima di unire le modifiche di due persone (' + m.overl + ' punti toccati da entrambe)', data:rd, stato:rem.stato}); }catch(e){} }
+  if(!PN.p || PN.p.id !== pid) return;
+  m = pnMerge(PN.base, PN.d, rd);   // 24/12: si riparte da com'è il piano adesso: mentre si salvava la copia la persona può avere scritto ancora
   const meta = {}; ['titolo', 'stato'].forEach(k => { meta[k] = pnEq(PN.meta[k], PN.baseMeta[k]) ? rem[k] : PN.meta[k]; });
   const d = Object.assign(pnVuoto(), m.data);
   Object.assign(PN, {p:rem, base:pnClone(rd), baseMeta:{titolo:rem.titolo, stato:rem.stato}, ruolo:rem.ruolo ? pnRuoloEff(rem) : PN.ruolo, d, meta, dirty:true});
@@ -20481,25 +20551,24 @@ function cduApplicaDer(o, d){
   if(d.appPdg) o.appPdg = d.appPdg; else delete o.appPdg;
   o.fonte = 'pee'; return o;
 }
-// 23/12: a Carta già consegnata si aggiornano da soli SOLO numeri e conteggi. I testi liberi (osservazione, necessità delle priorità, Appunti) possono nominare ragazzi e ragazze:
-// partono solo quando la persona preme «Consegna», mai da soli.
-function cduVivi(d){ if(!d) return null; let q = d.q || null; if(q && q.st){ q = Object.assign({}, q, {st:Object.assign({}, q.st)}); delete q.st.prof; delete q.st.disp; }   // professioni e disponibilità sono testi: solo con «Consegna»
-  return {n:d.n || null, form:d.form || null, q, edu:d.edu.map(x => ({amb:x.amb, id:x.id, pri:x.pri, ob:x.ob}))}; }
-const cduStT = q => { const s = (q && q.st) || {}; return [s.prof || [], s.disp || []]; };
-function cduTestiSig(d){ return d ? JSON.stringify([d.oss, d.edu.map(x => x.nec), d.appPdg || '', cduStT(d.q)]) : ''; }
+// A Carta già consegnata si aggiornano da soli SOLO il nome dell'Unità, i numeri e i conteggi. Tutto il resto (osservazione, priorità con necessità e obiettivi, professioni, disponibilità, Appunti)
+// può nominare ragazzi e ragazze: resta com'era alla consegna e cambia soltanto quando la persona preme «Consegna».
+// 24/12: qui non si conserva e non si ripristina MAI un testo. Il 23/12 una copia delle necessità serviva a rimetterle e riportava al Gruppo nomi già cancellati.
+function cduVivi(d, nome){ if(!d) return null; let q = d.q || null; if(q && q.st){ q = Object.assign({}, q, {st:Object.assign({}, q.st)}); delete q.st.prof; delete q.st.disp; }
+  return {n:d.n || null, form:d.form || null, q, unita:String(nome || '').slice(0, 80)}; }
+const cduStT = q => { const s = (q && q.st) || {}, o = L => (L || []).map(x => typeof x === 'string' ? x.trim() : JSON.stringify(x)).sort(); return [o(s.prof), o(s.disp)]; };
+function cduTestiSig(d){ return d ? 'v3:' + JSON.stringify([d.oss, d.edu.map(x => [x.pri, x.nec, x.ob]), d.appPdg || '', cduStT(d.q)]) : ''; }
 function cduHaTesti(d){ return !!d && (Object.keys(d.oss || {}).length > 0 || d.edu.some(x => x.nec) || !!d.appPdg || cduStT(d.q).some(a => a.length)); }
-// i testi di una Carta, in una forma che si può confrontare: serve a dire se al Gruppo c'è proprio quello che si legge qui
+// i testi di una Carta, in una forma che si può confrontare: serve a dire se al Gruppo c'è proprio quello che si legge qui (l'ordine delle righe non conta)
 function cduTestiDi(o){ o = o || {}; const T = v => String(v == null ? '' : v).trim(), L = [];
   Object.keys(o.r || {}).sort().forEach(k => { const x = o.r[k] || {}; if(T(x.p) || T(x.n)) L.push(['r', k, T(x.p), T(x.n)]); });
   ['b', 's'].forEach(z => Object.keys(o[z] || {}).sort().forEach(k => { if(T(o[z][k])) L.push([z, k, T(o[z][k])]); }));
-  (o.edu || []).map(x => [T(x && (x.id || x.pri)), T(x && x.nec)]).filter(x => x[1]).sort((a, b) => a[0] < b[0] ? -1 : 1).forEach(x => L.push(['e'].concat(x)));
+  (o.edu || []).filter(Boolean).map(x => ['e', T(x.pri), T(x.nec), (x.ob || []).map(T).sort()]).sort((a, b) => a[1] < b[1] ? -1 : 1).forEach(x => L.push(x));
   L.push(['a', T(o.appPdg)], ['st', cduStT(o.q)]); return JSON.stringify(L); }
-// nec = le necessità consegnate, ricordate nel progetto: se una priorità si toglie e poi si rimette, al Gruppo torna il testo già consegnato
-function cduApplicaVivi(o, d, nec){
-  const v = cduVivi(d); if(!v) return o; const prima = Object.assign({}, nec || {}), st0 = cduStT(o.q); (o.edu || []).forEach(x => { if(x && x.nec) prima[x.id || x.pri] = x.nec; });
-  if(v.q && v.q.st){ v.q.st.prof = st0[0]; v.q.st.disp = st0[1]; }
-  if(v.n) o.n = v.n; if(v.form) o.form = v.form; else delete o.form; if(v.q) o.q = v.q; else delete o.q;
-  if(v.edu.length) o.edu = v.edu.map(x => Object.assign({}, x, {nec:prima[x.id] || prima[x.pri] || ''})); else delete o.edu;
+function cduApplicaVivi(o, d, nome){
+  const v = cduVivi(d, nome); if(!v) return o; const st0 = (o.q && o.q.st) || {};
+  if(v.q && v.q.st){ if(st0.prof) v.q.st.prof = st0.prof; if(st0.disp) v.q.st.disp = st0.disp; } else if(st0.prof || st0.disp){ v.q = Object.assign({}, v.q || {v:1}, {st:Object.assign({}, st0)}); }
+  if(v.unita) o.unita = v.unita; if(v.n) o.n = v.n; if(v.form) o.form = v.form; else delete o.form; if(v.q) o.q = v.q; else delete o.q;
   return o;
 }
 // il contenuto consegnato all’Ascolto: risposte scritte a mano (Carta) più i dati ricavati dalla programmazione
@@ -20586,8 +20655,8 @@ const numLiv = (d, a) => { const L = (d.q || {}).liv; if(!L) return null; const 
 const numCl = (d, k, i) => { const c = (((d.q || {}).per || {}).cl || {})[k]; return Array.isArray(c) ? Number(c[i]) || 0 : null; };
 const numRuoli = (d, re) => { const r = (d.n || {}).ruoli; return Array.isArray(r) ? r.filter(x => re.test(String(x))).length : null; };
 const numSem = (d, ent, k) => { const s = d.s || {}, rows = (CDU_ENT.find(e => e.k === ent) || {righe:[]}).righe.map(x => x.k); const L = rows.map(r => String(s[r] || '').split('|')[0]).filter(Boolean); return L.length ? L.filter(x => x === k).length : null; };
-// 23/12: nella Carta un campo lasciato vuoto arriva come 0. Se maschi e femmine non fanno il totale, lo zero è un dato che manca e non un vero zero
-function numMF(n){ n = n || {}; const t = Number(n.tot) || 0, m = Number(n.m) || 0, f = Number(n.f) || 0; if(!m && !f) return {m:null, f:null}; const torna = !t || m + f === t; return {m:m || (torna ? 0 : null), f:f || (torna ? 0 : null)}; }
+// 23/12: nelle Carte consegnate prima del 24 dicembre un campo lasciato vuoto arrivava come 0. Se maschi e femmine non fanno il totale, lo zero è un dato che manca e non un vero zero
+function numMF(n){ n = n || {}; if(Number(n.v) >= 2) return {m:n.m == null ? null : Number(n.m) || 0, f:n.f == null ? null : Number(n.f) || 0}; const t = Number(n.tot) || 0, m = Number(n.m) || 0, f = Number(n.f) || 0; if(!m && !f) return {m:null, f:null}; const torna = !t || m + f === t; return {m:m || (torna ? 0 : null), f:f || (torna ? 0 : null)}; }
 function numMFTxt(n){ const x = numMF(n); if(x.m == null && x.f == null) return ''; return (x.m == null ? 'maschi non indicati' : x.m + ' maschi') + ', ' + (x.f == null ? 'femmine non indicate' : x.f + ' femmine'); }
 window.numMF = numMF; window.numMFTxt = numMFTxt;
 // ogni indicatore: u = valore per Unità, g = valore del Gruppo (se ha senso sommarlo), fmt = come si scrive
@@ -22723,7 +22792,7 @@ window.shCreate = async function(){
     const r = await dbInsert(y, titolo, d, meta);
     SH.rows = null; shDlgClose();
     CL.ctx = null;
-    try{ localStorage.removeItem(CL_LS); }catch(e){}
+    try{ (window._lsTab = '', localStorage.removeItem(CL_LS)); }catch(e){}
     await clOpenProject(r.id);
   }catch(e){
     btn.disabled = false; msg.className = 'sh-msg err';
@@ -23981,7 +24050,7 @@ async function ppGiroCongela(){
       try{ const sn = await cgNumPronti(); const fo = sn === 'ok' ? cgNumFotoBuild() : null; if(fo) c.scheda.cg2.foto = fo; else delete c.scheda.cg2.foto; }catch(e){ delete c.scheda.cg2.foto; } }
     // 23/12: ciò che non si è scelto di inviare non parte: le bozze di verifica (Sezione 4) e valutazione (Sezione 5) restano a chi scrive
     if(c.scheda){ const no = k => !f.sez.map(Number).includes(k), cg = c.scheda.cg2;
-      if(no(4)){ const via = o => { if(!o || typeof o !== 'object') return; Object.keys(o).forEach(k => { if(/^v(Bene|Migl|Agg)$/.test(k)) o[k] = ''; else if(/^v(Idr[A-Z]?|Ref)$/.test(k)) delete o[k]; else via(o[k]); }); }; via(c.scheda); if(cg) cg.verifica = {}; }   // attività, momenti, uscite, indicatori e note di chi conduce
+      if(no(4)){ const via = o => { if(!o || typeof o !== 'object') return; Object.keys(o).forEach(k => { if(/^v(Bene|Migl|Agg)$/.test(k)) o[k] = ''; else if(/^v(Idr[A-Z]?|Ref)$/.test(k)) delete o[k]; else via(o[k]); }); }; via(c.scheda); (c.scheda.pf || []).forEach(x => { if(x && typeof x === 'object') delete x.verifica; }); if(cg) cg.verifica = {}; }   // attività, momenti, uscite, indicatori e note di chi conduce
       if(no(5)){ c.scheda.idrComp = {}; c.scheda.idrRaggiunto = {}; c.scheda.valCompl = {}; delete c.scheda.riobs; if(cg) cg.valutazione = {idr:{}, complessiva:''}; } }
     if(!f.nomi && c.scheda){ delete c.scheda.griglia; ((c.scheda.pp || {}).occMan || []).forEach(r => { if(r) delete r.foc; }); }
     const n = ppGiroNextN();
@@ -24261,8 +24330,12 @@ window.rvDockToggle = function(){ const dk = document.getElementById('rv-dock');
 // Turno: quando tocca a chi ha scritto il progetto, chi rivede può leggere e scrivere nella chat dei punti, non cambiare note, stati, check-list ed esiti (come il compilatore quando tocca al revisore)
 function rvWaitC(){ try{ const d = window._rd, v = window._rv; return !!(d && v && !d.mine && d.g && d.g.archivio_id && rvRevAttesa(d.g.archivio_id)); }catch(e){ return false; } }
 window.rvWaitC = rvWaitC; window.rvStLoad = rvStLoad; window.rvRender = rvRender; window.rvDocPaint = rvDocPaint;
+// 24/12: chi rivede non scrive quando tocca a chi ha scritto il progetto, né a revisione chiusa (la stessa regola è nel database)
+function rvFerma(){ try{ const d = window._rd, v = window._rv; if(!d || !v || d.mine || v.ruolo !== 'revisore' || !d.g || !d.g.archivio_id) return ''; const S = window._rvs[d.g.archivio_id], r = S && S.rev; return !r ? '' : r.stato === 'chiusa' ? 'La revisione è chiusa: per scrivere ancora, riaprila' : r.fase === 'compilatore' ? 'Tocca a chi ha scritto il progetto: potrai scrivere di nuovo quando ti restituisce il turno' : ''; }catch(e){ return ''; } }
+window.rvFerma = rvFerma;
 window.rvPut = async function(tipo, chiave, valore, testo, noRender){
   const v = window._rv; if(!v || !rvOk()) return;
+  { const fm = rvFerma(); if(fm && !(tipo === 'stato' && chiave === 'chiuso')){ showToast(fm); try{ rvRender(); rvDocPaint(); }catch(e){} return; } }
   if(rvWaitC()){ showToast('Tocca a chi ha scritto il progetto: potrai scrivere di nuovo quando ti restituisce il turno'); try{ rvRender(); rvDocPaint(); }catch(e){} return; }
   const k = tipo + '|' + chiave, cur = v.rows[k];
   try{
@@ -24491,7 +24564,7 @@ function rvDocPaint(keepOpen){
     if(P) h += `<div class="rd-pv">Giro ${esc(String(window._rv.prev.g.n))}: ${esc(P.testo)} <span class="rv-rec">${P.recepita ? '✓ recepita' : 'non ancora recepita'}</span></div>`;
     if(d.mine) h += L.map(n => `<div class="rd-n"><span class="rd-a">${esc(n.a)}</span><br>${esc(n.t).replace(/\n/g, '<br>')}<br>${rvHas(d.g.archivio_id, a.key) ? '' : `<label title="${esc(RV_HELP.rec)}"><input type="checkbox" ${n.rec ? 'checked' : ''} onchange="rvDocRec('${n.id}',this.checked)">recepita</label>`}${rvStHTML(d.g.archivio_id, a.key, true)}${rvThrHTML(a.key, n.uid)}</div>`).join('');
     else if(rvHas(d.g.archivio_id, a.key) && L[0] && L[0].t){ const n = L[0]; h += `<div class="rd-n rd-fix"><span class="rd-a">${rvRevAttesa(d.g.archivio_id) ? 'Tu · richiesta inviata' : 'Tu · richiesta (bozza, non ancora inviata)'}</span><br>${esc(n.t).replace(/\n/g, '<br>')}</div>${(!rvRevAttesa(d.g.archivio_id) && (window._rvs[d.g.archivio_id].pun[a.key] || {}).stato === 'da_fare') ? `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocRitira('${esc(a.key)}',${a.sec},this)">Ritira</button></div>` : ''}${n.rec ? '<span class="rv-rec">✓ Recepita da chi ha inviato il giro</span>' : ''}${rvStHTML(d.g.archivio_id, a.key, false)}${rvThrHTML(a.key, CL.user.id)}`; }
-    else { const n = L[0] || {t:'', rec:false}; h += `<textarea maxlength="2000" data-nort data-bk="${esc(a.key)}" aria-label="Commento" ${rvWaitC() ? 'readonly title="Tocca a chi ha scritto il progetto: puoi scrivere di nuovo quando ti restituisce il turno"' : ''} placeholder="${rvWaitC() ? 'Tocca a chi ha scritto il progetto' : (window._rv && window._rv.ruolo === 'revisore') ? 'Cosa va rivisto, o la tua domanda' : 'Un suggerimento'}" >${esc(n.t)}</textarea>${rvWaitC() ? '<div class="rv-hp">Tocca a chi ha scritto il progetto: qui puoi solo leggere. Per parlare dei punti usa la chat.</div>' : (window._rv && window._rv.ruolo === 'revisore') ? `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Aggiungi richiesta</button></div><div class="rv-hp">Resta una bozza tua finché non premi «Invia le richieste di revisione».</div>` : `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Salva</button></div>`}${rvHas(d.g.archivio_id, a.key) ? '' : (n.rec ? '<span class="rv-rec">✓ Recepita da chi ha inviato il giro</span>' : '')}${rvStHTML(d.g.archivio_id, a.key, false)}${rvThrHTML(a.key, CL.user.id)}`; }
+    else { const n = L[0] || {t:'', rec:false}; h += `<textarea maxlength="2000" data-nort data-bk="${esc(a.key)}" aria-label="Commento" ${rvFerma() ? 'readonly title="' + esc(rvFerma()) + '"' : ''} placeholder="${rvFerma() ? esc(rvFerma()) : (window._rv && window._rv.ruolo === 'revisore') ? 'Cosa va rivisto, o la tua domanda' : 'Un suggerimento'}" >${esc(n.t)}</textarea>${rvFerma() ? '<div class="rv-hp">' + esc(rvFerma()) + '. Qui puoi solo leggere.</div>' : (window._rv && window._rv.ruolo === 'revisore') ? `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Aggiungi richiesta</button></div><div class="rv-hp">Resta una bozza tua finché non premi «Invia le richieste di revisione».</div>` : `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Salva</button></div>`}${rvHas(d.g.archivio_id, a.key) ? '' : (n.rec ? '<span class="rv-rec">✓ Recepita da chi ha inviato il giro</span>' : '')}${rvStHTML(d.g.archivio_id, a.key, false)}${rvThrHTML(a.key, CL.user.id)}`; }
     box.innerHTML = h;
     const wide = Math.max.apply(null, Array.from(a.el.closest('table') ? a.el.closest('table').rows : []).map(r => Array.from(r.cells).reduce((s, c) => s + (c.colSpan || 1), 0)).concat([1]));
     if(a.kind === 'row'){ const tr = document.createElement('tr'); tr.className = 'rd-cmr'; const td = document.createElement('td'); td.colSpan = wide; td.className = 'rd-cmc'; td.appendChild(box); tr.appendChild(td); a.end.after(tr); }
@@ -24598,6 +24671,7 @@ function rvRender(){
   if(hadOpen) dk.classList.add('open');
   // tocca a chi ha scritto il progetto: stati, commenti di sezione, check-list ed esito si leggono ma non si cambiano
   if(rvWaitC()){ dk.classList.add('rv-wait'); dk.querySelectorAll('.rv-ed button,.rv-ed textarea,.rv-ck .rv-ci button,.rv-foot textarea,.rv-foot .rv-bs button:not([onclick^="rvWordDock"])').forEach(x => { x.disabled = true; x.title = 'Tocca a chi ha scritto il progetto: potrai scrivere di nuovo quando ti restituisce il turno'; }); } else dk.classList.remove('rv-wait');
+  { const fm = rvFerma(); if(fm) dk.querySelectorAll('.rv-ed button,.rv-ed textarea,.rv-ck .rv-ci button,.rv-foot textarea,.rv-foot .rv-bs button:not([onclick^="rvWordDock"]):not([onclick*="riapri"])').forEach(x => { x.disabled = true; x.title = fm; }); }
   // blocchi comprimibili con la freccia a sinistra (lo stato resta anche dopo i ridisegni)
   { d.col = d.col || {}; const bd = dk.querySelector('.rv-body');
     const mkT = (head, name, targets) => { const col = !!d.col[name]; const b = document.createElement('button'); b.type = 'button'; b.className = 'rv-arr'; b.textContent = col ? '▸' : '▾'; b.setAttribute('aria-expanded', String(!col)); b.setAttribute('aria-label', (col ? 'Apri: ' : 'Chiudi: ') + name);
@@ -25402,14 +25476,17 @@ window.cgNumPorta = function(r, f){
   const tx = cgNumTesto(r); if(!tx){ clToast('Qui non c’è niente da portare.'); return; }
   const a = cg2().analisi; a[r] = a[r] || {pos:'', nec:''}; const cur = String(a[r][f] || '');
   if(cur.includes(tx)){ clToast('Questi dati ci sono già.'); return; }
-  // 23/12: se da questo stesso Ascolto si era già portato, il blocco si aggiorna invece di raddoppiare
-  // (anche se nel frattempo l'Ascolto si è chiuso). Si riscrivono solo le righe dei numeri: una riga scritta dalla persona resta, pure se comincia con il pallino
-  const et = window.giEtichetta && CGCDU.g ? window.giEtichetta(CGCDU.g, CGCDU.giriL || []) : 'Ascolto', LB = new Set(NUM_IND_LAB().concat(cgNumRows(r).map(x => x.lab)));
-  const R0 = cur.split('\n'), i0 = R0.findIndex(t => t.startsWith('Dati dal Gruppo (' + et + ',') && /\):$/.test(t)), mia = t => { for(const l of LB) if(t.startsWith('· ' + l + ': ')) return true; return false; };
-  if(i0 >= 0){ let i1 = i0 + 1; while(i1 < R0.length && mia(R0[i1])) i1++;
-    if(!confirm('Qui ci sono già i dati di questo Ascolto. Li sostituisco con quelli di oggi?\n\nLe righe con i numeri vengono riscritte, anche se le hai ritoccate. Quello che hai aggiunto tu resta.')) return;
-    R0.splice(i0, i1 - i0, ...tx.split('\n')); a[r][f] = R0.join('\n'); }
+  // Se da questo stesso Ascolto si era già portato, il blocco si aggiorna invece di raddoppiare (anche se nel frattempo l'Ascolto si è chiuso).
+  // 24/12: si tolgono solo le righe scritte dall'app, riconosciute una per una (portaR): ciò che la persona ha scritto o ritoccato resta sempre, ovunque si trovi
+  const et = window.giEtichetta && CGCDU.g ? window.giEtichetta(CGCDU.g, CGCDU.giriL || []) : 'Ascolto', c0 = cg2(), mk = r + '|' + f + '|' + et; if(!c0.portaR || typeof c0.portaR !== 'object') c0.portaR = {};
+  const R0 = cur.split('\n'), i0 = R0.findIndex(t => t.startsWith('Dati dal Gruppo (' + et + ',') && /\):$/.test(t)), note = Array.isArray(c0.portaR[mk]) ? c0.portaR[mk] : null, LB = NUM_IND_LAB().concat(cgNumRows(r).map(x => x.lab));
+  const V = '[−-]?\\d[\\d.,]*%?', solo = new RegExp('^(' + V + '( \\(.*\\))?|[^,:]+ ' + V + '(, [^,:]+ ' + V + ')*)$');   // blocchi portati prima di oggi: vale come riga dell'app solo «etichetta: numeri»
+  const mia = t => note ? note.includes(t) : LB.some(l => t.startsWith('· ' + l + ': ') && solo.test(t.slice(l.length + 4).split('; rispetto all’Ascolto')[0]));
+  if(i0 >= 0){ let i1 = R0.findIndex((t, i) => i > i0 && /^Dati dal Gruppo \(.*\):$/.test(t)); if(i1 < 0) i1 = R0.length;
+    if(!confirm('Qui ci sono già i dati di questo Ascolto. Li sostituisco con quelli di oggi?\n\nCambio solo le righe che ha scritto l’app. Quelle che hai scritto o ritoccato tu restano.')) return;
+    R0.splice(i0, i1 - i0, ...tx.split('\n'), ...R0.slice(i0 + 1, i1).filter(t => !mia(t))); a[r][f] = R0.join('\n'); }
   else a[r][f] = (cur.replace(/\s+$/, '') ? cur.replace(/\s+$/, '') + '\n' : '') + tx;
+  c0.portaR[mk] = tx.split('\n').slice(1);
   const ta = document.getElementById('cg-an-' + r + '-' + f); if(ta) ta.value = a[r][f];
   saveDataDebounced(); cgScRefresh(e.k);
   clToast('Portato tra ' + (f === 'pos' ? 'gli aspetti positivi' : 'le necessità') + ', con la fonte.');
@@ -26820,7 +26897,7 @@ window.ncMake = async function(){
     saveData(true); if(await clPushSync()){ if(btn) btn.disabled = false; return; }
     const B = await ncBuild(nome, dal, al); const y = B.y, titolo = B.titolo, d = B.d;
     const r = await dbInsert(y, titolo, d, clMeta(d));
-    SH.rows = null; SH._ay = null; CL.ctx = null; try{ localStorage.removeItem(CL_LS); }catch(e){}
+    SH.rows = null; SH._ay = null; CL.ctx = null; try{ (window._lsTab = '', localStorage.removeItem(CL_LS)); }catch(e){}
     await clOpenProject(r.id);
   }catch(e){ if(btn) btn.disabled = false; showToast('Non sono riuscito a creare il ciclo: ' + ((e && e.message) || 'riprova')); }
 };
@@ -27794,9 +27871,10 @@ window.numCalc = numCalc;
 // ══ Carta di Unità (24/11): voce del menu della programmazione di Unità, da consegnare all’Ascolto del Piano di Gruppo ══
 // La parte educativa e i numeri si leggono dalla programmazione (mai i dati dei singoli); il resto si scrive qui, dopo il Momento di Unità.
 const CDU_AMB = {P:'Personale', C:'Comunitario', S:'Spirituale'};
+const cduNumO = v => { const x = parseInt(v, 10); return Number.isFinite(x) ? x : null; };   // 24/12: un campo vuoto resta «non indicato» (null), uno zero scritto resta zero
 function cduPre(){
   const pp = scheda.pp || {}; const nA = FASCIA === 'R' ? 3 : 4;
-  const num = {tot:parseInt(pp.numTot, 10) || 0, m:parseInt(pp.numM, 10) || 0, f:parseInt(pp.numF, 10) || 0, ann:(pp.numAnn || []).slice(0, nA).map(v => parseInt(v, 10) || 0), patt:FASCIA === 'E' ? (parseInt(pp.numPatt, 10) || 0) : 0};
+  const num = {v:2, tot:parseInt(pp.numTot, 10) || 0, m:cduNumO(pp.numM), f:cduNumO(pp.numF), ann:(pp.numAnn || []).slice(0, nA).map(v => parseInt(v, 10) || 0), patt:FASCIA === 'E' ? (parseInt(pp.numPatt, 10) || 0) : 0};
   if(!num.tot) num.tot = num.m + num.f;
   const hasNum = !!(num.tot || num.patt || num.ann.some(v => v));
   let staff = {n:0, ruoli:[]}; try{ const t = (staffTab() || []).filter(r => String(r.nome || '').trim()); staff = {n:t.length, ruoli:t.map(r => String(r.ruolo || '').trim()).filter(Boolean)}; }catch(e){}
@@ -27877,7 +27955,7 @@ function cduArrivaHTML(pre){
   const ok = R.filter(r => r[1]).length;
   const riga = r => `<tr><th scope="row" style="text-align:left;font-weight:600">${E(r[0])}</th><td>${r[1] ? '<b>Presente</b> · ' + E(r[1]) : '<b>Manca</b> · si compila in «' + E(r[2]) + '»'}</td></tr>`;
   return `<section class="sh-card2 wide" aria-labelledby="cdu-ar-h"><h3 id="cdu-ar-h">Cosa arriva al Gruppo</h3>
-    <p class="sh-hint" style="margin:0 0 8px">Quando consegni la Carta, il Capo Gruppo riceve questi dati dalla vostra programmazione, senza che tu li riscriva. <b>Numeri e conteggi</b> si aggiornano da soli finché l’Ascolto è aperto. <b>I testi</b> (aspetti positivi e necessità per ambito, necessità delle priorità, professioni e disponibilità dello staff, Appunti) arrivano così come li avete scritti. Partono solo quando premi «Consegna»: prima controlla che non ci siano nomi di ragazzi e ragazze. Qui li leggi soltanto; se un dato manca, si compila nella pagina indicata. ${ok} dati su ${R.length} sono presenti.</p>
+    <p class="sh-hint" style="margin:0 0 8px">Quando consegni la Carta, il Capo Gruppo riceve questi dati dalla vostra programmazione, senza che tu li riscriva. <b>Il nome dell’Unità, i numeri e i conteggi</b> si aggiornano da soli finché l’Ascolto è aperto. <b>I testi</b> (aspetti positivi e necessità per ambito, priorità con le loro necessità e gli obiettivi, professioni e disponibilità dello staff, Appunti) arrivano così come li avete scritti. Partono solo quando premi «Consegna»: prima controlla che non ci siano nomi di ragazzi e ragazze. Qui li leggi soltanto; se un dato manca, si compila nella pagina indicata. ${ok} dati su ${R.length} sono presenti.</p>
     <div style="overflow-x:auto"><table class="pn-tab" style="width:100%;font-size:12.5px"><thead><tr><th scope="col" style="text-align:left">Dato</th><th scope="col" style="text-align:left">Stato</th></tr></thead><tbody>${R.map(riga).join('')}</tbody></table></div>
     <p class="sh-hint" style="margin:8px 0 0">Le risposte che scrivi tu, riga per riga, sono nelle cinque Minime Entità qui sotto: lì decidi cosa dire. Dopo la consegna si aggiornano da soli soltanto i numeri: se cambi un testo, consegna di nuovo.</p></section>`;
 }
@@ -27889,7 +27967,7 @@ function cduPageHTML(){
     ${cduArrivaHTML(cduPre())}
     <section class="sh-card2 wide" aria-labelledby="cdu-h"><h3 id="cdu-h">Compilala con lo staff</h3>${cduGuidaHTML()}
     <div style="display:flex;flex-direction:column;gap:12px;margin-top:12px">${cduFormHTML({st:c, pre:cduPre(), fn:'cduSet', px:'cdu', ro})}</div>
-    <p class="sh-hint" id="cdu-st" role="status" aria-live="polite" style="margin:10px 0 0">${cons ? E('Consegnata il ' + cons.il.split('-').reverse().join('/') + ' all’Ascolto ' + (cons.ga || cons.g) + ' di «' + (cons.t || 'Piano di Gruppo') + '».') + (mod ? ' Hai cambiato la Carta dopo la consegna: consegnala di nuovo.' : (!ro && cons.tx != null && cons.tx !== cduTestiSig(cduDerivati(cduPre())) ? ' I testi della programmazione sono cambiati dopo la consegna: al Gruppo arrivano solo se consegni di nuovo.' : '')) : ''}</p>
+    <p class="sh-hint" id="cdu-st" role="status" aria-live="polite" style="margin:10px 0 0">${cons ? E('Consegnata il ' + cons.il.split('-').reverse().join('/') + ' all’Ascolto ' + (cons.ga || cons.g) + ' di «' + (cons.t || 'Piano di Gruppo') + '».') + (mod ? ' Hai cambiato la Carta dopo la consegna: consegnala di nuovo.' : (!ro && String(cons.tx || '').startsWith('v3:') && cons.tx !== cduTestiSig(cduDerivati(cduPre())) ? ' I testi della programmazione sono cambiati dopo la consegna: al Gruppo arrivano solo se consegni di nuovo.' : '')) : ''}</p>
     ${ro ? '' : `<div id="cdu-dest" style="margin-top:8px"></div>`}</section>`;
 }
 window.shCdU = function(){ ensurePanels(); SH.ppv = 'cdu'; ownOff(); $('panel-pp').innerHTML = cduPageHTML(); own('panel-pp'); if(!window.BRO){ cduLoadDest(); try{ cduSyncDer(); }catch(e){} } };
@@ -27906,6 +27984,7 @@ async function cduLoadDest(){
     if(!(await PIANI.giriPronti())){ if(SH.ppv === 'cdu' && $('cdu-dest')) $('cdu-dest').innerHTML = '<p class="sh-hint">La consegna al Piano di Gruppo sarà disponibile dopo l’aggiornamento del database.</p>'; return; }
     const piani = await PIANI.elenco('gruppo'); const out = [];
     for(const p of piani){ const g = (await PIANI.giri(p.id)).find(x => x.stato === 'aperto'); if(g) out.push({p, g}); }
+    if(await cduAttVedi()){ if(SH.ppv === 'cdu') shCdU(); return; }   // una consegna che credevamo persa era arrivata
     SH._cduG = out; const b2 = $('cdu-dest'); if(SH.ppv !== 'cdu' || !b2) return;
     { const cs = (scheda.cdu || {}).cons, st = $('cdu-st'); if(cs && st){
       const giorno = String(cs.il || '').split('-').reverse().join('/');
@@ -27928,19 +28007,25 @@ async function cduSyncRun(){
   if(SH._cduSyOn){ window.cduSyncDer(); return; }
   SH._cduSyOn = true; try{ await cduEntro(cduSyncOra(), 25000); }catch(e){} finally{ SH._cduSyOn = false; }
 }
+// consegna in viaggio (scheda.cdu.att): se la risposta non è tornata, si riconosce dal suo contrassegno (k) quando la Carta compare al Gruppo
+function cduAdotta(k){ const c = scheda && scheda.cdu; if(!c || !c.att || c.att.k !== k) return false; c.cons = c.att.cons; delete c.att; saveData(true); return true; }
+async function cduAttVedi(){
+  try{ const c = scheda.cdu, a = c && c.att; if(!a || !a.cons || !CL.user || a.cons.uid !== CL.user.id) return false;
+    const mio = (await PIANI.contributi(a.cons.gid)).find(x => x.tipo === 'unita' && x.autore_id === CL.user.id && x.consegnato); return !!(mio && mio.data && mio.data.k === a.k && cduAdotta(a.k)); }catch(e){ return false; }
+}
 async function cduSyncOra(){
   try{
-    const c = scheda.cdu; if(window.BRO || MODE === 'staff' || !c || !c.cons || !c.cons.gid || !CL.sb || !CL.user || !giPuoConsegnareCU()) return;
+    const c = scheda.cdu; if(window.BRO || MODE === 'staff' || !c || !(c.cons || c.att) || !CL.sb || !CL.user || !giPuoConsegnareCU()) return;
+    if(c.att) await cduAttVedi(); if(scheda.cdu !== c || !c.cons || !c.cons.gid) return; delete c.cons.nec;   // il 23/12 qui restava una copia delle necessità
     if(c.cons.uid && c.cons.uid !== CL.user.id) return;
-    const cons = c.cons, der = cduDerivati(cduPre()); if(!der) return; const sig = JSON.stringify(cduVivi(der)); if(cons.sig === sig) return;
+    const cons = c.cons, nome = cduUnitaNome(), der = cduDerivati(cduPre()); if(!der) return; const sig = JSON.stringify(cduVivi(der, nome)); if(cons.sig === sig) return;
     if(!(await PIANI.giriPronti())) return;
     const gi = (await PIANI.giri(cons.pid)).find(x => x.id === cons.gid); if(!gi || gi.stato !== 'aperto') return;
     const mio = (await PIANI.contributi(cons.gid)).find(x => x.tipo === 'unita' && x.autore_id === CL.user.id && x.consegnato); if(!mio) return;
-    const nec = Object.assign({}, cons.nec || {}); ((mio.data || {}).edu || []).forEach(x => { if(x && x.nec) nec[x.id || x.pri] = x.nec; });
-    const ok = await PIANI.contributoSalva(cons.gid, 'unita', cduApplicaVivi(JSON.parse(JSON.stringify(mio.data || {})), der, nec), true, mio.updated_at);
+    const ok = await PIANI.contributoSalva(cons.gid, 'unita', cduApplicaVivi(JSON.parse(JSON.stringify(mio.data || {})), der, nome), true, mio.updated_at);
     const ora = scheda && scheda.cdu; if(!ora || !ora.cons || ora.cons.gid !== cons.gid || ora.cons.ts !== cons.ts) return;   // nel frattempo: altro progetto aperto o nuova consegna
     if(ok === false){ window.cduSyncDer(); return; }
-    ora.cons.sig = sig; ora.cons.nec = nec; saveData(true);
+    ora.cons.sig = sig; saveData(true);
   }catch(e){}
 }
 window.cduSyncRun = cduSyncRun;
@@ -27953,9 +28038,13 @@ window.cduDeliver = async function(){
   if(!confirm('Consegni la Carta di Unità all’Ascolto ' + (window.giAnnoG ? window.giAnnoG(it.g) : it.g.n) + ' di «' + (it.p.titolo || 'Piano di Gruppo') + '»?\n\nControlla che non ci siano nomi di ragazzi e ragazze (nei Casi particolari puoi scrivere solo il nome, senza cognome) né giudizi sulle persone.' + (cduHaTesti(cduDerivati(cduPre())) ? ' Arrivano anche i testi della vostra programmazione: aspetti positivi, necessità, professioni e disponibilità dello staff, Appunti.' : '') + ' Puoi consegnarla di nuovo fino alla chiusura dell’Ascolto.')) return;
   const b = $('cdu-go'); if(b) b.disabled = true;
   try{
-    clearTimeout(SH._cduSyT); const pre = cduPre(), der = cduDerivati(pre), t0 = Date.now(), nec = {}; der.edu.forEach(x => { if(x.nec) nec[x.id || x.pri] = x.nec; });   // t0: ciò che si corregge mentre la Carta è in viaggio risulta «cambiato dopo»
-    await cduEntro(PIANI.contributoSalva(it.g.id, 'unita', cduPayload(c, pre, cduUnitaNome()), true), 25000);
-    c.cons = {gid:it.g.id, pid:it.p.id, g:it.g.n, ga:(window.giAnnoG ? window.giAnnoG(it.g) : ''), t:it.p.titolo || '', il:isoOggi(), ts:t0, uid:(CL.user && CL.user.id) || '', dn:clMyName() || '', sig:JSON.stringify(cduVivi(der)), tx:cduTestiSig(der), nec}; scheda.cdu = c; saveData(true);
+    clearTimeout(SH._cduSyT); const pre = cduPre(), der = cduDerivati(pre), nome = cduUnitaNome(), t0 = Date.now(), k = t0.toString(36) + Math.random().toString(36).slice(2, 8);   // t0: ciò che si corregge mentre la Carta è in viaggio risulta «cambiato dopo»
+    const dati = Object.assign(cduPayload(c, pre, nome), {k}), cons = {gid:it.g.id, pid:it.p.id, g:it.g.n, ga:(window.giAnnoG ? window.giAnnoG(it.g) : ''), t:it.p.titolo || '', il:isoOggi(), ts:t0, uid:(CL.user && CL.user.id) || '', dn:clMyName() || '', sig:JSON.stringify(cduVivi(der, nome)), tx:cduTestiSig(der)};
+    SH._cduK = k; c.att = {k, cons}; scheda.cdu = c; saveData(true);
+    const via = PIANI.contributoConsegna(it.g.id, dati, () => SH._cduK === k);
+    via.then(() => { if(SH._cduK !== k && cduAdotta(k)){ showToast('La Carta di Unità è arrivata al Gruppo.'); if(SH.ppv === 'cdu') shCdU(); } }, () => {});   // risposta arrivata quando non la si aspettava più
+    try{ await cduEntro(via, 25000); }catch(e){ SH._cduK = ''; if(e && e.code !== 'cdu_rete' && scheda.cdu && scheda.cdu.att && scheda.cdu.att.k === k){ delete scheda.cdu.att; saveData(true); } throw e; }
+    SH._cduK = ''; if(!cduAdotta(k)) return;
     showToast('Carta di Unità consegnata.'); if(SH.ppv === 'cdu') shCdU();
   }catch(e){ if(b) b.disabled = false; showToast(e && e.code === 'cdu_rete' ? e.message : typeof pianoErr === 'function' ? pianoErr(e) : clErr(e)); }
 };

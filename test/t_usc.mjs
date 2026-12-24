@@ -330,7 +330,7 @@ const g3 = Pg => Pg.evaluate(() => uscBlocks(uscCur(), 3).map(o => uscBlkTitle(o
 const a3 = await g3(P), d3 = await g3(PD);
 ok(JSON.stringify(a3) === JSON.stringify(d3) && a3.includes('Gioco di Anna') && a3.includes('Blocco di Dario'), 'in due: tutti e due i blocchi ci sono per tutti e due ' + JSON.stringify(a3));
 // «Per te»
-await ev(k => { uscBlkSet(k, 'aff', 'Dario Blu (VCR)', true); const u = uscCur(); u.prog[k].f.push('mat'); u.ax.bm = u.ax.bm || {}; u.ax.bm[k] = [{cosa:'Chitarra', q:1, qm:'fissa', prov:'unita', chi:'Dario Blu (VCR)'}]; u.ax.ref = Object.assign({}, u.ax.ref, {sic:'Dario Blu (VCR)'}); saveData(true); uscRe(); }, kS); await P.locator('body').click({position:{x:5, y:5}}); await sleep(9000);
+/* 24/12: il cloud riceve solo ciò che nasce da un gesto degli ultimi 10 secondi */ await P.locator('body').click({position:{x:5, y:5}}); await ev(k => { uscBlkSet(k, 'aff', 'Dario Blu (VCR)', true); const u = uscCur(); u.prog[k].f.push('mat'); u.ax.bm = u.ax.bm || {}; u.ax.bm[k] = [{cosa:'Chitarra', q:1, qm:'fissa', prov:'unita', chi:'Dario Blu (VCR)'}]; u.ax.ref = Object.assign({}, u.ax.ref, {sic:'Dario Blu (VCR)'}); saveData(true); uscRe(); }, kS); await P.locator('body').click({position:{x:5, y:5}}); await sleep(9000);
 let ptd = []; for(let i = 0; i < 3 && !ptd.length; i++){ ptd = await ed(async () => { await new Promise(r => setTimeout(r, 600)); const it = await clPerTe(); return (it || []).filter(x => x.k === 'usc').map(x => x.t + ' | ' + x.ut); }); }
 ok(ptd.some(t => /^Serata \| Campo invernale/.test(t)), 'a Dario arriva in «Per te» il blocco affidato: ' + JSON.stringify(ptd));
 ok(ptd.some(t => /Chitarra/.test(t)) && ptd.some(t => /referente: sicurezza/.test(t)), '…e anche il materiale da procurare e la parte di cui è referente');
@@ -338,7 +338,7 @@ await PD.close();
 // collaboratrice: si muove dappertutto, modifica solo il blocco affidato a lei
 const Cu = db.addUser('carla@x.it', 'password123', 'Carla Viola');
 await ev(async () => { await dbInvite(CL.ctx.id, 'carla@x.it', 'collaboratore'); await clMemLoad(); }); await sleep(500);
-const kC = await ev(() => { const o = uscBlocks(uscCur(), 2).find(o => o.m.t === 'Tempo libero'); uscBlkSet(o.k, 'aff', 'Carla Viola', true); return o.k; });
+/* 24/12: il cloud riceve solo ciò che nasce da un gesto degli ultimi 10 secondi */ await P.locator('body').click({position:{x:5, y:5}}); const kC = await ev(() => { const o = uscBlocks(uscCur(), 2).find(o => o.m.t === 'Tempo libero'); uscBlkSet(o.k, 'aff', 'Carla Viola', true); return o.k; });
 await P.locator('body').click({position:{x:5, y:5}}); await sleep(9000);
 { const pc = await person(br, db), PC = pc.page, ec = (f, a) => PC.evaluate(f, a);
   await loginAs(PC, base, Cu); await sleep(1200);
