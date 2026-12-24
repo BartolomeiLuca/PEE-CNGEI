@@ -9192,7 +9192,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612241017'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612241702'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -16805,14 +16805,32 @@ function clRestoreView(){
     }, 250);
   }, 450);
 }
+// 24/12: ciò che una persona scrive MENTRE l'app aspetta la risposta del cloud. Prima, finita l'attesa, la versione arrivata prendeva il posto di tutto e quelle parole sparivano.
+// Dice se qualcosa è cambiato rispetto a «prima». Se sì (o se la persona sta ancora scrivendo) la pagina non si tocca: si riprova appena è ferma, unendo anche il pezzo nuovo.
+function clScrittoIntanto(prima, t0, subito){
+  if((subito || _clUserAt > t0) && typeof saveData === 'function') saveData(true);
+  const ora = clSnapshot(); if(!clSameData(ora, prima)) return ora;
+  return !subito && _clUserAt > t0 && !clIdle() ? prima : null;
+}
+function clRiprova(prima, ora){
+  const nuovo = ora !== prima;
+  if(nuovo){
+    let ul = clDiffPaths(prima, ora);
+    for(let dep = 4; ul.length > 400 && dep >= 1; dep--) ul = [...new Set(ul.map(x => x.split('/').slice(0, dep + 1).join('/')))];
+    CL.ctx.upaths = ul; }
+  CL.ctx.upExtra = nuovo; CL.ctx.dirty = nuovo; CL.ctx.udirty = nuovo; CL.pending = nuovo; clSaveCtx(); clSetStatus('sync');
+  const id = CL.ctx.id, vai = () => { if(!CL.ctx || CL.ctx.id !== id) return; if(CL.busy) return setTimeout(() => clWhenIdle(vai), 500); clPush(); };
+  setTimeout(() => clWhenIdle(vai), 300);
+}
 // unisce la versione del cloud con la mia, salva e mostra il risultato
-async function clMergeNow(){
+async function clMergeNow(subito, giro){
   if(!CL.ctx || window.BRO) return;
   const id = CL.ctx.id;
   if(typeof saveData==='function') saveData(true);
   const base = clBaseGet();
   const r = await dbGet(id); if(!r) return;
-  const local = clSnapshot();
+  if(!CL.ctx || CL.ctx.id !== id) return;
+  const local = clSnapshot(), t0 = Date.now();
   if(!base){ clSetStatus('off'); clShow('conflict'); return; }
   const out = {conf:[]};
   const remote = r.data||{};
@@ -16824,6 +16842,11 @@ async function clMergeNow(){
     try{ ts = await dbUpdate(id, merged, clMeta(merged), r.raw); }
     catch(e){ if(e.message === 'stale'){ CL.pending = true; setTimeout(() => clWhenIdle(() => clPush()), 300); return; } throw e; }
     clAutoSnap(id, merged);
+    if(!CL.ctx || CL.ctx.id !== id) return;
+    const ora = clScrittoIntanto(local, t0, subito);
+    if(ora){   // nel cloud c'è già «merged», che contiene «local»: il pezzo nuovo si unisce a partire da lì
+      clBaseSet(local); clRiprova(local, ora);
+      return subito ? ((giro || 0) < 3 ? clMergeNow(true, (giro || 0) + 1) : 'applied') : undefined; }
   }
   lsSet(CL_LS, JSON.stringify(merged));
   CL.ctx.ts = ts; CL.ctx.dirty = false; CL.ctx.udirty = false; CL.ctx.upExtra = false; CL.ctx.upaths = []; clSaveCtx(); clBaseSet(merged);
@@ -16842,8 +16865,11 @@ window.clPushSync = clPushSync;
 // prende la versione del cloud così com'è (nessuna modifica di una persona da unire)
 async function clAdoptRemote(){
   if(!CL.ctx || window.BRO) return;
-  const r = await dbGet(CL.ctx.id); if(!r) return;
-  const local = clSnapshot(), remote = r.data||{};
+  const id = CL.ctx.id, prima = clSnapshot(), t0 = Date.now();
+  const r = await dbGet(id); if(!r || !CL.ctx || CL.ctx.id !== id) return;
+  const ora = clScrittoIntanto(prima, t0);
+  if(ora){ if(!clBaseGet()) clBaseSet(prima); clRiprova(prima, ora); return; }
+  const local = prima, remote = r.data||{};
   CL.ctx.ts = r.ts; CL.ctx.dirty = false; CL.ctx.udirty = false; clSaveCtx(); clBaseSet(remote); CL.pending = false;
   if(clSameData(remote, local)){ clSetStatus('ok'); return; }
   const dp = clDiffPaths(local, remote);
@@ -18041,7 +18067,7 @@ async function clPush(force){
       let t0 = null; try{ t0 = await dbTsRaw(CL.ctx.id); }catch(e){}
       if(t0){ raw = t0.raw;
         if(t0.ts > CL.ctx.ts && clBaseGet()){
-          let mr = null; try{ mr = await clMergeNow(); }catch(e){ clSetStatus('off'); CL.pending = true; clRetrySoon(); }
+          let mr = null; try{ mr = await clMergeNow(true); }catch(e){ clSetStatus('off'); CL.pending = true; clRetrySoon(); }
           CL.busy = false; return mr === 'applied' ? 'merged' : undefined; } }
     }
     if(!force){
