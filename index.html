@@ -2162,7 +2162,9 @@ window.LSK = window.BRO ? 'bussola_pee_ro_v1' : 'bussola_pee_v6';
 window._lsMem = window._lsMem || {};
 function lsKeys(){ const a = []; try{ for(let i = 0; i < localStorage.length; i++) a.push(localStorage.key(i)); }catch(e){} return a; }
 function lsPut(k, v){
-  const put = () => { try{ localStorage.setItem(k, v); delete window._lsMem[k]; return true; }catch(e){ return false; } };
+  // 24/12: ogni scheda ricorda il SUO progetto. La memoria del browser è una sola per tutte le schede: prima una scheda rimasta indietro leggeva lì il lavoro dell'altra, credeva di averlo e poi lo cancellava
+  if(k === window.LSK) window._lsTab = v;
+  const put = () => { try{ localStorage.setItem(k, v); delete window._lsMem[k]; if(k === window.LSK && window.clMia) window.clMia(); return true; }catch(e){ return false; } };
   if(put()) return true;
   const quiet = (typeof CL === 'undefined' || !CL || (!CL.pending && !(CL.ctx && CL.ctx.dirty)));
   const stages = [
@@ -2177,7 +2179,7 @@ function lsPut(k, v){
   window._lsMem[k] = v; lsWarn(); return false;
 }
 // come lsPut, ma con un errore leggibile (per i punti in cui chi chiama gestisce già le eccezioni)
-function lsSet(k, v){ if(!lsPut(k, v)){ delete window._lsMem[k]; /* chi chiama considera fallita la scrittura: niente copia in memoria di pagina */ const e = new Error('la memoria di questo browser è piena'); e.quota = true; throw e; } }
+function lsSet(k, v){ const t0 = window._lsTab; if(!lsPut(k, v)){ delete window._lsMem[k]; if(k === window.LSK) window._lsTab = t0; /* chi chiama considera fallita la scrittura: niente copia in memoria di pagina */ const e = new Error('la memoria di questo browser è piena'); e.quota = true; throw e; } }
 function lsWarn(){
   try{
     if(document.getElementById('ls-warn')) return;
@@ -4538,7 +4540,7 @@ function refreshUnitName(){
 // rete di sicurezza del turno del revisore: se qualcosa cambia lo stato in memoria, si riporta com'era l'ultimo salvataggio (stessa routine degli aggiornamenti in diretta)
 function rvLockRevert(){
   try{
-    if(window._rvlBusy) return; const raw = localStorage.getItem(LSK); if(!raw) return; const stored = JSON.parse(raw);
+    if(window._rvlBusy) return; const raw = window._lsTab || localStorage.getItem(LSK); if(!raw) return; const stored = JSON.parse(raw);
     const cur = {obs,pris,vals,scheda,MODE,FASCIA,STAFF_TYPE,STAFF_RUOLO,STAFF_MEMBERS,staffObs,staffProfiles,staffTimeline,autoObs,CURRENT_MEMBER,autoProfile,UNIT_NAME,v:1};
     const canon = x => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)) ? Object.keys(v).sort().reduce((o, q) => { o[q] = v[q]; return o; }, {}) : v);
     const st = Object.assign({}, stored); delete st.ts; const a = canon(JSON.parse(JSON.stringify(cur))), b = canon(st);
@@ -4553,6 +4555,7 @@ function saveDataDebounced() {
   _saveTimer = setTimeout(() => saveData(true), 800);
 }
 function loadSaved() {
+  try{ window._lsTab = localStorage.getItem(LSK) || ''; }catch(e){}
   try {
     const d = JSON.parse(localStorage.getItem(LSK)||'{}');
     if(d.obs) Object.assign(obs,d.obs);
@@ -4668,7 +4671,7 @@ function confirmReset(){
     chkPP:{partecipante:'',formatore:'',rev:'01',items:{}}
   };
   schedaStep = 'A';
-  localStorage.removeItem(LSK);
+  (window._lsTab = '', localStorage.removeItem(LSK));
   if(window.cloudReset) cloudReset(); else if(window.cloudDetach) cloudDetach();
   closeModal(); refreshObs(); goPhase(1); showToast('Dati ripristinati');
 }
@@ -7291,11 +7294,11 @@ async function exStart(kind){
       if(CL.ctx && CL.pending){ await clPush(); if(CL.pending){ showToast('Sto ancora salvando il lavoro attuale: riprova tra qualche secondo'); return; } }
       const rows=await dbList(); const yr=new Date().getFullYear(); const titolo=await clUniqueTitle(rows, yr, window._exKind==='PP' ? 'Esempio · Progetto Personale' : 'Esempio · Reparto Kontiki');
       const r=await dbInsert(yr, titolo, {}, {});
-      localStorage.removeItem(LSK); CL.ctx={id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts, dirty:true, udirty:true}; clSaveCtx(); clBaseSet({});
+      (window._lsTab = '', localStorage.removeItem(LSK)); CL.ctx={id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts, dirty:true, udirty:true}; clSaveCtx(); clBaseSet({});
       try{ CL._mem=[]; CL._nMem=0; edInit(); clRealtime(); clPresence(); }catch(e){}
     } else {
       if(typeof clHasLocal==='function' && clHasLocal() && !confirm('Su questo dispositivo c’è già un lavoro: l’esempio lo sostituirebbe. Accedi al tuo spazio per tenerli tutti e due.\n\nSostituire comunque?')) return;
-      localStorage.removeItem(LSK); window._exNoAcc = true;
+      (window._lsTab = '', localStorage.removeItem(LSK)); window._exNoAcc = true;
     }
     exReset(); if(window._exKind==='PP') exBuildPP(); else exBuild();
     try{ if(typeof clPush==='function' && CL.ctx){ CL.pending=true; await clPush(); } }catch(e){}
@@ -7733,7 +7736,7 @@ async function exDelete(){ if(!confirm('Eliminare il progetto di esempio?')) ret
       // la scheda dell'anno dell'esempio (verifica e spese) se ne va con lui
       try{ const {data}=await CL.sb.from('pee_archivi').select('id,titolo,meta').eq('user_id', CL.user.id); for(const r of (data||[])){ if((r.meta||{}).mode==='anno' && /^Esempio/i.test(r.titolo||'')) await dbDelete(r.id); } }catch(e){} }
   }catch(e){}
-  localStorage.removeItem(LSK); appReload(); }
+  (window._lsTab = '', localStorage.removeItem(LSK)); appReload(); }
 document.addEventListener('DOMContentLoaded',()=>{ let f=null; try{ f=sessionStorage.getItem('bussola_esempio'); sessionStorage.removeItem('bussola_esempio'); }catch(e){} if(f) setTimeout(exBuild, 400); });
 function setObs(id,s){
   if(mvOn() && !window.BRO && mvMe()){ mvSetMine(id,s); s=mvFinal(id); }
@@ -9189,7 +9192,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612231807'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612241017'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -15589,10 +15592,10 @@ const $cl = id => document.getElementById(id);
 
 function clLoadCtx(){ try{ CL.ctx = JSON.parse(localStorage.getItem(CL_CTX)||'null'); }catch(e){ CL.ctx = null; } }
 let _sgCtx = null;
-function clSaveCtx(){ try{ setTimeout(pjBarUpdate,0); }catch(e){} try{ if(CL.ctx && CL.user && !CL.ctx.uid && !window.BRO) CL.ctx.uid = CL.user.id; }catch(e){} try{ CL.ctx ? localStorage.setItem(CL_CTX, JSON.stringify(CL.ctx)) : localStorage.removeItem(CL_CTX); }catch(e){}
+function clSaveCtx(){ try{ setTimeout(pjBarUpdate,0); }catch(e){} try{ if(CL.ctx && CL.user && !CL.ctx.uid && !window.BRO) CL.ctx.uid = CL.user.id; }catch(e){} try{ if(CL.ctx && typeof _clBaseM !== 'undefined') clMia(); CL.ctx ? localStorage.setItem(CL_CTX, JSON.stringify(CL.ctx)) : localStorage.removeItem(CL_CTX); }catch(e){}
   const id = CL.ctx ? CL.ctx.id : null;
   if(id !== _sgCtx){ try{ _sgCtx = id; SG.list = []; SG.open = {}; SG.form = null; SG.announced = 0; sgRender(); if(id && !window.BRO) setTimeout(() => sgLoad(false), 0); }catch(e){} } }
-function clSnapshot(){ try{ return JSON.parse((window._lsMem && window._lsMem[CL_LS]) || localStorage.getItem(CL_LS) || '{}'); }catch(e){ return {}; } }
+function clSnapshot(){ try{ return JSON.parse((window._lsMem && window._lsMem[CL_LS]) || window._lsTab || localStorage.getItem(CL_LS) || '{}'); }catch(e){ return {}; } }
 function clHasLocal(){ const d = clSnapshot(); return !!(d.MODE || (d.STAFF_MEMBERS||[]).length || Object.values(d.obs||{}).some(v=>v&&v!=='n')); }
 function clMeta(d){
   return {nome:d.UNIT_NAME||'', mode:d.MODE||null, fascia:d.FASCIA||null, staff:(d.STAFF_MEMBERS||[]).length,
@@ -15764,7 +15767,8 @@ function clSetStatus(s){
 }
 
 async function clInit(){
-  clLoadCtx();
+  clLoadCtx(); clBaseGet();   // si prende subito la base di questa scheda, prima che un'altra la cambi
+  try{ clSenzaMail(); }catch(e){}
   // arrivo dal link «scegli la nuova password» (o da un link scaduto): niente aperture automatiche finché non si è scelta
   try{ const H = decodeURIComponent((location.hash || '') + '&' + (location.search || '').replace(/^\?/, '')).replace(/\+/g, ' ');
     CL.recovery = /type=recovery/.test(H);
@@ -15800,7 +15804,7 @@ async function clInit(){
     { if(CL.user && !window.BRO && /^#progetti\b/.test(String(location.hash))){ try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){} let _t = 0; const _gh = setInterval(() => { if(typeof window.shGoHome === 'function' && document.getElementById('sh-side')){ clearInterval(_gh); try{ window.shGoHome(); }catch(e){} } else if(++_t > 30) clearInterval(_gh); }, 500); } }
     if(window.BRO){ if(!CL.user){ roExit(); return; } roInit(); if(!window.BRO.giro){ roRefresh(false); sgWatch(); sgLoad(true); } }
     else if(CL.user && CL.recovery){ clShow('recovery'); }
-    else if(CL.user && CL.ctx){ if(!clBaseGet() && !CL.ctx.dirty) clBaseSet(clSnapshot()); clCheckRemoteNewer(); sgWatch(); sgLoad(); }
+    else if(CL.user && CL.ctx){ if(!clBaseGet() && !CL.ctx.dirty) clBaseSet(clSnapshot()); clCheckRemoteNewer().then(clRiprendi); sgWatch(); sgLoad(); }
     else if(CL.user) clAutoOpen();
     if(CL.linkErr && !CL.user){ $cl('cl-ov').classList.add('show'); clShow('reset'); clMsg(/expired|invalid|access_denied/i.test(CL.linkErr) ? 'Il link non è più valido: è scaduto o è già stato usato (a volte la posta lo «apre» da sola per controllarlo). Scrivi qui la tua email e te ne mandiamo uno nuovo: aprilo appena arriva.' : 'Il link non ha funzionato. Scrivi la tua email e te ne mandiamo uno nuovo.', 'err'); try{ history.replaceState(null, '', location.pathname); }catch(e){} }
     if(!window.BRO){ edInit(); if(CL.user) clCheckInvites(); if(CL.user && CL.ctx){ edWatch(); clPresence(); clMemLoad(); } }
@@ -15992,12 +15996,21 @@ async function clLogout(){
   try{ sessionStorage.removeItem('bussola_ro'); sessionStorage.setItem('bussola_opened_msg', 'Sei uscito dall’account: il tuo lavoro è al sicuro nel cloud e lo ritrovi quando rientri.'); }catch(e){}
   appReload();
 }
-function clForget(){ CL.ctx = null; CL.pending = false; clearTimeout(CL.timer); clSaveCtx(); try{ localStorage.removeItem(CL_LS); localStorage.removeItem(CL_BASE); localStorage.removeItem('bussola_pee_ro_v1'); localStorage.removeItem('bussola_cloud_ctx_ro'); }catch(e){}
+function clForget(){ CL.ctx = null; CL.pending = false; clearTimeout(CL.timer); clSaveCtx(); try{ (window._lsTab = '', localStorage.removeItem(CL_LS)); _clBaseM = ''; localStorage.removeItem(CL_BASE); localStorage.removeItem('bussola_pee_ro_v1'); localStorage.removeItem('bussola_cloud_ctx_ro'); }catch(e){}
   try{ Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k)).forEach(k => localStorage.removeItem(k)); ['bussola_giro_word', 'bussola_giro_docq', 'bussola_giro_wcap', 'bussola_rp_open', 'bussola_view', 'bussola_mail_ok'].forEach(k => sessionStorage.removeItem(k)); }catch(e){} clPuliziaAltri(null); }   // 23/12: anche i documenti di revisione aperti (contengono il testo del progetto)
 // progetto aperto in questo browser da un altro account: lo tolgo (resta al sicuro nel cloud di chi lo ha)
 // 23/12: nome, ruolo ed email non restano nel browser dopo «Esci»; se la sessione cade e poi entra un'altra persona, spariscono anche i documenti di chi c'era prima
+// 24/12: gli avvisi già visti si ricordano senza scrivere l'email (né i titoli) nel browser: al loro posto c'è un'impronta
+function clImp(s){ s = String(s || ''); let a = 5381, b = 52711; for(let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); a = (a * 33) ^ c; b = (b * 31) ^ c; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); }
+function clSenzaMail(){
+  try{ Object.keys(localStorage).forEach(k => { const m = /^(bussola_pt_visti_|bussola_pt_ok_|bussola_sgrep:)([^:]*@[^:]*)(:.*)?$/.exec(k); if(!m) return;
+    const nk = m[1] + clImp(clLc(m[2])) + (m[3] || ''); let v = localStorage.getItem(k);
+    try{ const o = JSON.parse(v); if(m[1] === 'bussola_pt_visti_') v = JSON.stringify((o || []).map(clImp)); else if(m[1] === 'bussola_pt_ok_'){ const r = {}; Object.keys(o || {}).forEach(x => { r[clImp(x)] = o[x]; }); v = JSON.stringify(r); } }catch(e){}
+    if(localStorage.getItem(nk) === null) localStorage.setItem(nk, v); localStorage.removeItem(k); }); }catch(e){}
+}
 function clPuliziaAltri(uid){
   try{
+    clSenzaMail(); if(!uid) Object.keys(localStorage).filter(k => /^bussola_nome:/.test(k)).forEach(k => localStorage.removeItem(k));
     const prima = localStorage.getItem('bussola_ult_uid'), altra = !!(uid && prima && prima !== uid); if(uid && prima === uid) return false;
     if(uid && window.BRO && !altra){ localStorage.setItem('bussola_ult_uid', uid); return false; }   // prima volta su questo browser con una lettura già aperta: non le tolgo il documento sotto gli occhi
     Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k) || (/^pee_profilo_/.test(k) && k !== 'pee_profilo_' + uid)).forEach(k => localStorage.removeItem(k));
@@ -16591,8 +16604,18 @@ function clUpdBar(show){
 // si tengono le modifiche di entrambi. Se lo stesso campo è cambiato da tutte e due le parti vince la mia
 // (l'ultima) e l'altra resta in Versioni precedenti.
 const CL_BASE = CL_CTX + '_base';
-function clBaseSet(d){ try{ localStorage.setItem(CL_BASE, JSON.stringify(d||{})); }catch(e){} }
-function clBaseGet(){ try{ const v = localStorage.getItem(CL_BASE); return v ? JSON.parse(v) : null; }catch(e){ return null; } }
+// 24/12: la base di confronto è quella di QUESTA scheda. Quando una scheda scrive nella memoria comune, riscrive insieme progetto, base e collegamento: così chi ricarica non trova pezzi di schede diverse.
+let _clBaseM; const CL_TAB = Math.random().toString(36).slice(2) + Date.now().toString(36);
+function clMia(){
+  if(window.BRO) return;
+  try{ if(localStorage.getItem('bussola_scheda') === CL_TAB) return; localStorage.setItem('bussola_scheda', CL_TAB);
+    if(window._lsTab) localStorage.setItem(CL_LS, window._lsTab);
+    if(_clBaseM) localStorage.setItem(CL_BASE, _clBaseM); else localStorage.removeItem(CL_BASE);
+    if(CL.ctx) localStorage.setItem(CL_CTX, JSON.stringify(CL.ctx)); }catch(e){}
+}
+window.clMia = clMia;
+function clBaseSet(d){ _clBaseM = JSON.stringify(d||{}); try{ clMia(); localStorage.setItem(CL_BASE, _clBaseM); }catch(e){} }
+function clBaseGet(){ try{ if(_clBaseM === undefined) _clBaseM = localStorage.getItem(CL_BASE) || ''; return _clBaseM ? JSON.parse(_clBaseM) : null; }catch(e){ return null; } }
 const clJ = v => JSON.stringify(v === undefined ? null : v);
 const clIsObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const clSameData = (a, b) => clJ(Object.assign({}, a||{}, {ts:0})) === clJ(Object.assign({}, b||{}, {ts:0}));
@@ -16875,11 +16898,11 @@ async function dbSgNuovi(){
 }
 let _ptBusy = false;
 // «Per te»: un incarico accende il pallino finché non lo apri; poi solo quando l'attività è entro 7 giorni
-function ptKey(x){ return [x.id,(x.t||'').slice(0,80)||('#'+x.j),(x.parti||x.cose||[]).join(','),x.k==='mat'?'m':''].join(':'); }
-function ptSeenSet(){ try{ return JSON.parse(localStorage.getItem('bussola_pt_visti_'+((CL.user&&CL.user.email)||''))||'[]'); }catch(e){ return []; } }
+function ptKey(x){ return clImp([x.id,(x.t||'').slice(0,80)||('#'+x.j),(x.parti||x.cose||[]).join(','),x.k==='mat'?'m':''].join(':')); }
+function ptSeenSet(){ try{ return JSON.parse(localStorage.getItem('bussola_pt_visti_'+clImp(clLc(CL.user&&CL.user.email)))||'[]'); }catch(e){ return []; } }
 function ptSeen(x){ return ptSeenSet().includes(ptKey(x)); }
 function ptMarkSeen(id,idx,j){ try{ const S=ptSeenSet(); (CL.perte||[]).filter(x=>(x.k==='att'||x.k==='mat')&&x.id===id&&(idx==null||(x.idx===idx&&x.j===j))).forEach(x=>{ const k=ptKey(x); if(!S.includes(k)) S.push(k); x.hot=ptSoon(x.d); });
-  localStorage.setItem('bussola_pt_visti_'+((CL.user&&CL.user.email)||''), JSON.stringify(S.slice(-300))); clSetStatus(CL.status); }catch(e){} }
+  localStorage.setItem('bussola_pt_visti_'+clImp(clLc(CL.user&&CL.user.email)), JSON.stringify(S.slice(-300))); clSetStatus(CL.status); }catch(e){} }
 function ptSoon(d){ if(!d) return false; const t=new Date(String(d).slice(0,10)+'T12:00:00'); if(isNaN(t)) return false; const g=(t-Date.now())/864e5; return g>=-1 && g<=7; }
 function ptHot(){ try{ return ptHotN(CL.perte||[]); }catch(e){ return (CL.perte||[]).filter(x=>x.hot!==false).length; } }
 // materiali da procurare affidati a me (attività non ancora verificate)
@@ -16888,10 +16911,10 @@ function ptMatMine(list, people){ const out=[]; (list||[]).forEach((per,idx)=>(p
 // avvisi e suggerimenti lasciati a me da chi ha il progetto
 const PT_KEEP_DAYS=15; // gli avvisi letti restano in «Per te» 15 giorni, poi si archiviano (restano nel progetto)
 function ptAvMine(d, people){ const A=(d&&d.scheda&&Array.isArray(d.scheda.avvisi))?d.scheda.avvisi:[]; return A.filter(a=>a&&affIsMe(a.a,people)&&(!a.letto||(a.lettoAt&&Date.now()-a.lettoAt<PT_KEEP_DAYS*864e5))); }
-function ptAckKey(x){ return [x.k,x.id,x.mid,x.idx,x.j,x.av,x.u,x.g,x.k==='usc'?x.t:'',x.prima,x.email,(x.parti||x.cose||[]).join(','),(x.k==='rvg'||x.k==='gfb')?(x.n||0)+'/'+(x.pend||0):''].join('|'); }
-function ptAckGet(){ try{ return JSON.parse(localStorage.getItem('bussola_pt_ok_'+((CL.user&&CL.user.email)||''))||'{}')||{}; }catch(e){ return {}; } }
+function ptAckKey(x){ return clImp([x.k,x.id,x.mid,x.idx,x.j,x.av,x.u,x.g,x.k==='usc'?x.t:'',x.prima,x.email,(x.parti||x.cose||[]).join(','),(x.k==='rvg'||x.k==='gfb')?(x.n||0)+'/'+(x.pend||0):''].join('|')); }
+function ptAckGet(){ try{ return JSON.parse(localStorage.getItem('bussola_pt_ok_'+clImp(clLc(CL.user&&CL.user.email)))||'{}')||{}; }catch(e){ return {}; } }
 // «Ho capito»: l'avviso resta nell'elenco ma non conta più fra le novità
-function ptAckPt(n){ const x=(CL.perte||[])[n]; if(!x) return; try{ const S=ptAckGet(); S[ptAckKey(x)]=Date.now(); const ks=Object.keys(S); if(ks.length>400) ks.sort((a,b)=>S[a]-S[b]).slice(0,ks.length-400).forEach(k=>delete S[k]); localStorage.setItem('bussola_pt_ok_'+((CL.user&&CL.user.email)||''), JSON.stringify(S)); }catch(e){}
+function ptAckPt(n){ const x=(CL.perte||[])[n]; if(!x) return; try{ const S=ptAckGet(); S[ptAckKey(x)]=Date.now(); const ks=Object.keys(S); if(ks.length>400) ks.sort((a,b)=>S[a]-S[b]).slice(0,ks.length-400).forEach(k=>delete S[k]); localStorage.setItem('bussola_pt_ok_'+clImp(clLc(CL.user&&CL.user.email)), JSON.stringify(S)); }catch(e){}
   x.ack=true; x.hot=false; if(x.k==='av'&&x.cur&&!x.ro) ptAvRead(x.av); clSetStatus(CL.status); const pt=$cl('cl-perte'); if(pt) pt.innerHTML=clPerTeHTML(); try{ if(window.shPerTeRe) shPerTeRe(); }catch(e){} }
 function ptAckWrap(h,x,n){ if(x.ack||x.letto) h=h.replace('class="cl-row"','class="cl-row" style="opacity:.72"'); if(x.hot===false) return h; const b=`<button type="button" class="cl-btn ghost sm" onclick="ptAckPt(${n})">Ho capito</button>`;
   let st=h.lastIndexOf('<div style="display:flex;gap:6px;flex-shrink:0">'); if(st<0) st=h.lastIndexOf('<button class="cl-btn'); if(st<0||!h.endsWith('</div>')) return h; return h.slice(0,st)+'<div class="cl-act">'+h.slice(st,h.length-6)+b+'</div></div>'; }
@@ -17087,14 +17110,14 @@ async function clRoleCheck(){
     if(!it){
       if(ro) return;  // la sola lettura gestisce già l'accesso tolto
       clearTimeout(CL.timer); CL.pending = false;
-      CL.ctx = null; clSaveCtx(); localStorage.removeItem(CL_LS);
+      CL.ctx = null; clSaveCtx(); (window._lsTab = '', localStorage.removeItem(CL_LS));
       msg('Non hai più accesso a quel progetto: ti riporto ai tuoi PEE.');
       appReload(); return;
     }
     if(ro && clEditRole(it.ruolo)){
       // promosso: da sola lettura a modifica
       const r = await dbGet(id); if(!r) return;
-      localStorage.setItem('bussola_pee_v6', JSON.stringify(r.data||{}));
+      localStorage.setItem('bussola_pee_v6', JSON.stringify(r.data||{})); localStorage.setItem('bussola_cloud_ctx_base', JSON.stringify(r.data||{}));
       localStorage.setItem('bussola_cloud_ctx', JSON.stringify({id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts, dirty:false, ruolo:it.ruolo, owner:it.owner||''}));
       sessionStorage.removeItem('bussola_ro'); sessionStorage.setItem('bussola_autoresume','1');
       msg('Ora puoi modificare questo progetto come ' + CL_RUOLI[it.ruolo].toLowerCase() + '.');
@@ -17109,7 +17132,7 @@ async function clRoleCheck(){
     if(!ro && !clEditRole(it.ruolo)){
       // passato a lettore: il progetto si riapre in sola lettura
       clearTimeout(CL.timer); CL.pending = false;
-      CL.ctx = null; clSaveCtx(); localStorage.removeItem(CL_LS);
+      CL.ctx = null; clSaveCtx(); (window._lsTab = '', localStorage.removeItem(CL_LS));
       const r = await dbGet(id); if(!r){ appReload(); return; }
       localStorage.setItem('bussola_pee_ro_v1', JSON.stringify(r.data||{}));
       localStorage.setItem('bussola_cloud_ctx_ro', JSON.stringify({id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts, dirty:false}));
@@ -17317,7 +17340,7 @@ async function sgLoad(quiet){
     SG.list = await dbSgList(CL.ctx.id); sgRender();
     // il Commissario viene avvisato (una volta sola per risposta) quando il Capo Gruppo risponde a un suo parere
     if(window.BRO && clIsComm() && CL._sgRep){ try{
-      const key = 'bussola_sgrep:' + clLc(CL.user.email) + ':' + CL.ctx.id, seen = JSON.parse(localStorage.getItem(key) || '{}'); let n = 0;
+      const key = 'bussola_sgrep:' + clImp(clLc(CL.user.email)) + ':' + CL.ctx.id, seen = JSON.parse(localStorage.getItem(key) || '{}'); let n = 0;
       SG.list.forEach(x => { if(x.risposta && seen[x.id] !== x.risposta_il){ n++; seen[x.id] = x.risposta_il; } });
       if(n){ localStorage.setItem(key, JSON.stringify(seen)); clToast(n === 1 ? 'Il Capo Gruppo ha risposto a un tuo parere' : `Il Capo Gruppo ha risposto a ${n} tuoi pareri`); }
     }catch(e){} }
@@ -17892,7 +17915,7 @@ async function clNew(){
   try{
     if(!titolo) titolo = await clUniqueTitle(await dbList(), anno, `PEE ${anno}`);
     const r = await dbInsert(anno, titolo, {}, {});
-    localStorage.removeItem(CL_LS); clBaseSet({}); CL.pending = false;
+    (window._lsTab = '', localStorage.removeItem(CL_LS)); clBaseSet({}); CL.pending = false;
     CL.ctx = {id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts}; clSaveCtx();
     appReload();
   }catch(e){ clToast(e.message==='duplicate' ? 'Esiste già un progetto con questo titolo in quell\'anno' : 'Errore: '+clErr(e)); }
@@ -17958,7 +17981,7 @@ async function clDelete(id, msg){
     // era il progetto aperto: tolgo anche la copia di lavoro di questo dispositivo, così un nuovo progetto parte pulito
     window._pjBusy = true; clearTimeout(_saveTimer);
     CL.ctx = null; clSaveCtx(); clSetStatus('');
-    try{ localStorage.removeItem(CL_LS); clBaseSet({}); CL.pending = false; sessionStorage.removeItem('bussola_autoresume'); sessionStorage.removeItem('bussola_ro'); sessionStorage.setItem('bussola_opened_msg', 'Progetto eliminato. Scegli da dove ripartire: puoi aprirne un altro dall’archivio o iniziarne uno nuovo.'); }catch(e){}
+    try{ (window._lsTab = '', localStorage.removeItem(CL_LS)); clBaseSet({}); CL.pending = false; sessionStorage.removeItem('bussola_autoresume'); sessionStorage.removeItem('bussola_ro'); sessionStorage.setItem('bussola_opened_msg', 'Progetto eliminato. Scegli da dove ripartire: puoi aprirne un altro dall’archivio o iniziarne uno nuovo.'); }catch(e){}
     appReload(); return;
   }
   if(!(window.SH && SH.on)) clRenderArchive();
@@ -18111,6 +18134,8 @@ window.cloudReset = async function(){
     CL.ctx = {id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts, dirty:false}; clSaveCtx(); clSetStatus('ok');
   }catch(e){ clSetStatus(''); }
 };
+// 24/12: pagina chiusa o ricaricata prima che il salvataggio arrivasse al cloud: il lavoro è rimasto qui, l'invio riprende da solo (prima aspettava la modifica successiva)
+function clRiprendi(){ try{ if(window.BRO || !CL.user || !CL.ctx || !CL.ctx.dirty || !CL.ctx.udirty || CL.pending || CL.busy || !clBaseGet()) return; CL.pending = true; clSetStatus('sync'); clearTimeout(CL.timer); CL.timer = setTimeout(() => clPush(), 800); }catch(e){} }
 async function clCheckRemoteNewer(){
   try{
     const ts = await dbTs(CL.ctx.id);
@@ -22006,7 +22031,7 @@ window.shCreate = async function(){
     const r = await dbInsert(y, titolo, d, meta);
     SH.rows = null; shDlgClose();
     CL.ctx = null;
-    try{ localStorage.removeItem(CL_LS); }catch(e){}
+    try{ (window._lsTab = '', localStorage.removeItem(CL_LS)); }catch(e){}
     await clOpenProject(r.id);
   }catch(e){
     btn.disabled = false; msg.className = 'sh-msg err';
@@ -23522,8 +23547,12 @@ function rvDockPos(){ rvDocTop(); const dk = document.getElementById('rv-dock');
   dk.style.top = document.getElementById('rv-doc') ? 'var(--gbh,' + Math.max(0, Math.round(t)) + 'px)' : Math.max(0, Math.round(t)) + 'px'; }  /* come doc e indice: segue --gbh, così se la barra cambia altezza dopo il caricamento non resta uno spazio scoperto sopra il pannello */
 function rvDocTop(){ const e = document.getElementById('rv-doc'), b = document.getElementById('giro-bar'), n = document.getElementById('rv-nav'); if(e && b){ const r = b.getBoundingClientRect(), tp = 'var(--gbh,' + Math.max(0, Math.round(r.bottom)) + 'px)'; e.style.top = tp; if(n) n.style.top = tp; } }  /* segue --gbh: se la barra cambia altezza (font, a capo) il pannello non resta sfasato */
 window.rvDockToggle = function(){ const dk = document.getElementById('rv-dock'); if(dk) dk.classList.toggle('open'); };
+// 24/12: chi rivede non scrive quando tocca a chi ha scritto il progetto, né a revisione chiusa (la stessa regola è nel database)
+function rvFerma(){ try{ const d = window._rd, v = window._rv; if(!d || !v || d.mine || v.ruolo !== 'revisore' || !d.g || !d.g.archivio_id) return ''; const S = window._rvs[d.g.archivio_id], r = S && S.rev; return !r ? '' : r.stato === 'chiusa' ? 'La revisione è chiusa: per scrivere ancora, riaprila' : r.fase === 'compilatore' ? 'Tocca a chi ha scritto il progetto: potrai scrivere di nuovo quando ti restituisce il turno' : ''; }catch(e){ return ''; } }
+window.rvFerma = rvFerma;
 window.rvPut = async function(tipo, chiave, valore, testo, noRender){
   const v = window._rv; if(!v || !rvOk()) return;
+  { const fm = rvFerma(); if(fm && !(tipo === 'stato' && chiave === 'chiuso')){ showToast(fm); try{ rvRender(); rvDocPaint(); }catch(e){} return; } }
   const k = tipo + '|' + chiave, cur = v.rows[k];
   try{
     if(cur && !valore && !testo){ const q = await CL.sb.from('pee_giri_rev').delete().eq('id', cur.id); if(q.error) throw q.error; delete v.rows[k]; }
@@ -23742,7 +23771,7 @@ function rvDocPaint(keepOpen){
     if(P) h += `<div class="rd-pv">Giro ${esc(String(window._rv.prev.g.n))}: ${esc(P.testo)} <span class="rv-rec">${P.recepita ? '✓ recepita' : 'non ancora recepita'}</span></div>`;
     if(d.mine) h += L.map(n => `<div class="rd-n"><span class="rd-a">${esc(n.a)}</span><br>${esc(n.t).replace(/\n/g, '<br>')}<br>${rvHas(d.g.archivio_id, a.key) ? '' : `<label title="${esc(RV_HELP.rec)}"><input type="checkbox" ${n.rec ? 'checked' : ''} onchange="rvDocRec('${n.id}',this.checked)">recepita</label>`}${rvStHTML(d.g.archivio_id, a.key, true)}${rvThrHTML(a.key, n.uid)}</div>`).join('');
     else if(rvHas(d.g.archivio_id, a.key) && L[0] && L[0].t){ const n = L[0]; h += `<div class="rd-n rd-fix"><span class="rd-a">${rvRevAttesa(d.g.archivio_id) ? 'Tu · richiesta inviata' : 'Tu · richiesta (bozza, non ancora inviata)'}</span><br>${esc(n.t).replace(/\n/g, '<br>')}</div>${(!rvRevAttesa(d.g.archivio_id) && (window._rvs[d.g.archivio_id].pun[a.key] || {}).stato === 'da_fare') ? `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocRitira('${esc(a.key)}',${a.sec},this)">Ritira</button></div>` : ''}${n.rec ? '<span class="rv-rec">✓ Recepita da chi ha inviato il giro</span>' : ''}${rvStHTML(d.g.archivio_id, a.key, false)}${rvThrHTML(a.key, CL.user.id)}`; }
-    else { const n = L[0] || {t:'', rec:false}; h += `<textarea maxlength="2000" data-nort data-bk="${esc(a.key)}" aria-label="Commento" ${(window._rv && window._rv.ruolo === 'revisore' && rvRevAttesa(d.g.archivio_id)) ? 'readonly title="Tocca al compilatore: puoi scrivere di nuovo quando ti restituisce il progetto"' : ''} placeholder="${(window._rv && window._rv.ruolo === 'revisore') ? (rvRevAttesa(d.g.archivio_id) ? 'Tocca al compilatore' : 'Cosa va rivisto, o la tua domanda') : 'Un suggerimento'}" >${esc(n.t)}</textarea>${(window._rv && window._rv.ruolo === 'revisore' && !rvRevAttesa(d.g.archivio_id)) ? `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Aggiungi richiesta</button></div><div class="rv-hp">Resta una bozza tua finché non premi «Invia le richieste di revisione».</div>` : `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Salva</button></div>`}${rvHas(d.g.archivio_id, a.key) ? '' : (n.rec ? '<span class="rv-rec">✓ Recepita da chi ha inviato il giro</span>' : '')}${rvStHTML(d.g.archivio_id, a.key, false)}${rvThrHTML(a.key, CL.user.id)}`; }
+    else { const n = L[0] || {t:'', rec:false}; h += `<textarea maxlength="2000" data-nort data-bk="${esc(a.key)}" aria-label="Commento" ${rvFerma() ? 'readonly title="' + esc(rvFerma()) + '"' : ''} placeholder="${(window._rv && window._rv.ruolo === 'revisore') ? (rvFerma() ? esc(rvFerma()) : 'Cosa va rivisto, o la tua domanda') : 'Un suggerimento'}" >${esc(n.t)}</textarea>${(window._rv && window._rv.ruolo === 'revisore' && !rvFerma()) ? `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Aggiungi richiesta</button></div><div class="rv-hp">Resta una bozza tua finché non premi «Invia le richieste di revisione».</div>` : `<div class="rv-bs"><button type="button" class="rv-b" onclick="rvDocAdd('${esc(a.key)}',${a.sec},this)">Salva</button></div>`}${rvHas(d.g.archivio_id, a.key) ? '' : (n.rec ? '<span class="rv-rec">✓ Recepita da chi ha inviato il giro</span>' : '')}${rvStHTML(d.g.archivio_id, a.key, false)}${rvThrHTML(a.key, CL.user.id)}`; }
     box.innerHTML = h;
     const wide = Math.max.apply(null, Array.from(a.el.closest('table') ? a.el.closest('table').rows : []).map(r => Array.from(r.cells).reduce((s, c) => s + (c.colSpan || 1), 0)).concat([1]));
     if(a.kind === 'row'){ const tr = document.createElement('tr'); tr.className = 'rd-cmr'; const td = document.createElement('td'); td.colSpan = wide; td.className = 'rd-cmc'; td.appendChild(box); tr.appendChild(td); a.end.after(tr); }
@@ -23847,6 +23876,7 @@ function rvRender(){
     </div>
     <div class="rv-foot">${foot}</div>`;
   if(hadOpen) dk.classList.add('open');
+  { const fm = rvFerma(); if(fm) dk.querySelectorAll('.rv-ed button,.rv-ed textarea,.rv-ck .rv-ci button,.rv-foot textarea,.rv-foot .rv-bs button:not([onclick^="rvWordDock"]):not([onclick*="riapri"])').forEach(x => { x.disabled = true; x.title = fm; }); }
   // blocchi comprimibili con la freccia a sinistra (lo stato resta anche dopo i ridisegni)
   { d.col = d.col || {}; const bd = dk.querySelector('.rv-body');
     const mkT = (head, name, targets) => { const col = !!d.col[name]; const b = document.createElement('button'); b.type = 'button'; b.className = 'rv-arr'; b.textContent = col ? '▸' : '▾'; b.setAttribute('aria-expanded', String(!col)); b.setAttribute('aria-label', (col ? 'Apri: ' : 'Chiudi: ') + name);
@@ -24612,7 +24642,7 @@ window.ncMake = async function(){
     saveData(true); if(await clPushSync()){ if(btn) btn.disabled = false; return; }
     const B = await ncBuild(nome, dal, al); const y = B.y, titolo = B.titolo, d = B.d;
     const r = await dbInsert(y, titolo, d, clMeta(d));
-    SH.rows = null; SH._ay = null; CL.ctx = null; try{ localStorage.removeItem(CL_LS); }catch(e){}
+    SH.rows = null; SH._ay = null; CL.ctx = null; try{ (window._lsTab = '', localStorage.removeItem(CL_LS)); }catch(e){}
     await clOpenProject(r.id);
   }catch(e){ if(btn) btn.disabled = false; showToast('Non sono riuscito a creare il ciclo: ' + ((e && e.message) || 'riprova')); }
 };
