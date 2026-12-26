@@ -56,7 +56,7 @@ await ev(() => {
   const pr = d.scheda.priorita; const [prP, prC, prS] = pr;
   [prS, prC, prP].forEach(x => { delete x.pid; }); prS.necessita = 'NEC-S'; prS.ambito = 'S'; prC.ambito = 'C'; prP.ambito = 'P';
   d.scheda.priorita = [prS, prC, prP]; d.scheda.sez3Pri = 0; delete d.scheda.priPark;
-  localStorage.setItem(LSK, JSON.stringify(d));
+  localStorage.setItem(LSK, JSON.stringify(d)); window._appReload = true;   // 26/12: come fa l'app quando sostituisce il progetto; altrimenti la scheda, ricaricandosi, ritrova il proprio lavoro non ancora arrivato al cloud
 });
 await P.reload(); await sleep(3000);
 const old = await ev(() => ({amb: scheda.priorita.map(p => p.ambito).join(','), per: getAllPercorsi().slice(0, 3).map(p => p.percorsoId).join(','), necS: scheda.priorita[2].necessita, actP: getAllPercorsi()[0].attivita[0].testo, sez: scheda.sez3Pri}));

@@ -1084,6 +1084,7 @@ body[data-theme="L"] .sg-a button.ok{background:#f0e603;color:#1a1800}
 #ed-bar button{font:700 12px 'Montserrat',sans-serif;border:1.5px solid var(--brand-ink);background:#fff;color:var(--brand-ink);border-radius:16px;padding:6px 13px;cursor:pointer;min-height:32px}
 #cl-invbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(560px,calc(100% - 32px));box-sizing:border-box;background:#fff;border:2px solid var(--brand-ink);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:14px 16px;z-index:9000;font:500 13px/1.5 'Montserrat',sans-serif;color:#1f2a24}
 #cl-updbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(520px,calc(100% - 32px));box-sizing:border-box;background:#fff;border:2px solid var(--brand-ink);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:12px 16px;z-index:9001;font:500 13px/1.5 'Montserrat',sans-serif;color:#1f2a24}
+.cl-confbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(560px,calc(100% - 32px));box-sizing:border-box;background:#fff;border:2px solid #9a6a00;border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.2);padding:12px 16px;z-index:9002;font:500 14px/1.5 'Montserrat',sans-serif;color:#1f2a24}.cl-confbar .ib-t{font-weight:800;margin-bottom:2px}.cl-confbar .cb-l{max-height:28vh;overflow:auto;margin-top:8px;padding:8px 10px;background:#FFF8E3;border-radius:8px}.cl-confbar .cb-l p{margin:0 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}.cl-confbar .ib-a{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px}.cl-confbar button{font:700 13px 'Montserrat',sans-serif;border:1.5px solid var(--brand-ink);background:#fff;color:var(--brand-ink);border-radius:18px;padding:8px 16px;cursor:pointer;min-height:44px}.cl-confbar button.pri{background:var(--brand-fill);color:var(--brand-on)}
 #cl-updbar .ib-t{font-weight:800;color:var(--brand-ink);margin-bottom:2px}#cl-updbar .ib-a{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}#cl-updbar button{font:700 12px 'Montserrat',sans-serif;border:1.5px solid var(--brand-ink);background:#fff;color:var(--brand-ink);border-radius:16px;padding:6px 13px;cursor:pointer;min-height:32px}#cl-updbar button.pri{background:var(--brand-fill);color:var(--brand-on)}
 .cl-hdrbtn.cl-out{background:#ffc83d!important;color:#4a3800!important;border-color:#e0a800!important;border-radius:16px}.cl-hdrbtn.cl-out .cl-word{color:#4a3800}.cl-hdrbtn.cl-in .cl-word{max-width:190px;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:560px){.cl-hdrbtn .cl-arc{display:none}}
@@ -2160,6 +2161,14 @@ window.LSK = window.BRO ? 'bussola_pee_ro_v1' : 'bussola_pee_v6';
 // copia in sola lettura, base di confronto quando non c'è nulla da inviare) e riprova. Mai toccati: il progetto aperto, le copie di separazione Unità/staff, le impostazioni.
 // Se non basta, il valore resta in memoria di pagina (il cloud lo legge da lì) e compare un avviso fisso con cosa fare.
 window._lsMem = window._lsMem || {};
+// ── 26/12: più schede aperte ──
+// La memoria del browser è una sola per tutte le schede. Progetto, base e collegamento si leggono QUI, tutti insieme e una volta sola: prima si leggevano in momenti diversi e un'altra scheda, scrivendo nel mezzo, poteva mescolare due progetti.
+// Se questa scheda si ricarica con parole non ancora arrivate al cloud le ritrova in «bussola_resta» (memoria della sola scheda): un'altra scheda può avere già riscritto quella comune.
+(function(){ if(window.BRO) return; const L = k => { try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }, A = {d:L('bussola_pee_v6'), b:L('bussola_cloud_ctx_base'), c:L('bussola_cloud_ctx')}; window._uscita0 = L('bussola_uscita');
+  try{ const s = JSON.parse(sessionStorage.getItem('bussola_resta') || 'null'); sessionStorage.removeItem('bussola_resta'); const u = L('bussola_ult_uid');
+    if(s && s.d && s.c && s.d !== A.d && !(u && s.c.uid && u !== s.c.uid)){ A.d = s.d; A.b = s.b || ''; A.c = JSON.stringify(s.c);
+      try{ localStorage.setItem('bussola_pee_v6', A.d); if(A.b) localStorage.setItem('bussola_cloud_ctx_base', A.b); else localStorage.removeItem('bussola_cloud_ctx_base'); localStorage.setItem('bussola_cloud_ctx', A.c); localStorage.setItem('bussola_scheda', ''); }catch(e){ window._lsMem['bussola_pee_v6'] = A.d; } } }catch(e){}   // browser senza più spazio: le parole restano in memoria di pagina finché arrivano al cloud
+  window._lsTab = A.d; window._avvio = A; })();
 function lsKeys(){ const a = []; try{ for(let i = 0; i < localStorage.length; i++) a.push(localStorage.key(i)); }catch(e){} return a; }
 function lsPut(k, v){
   // 24/12: ogni scheda ricorda il SUO progetto. La memoria del browser è una sola per tutte le schede: prima una scheda rimasta indietro leggeva lì il lavoro dell'altra, credeva di averlo e poi lo cancellava
@@ -3592,7 +3601,7 @@ function gjSel(i,r){ const o=gjOpts(r.ruolo), cur=String(r.giungla||'').trim(); 
   return `<select style="width:100%;min-width:96px;border:none;font:inherit;font-size:12px;padding:4px;background:transparent" onchange="if(this.value==='__a'){staffTabSet(${i},'gjAltro',true);document.getElementById('staff-tab').innerHTML=staffTabHTML();}else staffTabSet(${i},'giungla',this.value)">${o.length===1?'':`<option value="">— ${hint} —</option>`}${o.map(n=>`<option ${(cur||(o.length===1?o[0]:''))===n?'selected':''}>${n}</option>`).join('')}<option value="__a">Altro…</option></select>`; }
 function stTabSynth(){ return (STAFF_MEMBERS||[]).map(n=>{ const pr=staffProfiles[n]||{}, l=pr.link||{}, sr=pr.src||{}; return {nome:n, ruolo:pr.ruolo||'', mail:l.mail||sr.mail||'', tel:sr.tel||''}; }); }
 function staffTab(){ if(MODE==='staff') return stTabSynth(); const pp=scheda.pp||(scheda.pp={});
-  if(Array.isArray(pp.staffTab)){ const t=pp.staffTab, emp=t.every(r=>Object.keys(r).every(k=>k==='ruolo'||!String(r[k]||'').trim())), rl=t.map(r=>r.ruolo).join(',');
+  if(Array.isArray(pp.staffTab)){ const t=pp.staffTab, emp=t.every(r=>Object.keys(r).every(k=>k==='ruolo'||k==='_r'||!String(r[k]||'').trim())), rl=t.map(r=>r.ruolo).join(',');
     if(emp && FASCIA==='R' && rl==='CU,VCU,VCU,SiS,CG') pp.staffTab=null; else if(emp && FASCIA!=='R' && rl==='CC,VCC,CG') pp.staffTab=null; }
   if(!Array.isArray(pp.staffTab)) pp.staffTab=(FASCIA==='R'?['CC','VCC','CG']:['CU','VCU','VCU','SiS','CG']).map(r=>({ruolo:r})); staffSelfRow(pp.staffTab); return pp.staffTab; }
 // chi compila compare già nella tabella, con il ruolo del profilo e la propria email (così non è tra le persone da spuntare per la condivisione); una sola volta per progetto
@@ -3613,7 +3622,7 @@ function staffSelfRow(t){ try{
   row.nome=myName; row.mail=me; saveDataDebounced();
 }catch(e){} }
 function staffTabSet(i,k,v){ const t=staffTab(); if(t[i]){ t[i][k]=v; if(k==='mail'&&(window._stBad||{})[i]&&clEmailOk(String(v||'').trim().toLowerCase().split(/[\s,;]+/)[0])){ delete window._stBad[i]; const c=document.querySelector('#staff-tab .st-bad'); if(c){ c.parentElement.style.outline=''; c.parentElement.style.background=''; c.remove(); } } saveDataDebounced(); if(k==='nome'){ clearTimeout(window._occNT); window._occNT=setTimeout(()=>{ try{ const o=document.getElementById('occ-tab'); if(o&&!o.contains(document.activeElement)) o.innerHTML=occTableHTML(); }catch(e){} },600); } } }
-function staffTabAdd(){ staffTab().push({ruolo:''}); saveDataDebounced(); const b=document.getElementById('staff-tab'); if(b) b.innerHTML=staffTabHTML(); }
+function staffTabAdd(){ staffTab().push({ruolo:'', _r:Date.now().toString(36) + Math.random().toString(36).slice(2, 6)});   /* 26/12: contrassegno della riga: due righe aggiunte insieme da due persone restano due righe */ saveDataDebounced(); const b=document.getElementById('staff-tab'); if(b) b.innerHTML=staffTabHTML(); }
 function staffTabMove(i,d){ window._formOpen={}; const j=i+d; if(MODE==='staff'){ const a=STAFF_MEMBERS; if(j<0||j>=a.length||!a[i]||!a[j]) return; const x=a[i]; a[i]=a[j]; a[j]=x; window._stBad={}; saveDataDebounced(); const b=document.getElementById('staff-tab'); if(b) b.innerHTML=staffTabHTML(); try{ if(typeof renderStaffPhase1==='function') renderStaffPhase1(); }catch(e){} return; } const t=staffTab(); if(j<0||j>=t.length||!t[i]||!t[j]) return; const x=t[i]; t[i]=t[j]; t[j]=x; window._stBad={}; saveDataDebounced(); const b=document.getElementById('staff-tab'); if(b) b.innerHTML=staffTabHTML(); }
 function staffTabDel(i){ window._formOpen={}; staffTab().splice(i,1); saveDataDebounced(); const b=document.getElementById('staff-tab'); if(b) b.innerHTML=staffTabHTML(); }
 // ruolo ed età a tendina (nel Branco il ruolo decide i personaggi della Giungla tra cui scegliere)
@@ -4501,8 +4510,9 @@ function applyTheme(){
 }
 
 // ── PERSIST ──
-let _saveTimer = null;
+let _saveTimer = null, _saveDa = 0;
 function saveData(silent) {
+  _saveDa = 0;
   if(window._appReload) return;   // la pagina si sta ricaricando (cambio progetto o account): niente salvataggi dalla memoria, riscriverebbero dati non più validi
   if(window._pjBusy) return;   // separazione Unità/staff in corso: niente salvataggi dalla memoria della pagina
   if(window.BRO){ if(!silent) showToast('Sola lettura: il progetto è di un’altra persona dello staff'); return; }
@@ -4520,10 +4530,17 @@ function saveData(silent) {
     if(window.cloudQueuePush) cloudQueuePush();   // il cloud legge da memoria di pagina se il browser non ha più spazio
     if(!_saved){ try{ const si=document.getElementById('save-ind'); if(si) si.innerHTML='⚠<span class="save-w"> Solo nel cloud</span>'; }catch(e){} if(!silent) showToast('Memoria del browser piena: il lavoro parte solo verso il cloud'); return; }
     try{ window._saveAt=new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}); document.querySelectorAll('.save-mini').forEach(e=>{e.textContent='✓';}); document.querySelectorAll('.hdr .cl-hdrbtn').forEach(b=>{ b.title=(b.title||'').replace(/ · Salvato alle .*$/,'')+' · Salvato alle '+window._saveAt; }); }catch(e){}
-    try{ const si=document.getElementById('save-ind'); if(si) si.innerHTML='✓<span class="save-w"> Salvato</span> <span class="save-time">'+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+'</span>'; }catch(e){}
+    saveInd();
     if(!silent) showToast('Dati salvati');
   } catch(e) { if(!silent) showToast('Errore nel salvataggio'); }
 }
+// 26/12: «Salvato» si legge solo quando il lavoro è davvero arrivato al cloud (prima compariva anche senza rete)
+function saveInd(){ try{ const si = document.getElementById('save-ind'); if(!si) return; const cloud = typeof CL !== 'undefined' && CL && CL.user && CL.ctx && !window.BRO, b = si.closest('button');
+  const st = cloud && CL.status === 'off' ? 'off' : cloud && CL.pending ? 'vado' : 'ok'; if(st === 'ok' && !window._saveAt && !si._st) return; si._st = st;
+  if(window._lsMem && window._lsMem[LSK] && st !== 'off') return;   // memoria del browser piena: resta la sua scritta
+  si.innerHTML = st === 'off' ? '⚠<span class="save-w"> Non ancora nel cloud</span>' : st === 'vado' ? '↻<span class="save-w"> Salvo…</span>' : window._saveAt ? '✓<span class="save-w"> Salvato</span> <span class="save-time">' + window._saveAt + '</span>' : 'Salva';
+  if(b) b.title = st === 'off' ? 'Il tuo lavoro è solo su questo dispositivo: il cloud non risponde. Controlla la connessione e non chiudere la pagina. L’app riprova da sola.' : 'Il lavoro si salva da solo. Premi per salvare subito.';
+}catch(e){} }
 function setUnitName(v){ UNIT_NAME = String(v||'').slice(0,60); saveDataDebounced(); }
 function refreshUnitName(){
   const i = document.getElementById('unit-name-in'), l = document.getElementById('unit-name-lbl'); if(!i || !l) return;
@@ -4554,7 +4571,8 @@ function rvLockRevert(){
 function saveDataDebounced() {
   try{ if(typeof ppRefreshReady==='function') ppRefreshReady(); }catch(e){}
   clearTimeout(_saveTimer);
-  _saveTimer = setTimeout(() => saveData(true), 800);
+  if(!_saveDa) _saveDa = Date.now();   // 26/12: chi scrive senza mai fermarsi viene salvato comunque ogni 5 secondi
+  _saveTimer = setTimeout(() => saveData(true), Date.now() - _saveDa > 5000 ? 0 : 800);
 }
 // 23/12: gli identificativi finiscono dentro i pulsanti delle pagine: se qualcuno ne manomette uno in un progetto condiviso, potrebbe far partire del codice a chi lo apre.
 // Qui ogni identificativo con caratteri non ammessi diventa innocuo, e con lui tutti i richiami uguali (così i collegamenti restano). I dati normali non cambiano.
@@ -4576,9 +4594,9 @@ function idSani(d){
 }
 window.idSani = idSani;
 function loadSaved() {
-  try{ window._lsTab = localStorage.getItem(LSK) || ''; }catch(e){}
+  let _qui = ''; try{ _qui = (window._lsMem && window._lsMem[LSK]) || window._lsTab || localStorage.getItem(LSK) || ''; }catch(e){} window._lsTab = _qui;   // 26/12: con la memoria del browser piena il progetto aggiornato è in memoria di pagina
   try {
-    const d = idSani(JSON.parse(localStorage.getItem(LSK)||'{}'));
+    const d = idSani(JSON.parse(_qui||'{}'));
     if(d.obs) Object.assign(obs,d.obs);
     if(d.pris) Object.assign(pris,d.pris);
     if(d.vals) Object.assign(vals,d.vals);
@@ -4654,7 +4672,7 @@ function showResumeButton() {
 
 function resumeSession() {
   // Riprendi la sessione salvata senza riconfigurare nulla
-  if(!MODE){ try{ const d0 = JSON.parse(localStorage.getItem(LSK)||'{}'); MODE=d0.MODE||null; FASCIA=d0.FASCIA||null; STAFF_TYPE=d0.STAFF_TYPE||null; STAFF_RUOLO=d0.STAFF_RUOLO||null; }catch(e){} }
+  if(!MODE){ try{ const d0 = JSON.parse(window._lsTab||localStorage.getItem(LSK)||'{}'); MODE=d0.MODE||null; FASCIA=d0.FASCIA||null; STAFF_TYPE=d0.STAFF_TYPE||null; STAFF_RUOLO=d0.STAFF_RUOLO||null; }catch(e){} }
   if(!MODE) MODE = STAFF_MEMBERS.length > 0 ? 'staff' : 'giovani';
   if(MODE === 'staff' && !STAFF_RUOLO) STAFF_RUOLO = 'CU';
   if(MODE === 'giovani' && !FASCIA) FASCIA = 'E';
@@ -9213,7 +9231,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612242153'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612262119'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -15620,12 +15638,13 @@ const clEsc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','
 const clOn = () => !!(SUPABASE_URL && SUPABASE_KEY);
 const $cl = id => document.getElementById(id);
 
-function clLoadCtx(){ try{ CL.ctx = JSON.parse(localStorage.getItem(CL_CTX)||'null'); }catch(e){ CL.ctx = null; } }
+function clLoadCtx(){ try{ const A = window._avvio; CL.ctx = JSON.parse((A && A.c !== undefined ? A.c : localStorage.getItem(CL_CTX))||'null'); if(A) delete A.c; }catch(e){ CL.ctx = null; } }
 let _sgCtx = null;
-function clSaveCtx(){ try{ setTimeout(pjBarUpdate,0); }catch(e){} try{ if(CL.ctx && CL.user && !CL.ctx.uid && !window.BRO) CL.ctx.uid = CL.user.id; }catch(e){} try{ if(CL.ctx && typeof _clBaseM !== 'undefined') clMia(); CL.ctx ? localStorage.setItem(CL_CTX, JSON.stringify(CL.ctx)) : localStorage.removeItem(CL_CTX); }catch(e){}
+function clSaveCtx(){ try{ setTimeout(pjBarUpdate,0); }catch(e){} try{ if(CL.ctx && CL.user && !CL.ctx.uid && !window.BRO) CL.ctx.uid = CL.user.id; }catch(e){} try{ if(CL.ctx && typeof _clBaseM !== 'undefined') clMia(); CL.ctx ? localStorage.setItem(CL_CTX, JSON.stringify(window._lsMem && window._lsMem[CL_LS] ? Object.assign({}, CL.ctx, {ts:0, dirty:false, udirty:false, upExtra:false, upaths:[], inv:undefined}) : CL.ctx)) : localStorage.removeItem(CL_CTX); }catch(e){}   // 26/12: progetto non scritto per mancanza di spazio → ts 0: alla riapertura si riprende dal cloud, non dalla copia vecchia
   const id = CL.ctx ? CL.ctx.id : null;
   if(id !== _sgCtx){ try{ _sgCtx = id; SG.list = []; SG.open = {}; SG.form = null; SG.announced = 0; sgRender(); if(id && !window.BRO) setTimeout(() => sgLoad(false), 0); }catch(e){} } }
-function clSnapshot(){ try{ return JSON.parse((window._lsMem && window._lsMem[CL_LS]) || window._lsTab || localStorage.getItem(CL_LS) || '{}'); }catch(e){ return {}; } }
+window.addEventListener('pagehide', () => { try{ if((window._appReload && !window._restaSi) || window.BRO || !CL.ctx || !CL.ctx.dirty || !CL.ctx.udirty || !window._lsTab){ sessionStorage.removeItem('bussola_resta'); return; } clFissa(); sessionStorage.setItem('bussola_resta', JSON.stringify({d:window._lsTab, b:_clBaseM || '', c:CL.ctx})); }catch(e){} });
+function clSnapshot(){ try{ const d = JSON.parse((window._lsMem && window._lsMem[CL_LS]) || window._lsTab || localStorage.getItem(CL_LS) || '{}'); if(d && d._sync !== undefined) delete d._sync; return d; }catch(e){ return {}; } }
 function clHasLocal(){ const d = clSnapshot(); return !!(d.MODE || (d.STAFF_MEMBERS||[]).length || Object.values(d.obs||{}).some(v=>v&&v!=='n')); }
 function clMeta(d){
   return {nome:d.UNIT_NAME||'', mode:d.MODE||null, fascia:d.FASCIA||null, staff:(d.STAFF_MEMBERS||[]).length,
@@ -15700,7 +15719,7 @@ async function clTrashKill(id){ if(!confirm('Eliminare questo progetto per sempr
 async function dbGet(id){
   const {data, error} = await CL.sb.from('pee_archivi').select('id,anno,titolo,data,updated_at').eq('id', id).maybeSingle();
   if(error) throw error;
-  return data ? {id:data.id, anno:data.anno, titolo:data.titolo, data:idSani(data.data||{}), ts:clTs(data.updated_at), raw:data.updated_at} : null;
+  return data ? {id:data.id, anno:data.anno, titolo:data.titolo, data:clNudo(idSani(data.data||{})), sy:(data.data||{})._sync || null, ts:clTs(data.updated_at), raw:data.updated_at} : null;
 }
 async function dbTs(id){
   const {data, error} = await CL.sb.from('pee_archivi').select('updated_at').eq('id', id).maybeSingle();
@@ -15791,7 +15810,7 @@ function clFetchPulito(url, opt){ try{
   }catch(e){}
   return fetch(url, opt); }
 function clSetStatus(s){
-  CL.status = s; pjBarUpdate();
+  CL.status = s; pjBarUpdate(); saveInd();
   const cls = {ok:'ok', sync:'sync', off:'off'}[s] || '';
   const tip = !CL.user ? 'Accedi per ritrovare il tuo lavoro su ogni dispositivo' :
     (CL.ctx ? ({ok:'Salvato nel cloud', sync:'Salvataggio in corso…', off:'Non sincronizzato: controlla la connessione'}[s] || 'Il mio archivio') + ' · ' + CL.ctx.anno + ' ' + CL.ctx.titolo : 'Il mio archivio PEE');
@@ -15804,7 +15823,7 @@ function clSetStatus(s){
     const lbl = !CL.user ? (land ? 'Accedi o crea un account' : 'Accedi') : (s === 'off' ? 'Non sincronizzato' : (land ? 'Il mio archivio' : 'Archivio'));
     b.title = (CL.user && !land ? 'Accesso fatto come ' + clShortName() + ' · ' : '') + tip + (!land && window._saveAt ? ' · Salvato alle '+window._saveAt : '');
     // nell'intestazione la parola «Archivio» (come nei video) al posto della nuvola; il pallino dice se è tutto salvato
-    b.innerHTML = land ? `<span class="cl-dot ${cls}"></span><svg class="ic"><use href="#i-cloud"/></svg><span class="cl-lbl"> ${lbl}</span>` : `<span class="cl-dot ${cls}"></span><span class="cl-word">${CL.user ? clShortName() + '<span class="cl-arc"> · Archivio</span>' : '<span class="cl-pre">Non hai fatto l’accesso · </span>Accedi'}</span>${land?'':`<span class="save-mini">${window._saveAt?'✓':''}</span>`}${CL.user&&ptHot()?`<span class="cl-pt" aria-label="${ptHot()} cose per te">${ptHot()}</span>`:''}`;
+    b.innerHTML = land ? `<span class="cl-dot ${cls}"></span><svg class="ic"><use href="#i-cloud"/></svg><span class="cl-lbl"> ${lbl}</span>` : `<span class="cl-dot ${cls}"></span><span class="cl-word">${CL.user ? clShortName() + '<span class="cl-arc"> · Archivio</span>' : '<span class="cl-pre">Non hai fatto l’accesso · </span>Accedi'}</span>${land?'':`<span class="save-mini">${s === 'off' ? '⚠' : window._saveAt?'✓':''}</span>`}${CL.user&&ptHot()?`<span class="cl-pt" aria-label="${ptHot()} cose per te">${ptHot()}</span>`:''}`;
     if(CL.user&&ptHot()) b.title = ptHot() + (ptHot()===1?' cosa':' cose') + ' per te · ' + b.title;
   });
   try{ window.ptCheck&&ptCheck(); }catch(e){}
@@ -15830,6 +15849,8 @@ async function clInit(){
     });
     CL.sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{persistSession:true, autoRefreshToken:true, detectSessionInUrl:true}, global:{fetch: clFetchPulito}});
     CL.sb.auth.onAuthStateChange((ev, session) => {
+      if(window._clVia) return;
+      { const mio = (CL.ctx && CL.ctx.uid) || (CL.user && CL.user.id); if(session && CL._pronto && mio && session.user.id !== mio){ setTimeout(() => { if((CL.ctx && CL.ctx.uid === mio) || (CL.user && CL.user.id === mio)) clDimentica(); }, 0); } }   // in un'altra scheda è entrata un'altra persona
       const was = CL.user; CL.user = session ? session.user : null;
       if(ev === 'SIGNED_OUT' && was && !CL._manualOut && !window.BRO){ window._nacOut = true; setTimeout(() => { try{ nacStrip(); clToast('Sei uscita/o dall’account: il lavoro non va più nel cloud. Rientra per salvarlo.'); }catch(e){} }, 0); }
       if(CL.user){ window._nacOut = false; try{ localStorage.setItem('bussola_had_account', '1'); }catch(e){} }
@@ -15862,9 +15883,10 @@ async function clInit(){
     if(CL.user && CL.ctx && !window.BRO) ptAvPending();
     if(CL.user){ clRealtime(); setInterval(clPollRemote, 60000); }
   }catch(e){ clSetStatus('off'); }
+  CL._pronto = true; clSchedaVecchia();
   window.addEventListener('online', () => { if(CL.pending) clPush(); });
   document.addEventListener('visibilitychange', () => { if(document.visibilityState==='hidden' && CL.pending) clPush(); else if(document.visibilityState==='visible' && CL.user && CL.ctx){ if(window.BRO) roRefresh(false); sgLoad(false); clRoleCheck(); clPerTe(); clPollRemote(); } });
-  window.addEventListener('beforeunload', e => { if(CL.pending && CL.user && CL.ctx){ e.preventDefault(); e.returnValue = ''; return ''; } });
+  window.addEventListener('beforeunload', e => { if(window._appReload) return; /* ricarica voluta dall'app: il lavoro è già scritto qui e l'invio riprende da solo. Prima il browser chiedeva conferma e, con «Annulla», l'app smetteva di salvare */ if(CL.pending && CL.user && CL.ctx){ e.preventDefault(); e.returnValue = ''; return ''; } });
 }
 
 // ── UI ──
@@ -16033,16 +16055,42 @@ async function clSubmit(view){
 }
 
 // uscendo dall'account il lavoro resta nel cloud e il browser si svuota (chi entra dopo non vede il progetto di un altro)
+// ── 26/12: più schede dello stesso browser: quando si esce in una, si esce in tutte ──
+let clBC = null; try{ clBC = new BroadcastChannel('bussola_schede'); }catch(e){}
+const _clUscita0 = window._uscita0 !== undefined ? window._uscita0 : (() => { try{ return localStorage.getItem('bussola_uscita') || ''; }catch(e){ return ''; } })();
+// questa scheda dimentica il progetto. Nella memoria comune tocca solo ciò che è della persona uscita: lì potrebbe esserci già il lavoro di chi è entrato dopo
+function clDimentica(){
+  if(window._clVia) return; window._clVia = true; const era = (CL.ctx && CL.ctx.uid) || (CL.user && CL.user.id) || null;
+  window._appReload = true; clearTimeout(CL.timer); CL.pending = false; CL.ctx = null; CL.user = null; window._lsTab = ''; _clBaseM = ''; try{ delete window._lsMem[CL_LS]; }catch(e){}
+  try{ const c = JSON.parse(localStorage.getItem(CL_CTX) || 'null'); if(c && era && c.uid === era) [CL_CTX, CL_LS, CL_BASE, 'bussola_pee_ro_v1', 'bussola_cloud_ctx_ro'].forEach(k => localStorage.removeItem(k)); }catch(e){}
+  try{ ['bussola_ro', 'bussola_resta', 'bussola_autoresume', 'bussola_view', 'bussola_giro_word', 'bussola_giro_docq', 'bussola_giro_wcap', 'bussola_rp_open', 'bussola_mail_ok'].forEach(k => sessionStorage.removeItem(k)); }catch(e){}
+  try{ const m = document.getElementById('main-app'); if(m) m.style.display = 'none'; const s = document.getElementById('sh-root'); if(s) s.style.visibility = 'hidden'; }catch(e){}   // il testo sparisce subito, anche se la ricarica tarda
+  appReload();
+}
+function clSchedaVecchia(){ try{ if(window._clVia || CL._manualOut) return; const u = localStorage.getItem('bussola_uscita') || '', ult = localStorage.getItem('bussola_ult_uid'), mio = (CL.ctx && CL.ctx.uid) || (CL.user && CL.user.id);
+  if((u !== _clUscita0 && mio) || (ult && mio && CL._pronto && ult !== mio)) clDimentica(); }catch(e){} }
+window.addEventListener('storage', e => { if(e.key === 'bussola_uscita') clSchedaVecchia(); });
+['visibilitychange', 'pageshow', 'focus'].forEach(ev => (ev === 'visibilitychange' ? document : window).addEventListener(ev, () => { if(document.visibilityState !== 'hidden') clSchedaVecchia(); }, true));
+if(clBC) clBC.onmessage = async e => { const m = e.data || {};
+  if(m.t === 'esco' && m.da !== CL_TAB && !window.BRO && CL.user && CL.user.id === m.uid && CL.ctx){ const dico = (t, resta) => { try{ clBC.postMessage({t, k:m.k, da:CL_TAB, resta}); }catch(e){} };
+    clFissa(); if(!CL.pending && !CL.ctx.dirty) return; dico('aspetta'); await clSvuota(); dico('fatto', !!(CL.ctx && (CL.pending || CL.status === 'off'))); } };
+// prima di uscire: le altre schede mandano al cloud ciò che hanno in sospeso. Torna true se a qualcuna resta qualcosa
+function clAltreSchede(){ return new Promise(res => { if(!clBC || !CL.user) return res(false); const k = Math.random().toString(36).slice(2), att = new Set(); let resta = false, T;
+  const via = () => { clearTimeout(T); clBC.removeEventListener('message', f); res(resta || att.size > 0); };
+  const f = e => { const m = e.data || {}; if(m.k !== k) return; if(m.t === 'aspetta'){ att.add(m.da); clearTimeout(T); T = setTimeout(via, 8000); } if(m.t === 'fatto'){ att.delete(m.da); if(m.resta) resta = true; if(!att.size) via(); } };
+  clBC.addEventListener('message', f); T = setTimeout(via, 500); try{ clBC.postMessage({t:'esco', k, da:CL_TAB, uid:CL.user.id}); }catch(e){ via(); } }); }
 async function clLogout(){
-  try{ if(typeof saveData === 'function' && !window.BRO) saveData(true); if(CL.ctx && (CL.pending || CL.ctx.dirty)) await clPush(true); }catch(e){}
-  if(CL.ctx && (CL.pending || CL.status === 'off') && !confirm('Alcune modifiche non sono ancora salvate nel cloud (controlla la connessione). Uscendo adesso andrebbero perse. Uscire comunque?')) return;
+  try{ if(typeof saveData === 'function' && !window.BRO) saveData(true); await clSvuota(); }catch(e){}
+  let altre = false; try{ altre = await clAltreSchede(); }catch(e){}
+  if(((CL.ctx && (CL.pending || CL.status === 'off')) || altre) && !confirm('Alcune modifiche non sono ancora salvate nel cloud (controlla la connessione). Uscendo adesso andrebbero perse. Uscire comunque?')) return;
   CL._manualOut = true; await CL.sb.auth.signOut(); CL.user = null;
+  try{ localStorage.setItem('bussola_uscita', Date.now().toString(36) + Math.random().toString(36).slice(2, 6)); }catch(e){}   // le altre schede lo vedono e si chiudono il progetto
   clForget();
   try{ sessionStorage.removeItem('bussola_ro'); sessionStorage.setItem('bussola_opened_msg', 'Sei uscito dall’account: il tuo lavoro è al sicuro nel cloud e lo ritrovi quando rientri.'); }catch(e){}
   appReload();
 }
 function clForget(){ CL.ctx = null; CL.pending = false; clearTimeout(CL.timer); clSaveCtx(); try{ (window._lsTab = '', localStorage.removeItem(CL_LS)); _clBaseM = ''; localStorage.removeItem(CL_BASE); localStorage.removeItem('bussola_pee_ro_v1'); localStorage.removeItem('bussola_cloud_ctx_ro'); }catch(e){}
-  try{ Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k)).forEach(k => localStorage.removeItem(k)); ['bussola_giro_word', 'bussola_giro_docq', 'bussola_giro_wcap', 'bussola_rp_open', 'bussola_view', 'bussola_mail_ok'].forEach(k => sessionStorage.removeItem(k)); }catch(e){} clPuliziaAltri(null); }   // 23/12: anche i documenti di revisione aperti (contengono il testo del progetto)
+  try{ Object.keys(localStorage).filter(k => /^bussola_rvdoc/.test(k)).forEach(k => localStorage.removeItem(k)); ['bussola_giro_word', 'bussola_giro_docq', 'bussola_giro_wcap', 'bussola_rp_open', 'bussola_view', 'bussola_mail_ok', 'bussola_resta'].forEach(k => sessionStorage.removeItem(k)); }catch(e){} clPuliziaAltri(null); }   // 23/12: anche i documenti di revisione aperti (contengono il testo del progetto)
 // progetto aperto in questo browser da un altro account: lo tolgo (resta al sicuro nel cloud di chi lo ha)
 // 23/12: nome, ruolo ed email non restano nel browser dopo «Esci»; se la sessione cade e poi entra un'altra persona, spariscono anche i documenti di chi c'era prima
 // 24/12: gli avvisi già visti si ricordano senza scrivere l'email (né i titoli) nel browser: al loro posto c'è un'impronta
@@ -16532,10 +16580,12 @@ const PIANI = {
     if(ex){ const {data, error} = await CL.sb.from('pee_piani_contributi').update({data:dati, consegnato:!!consegnato}).eq('id', ex.id).select('id').maybeSingle(); if(error) throw error; if(!data) throw Object.assign(new Error('row-level security'), {code:'42501'}); }
   },
   // «Consegna»: scrive solo sopra la riga che ha appena letto. Una consegna rimasta indietro sulla rete non può più coprire quella fatta dopo. vivo() = falso quando la pagina ha smesso di aspettarla
-  async contributoConsegna(g, dati, vivo){
-    const T = () => CL.sb.from('pee_piani_contributi'), me = CL.user.id, basta = () => { if(vivo && !vivo()) throw Object.assign(new Error('superata'), {code:'cdu_superata'}); }; let prima = null;
+  // 26/12: se mentre si aspettava è arrivata una consegna fatta da un ALTRO dispositivo, ci si ferma e lo si dice. miei = contrassegni delle consegne partite da qui (o già note a questo progetto)
+  async contributoConsegna(g, dati, vivo, miei){
+    const T = () => CL.sb.from('pee_piani_contributi'), me = CL.user.id, basta = () => { if(vivo && !vivo()) throw Object.assign(new Error('superata'), {code:'cdu_superata'}); }; let prima = null, kPrima;
     for(let i = 0; i < 6; i++){
-      const r = await T().select('id,consegnato,updated_at').eq('giro_id', g).eq('autore_id', me).eq('tipo', 'unita').maybeSingle(); if(r.error) throw r.error; const ex = r.data; basta();
+      const r = await T().select('id,consegnato,updated_at,data').eq('giro_id', g).eq('autore_id', me).eq('tipo', 'unita').maybeSingle(); if(r.error) throw r.error; const ex = r.data; basta();
+      const kOra = ex && ex.consegnato ? String((ex.data || {}).k || '') : ''; if(kPrima === undefined) kPrima = kOra; else if(kOra && kOra !== kPrima && kOra !== dati.k && !(miei && miei.has(kOra))) throw Object.assign(new Error('Intanto è arrivata al Gruppo una consegna fatta da un altro tuo dispositivo: non l’ho sostituita.'), {code:'cdu_dopo'}); else if(kOra === dati.k) return true;
       if(!ex){ const {error} = await T().insert({giro_id:g, tipo:'unita', data:dati, consegnato:true}); if(!error) return true; if(error.code !== '23505') throw error; continue; }
       const {data, error} = await T().update({data:dati, consegnato:true}).eq('id', ex.id).eq('updated_at', ex.updated_at).select('id').maybeSingle(); if(error) throw error; if(data) return true;
       if(prima === ex.updated_at) throw Object.assign(new Error('row-level security'), {code:'42501'}); prima = ex.updated_at;   // stessa riga e nessuna scrittura: non è un conflitto, manca il permesso
@@ -16804,18 +16854,43 @@ function clMia(){
     if(CL.ctx) localStorage.setItem(CL_CTX, JSON.stringify(CL.ctx)); }catch(e){}
 }
 window.clMia = clMia;
-function clBaseSet(d){ _clBaseM = JSON.stringify(d||{}); try{ clMia(); localStorage.setItem(CL_BASE, _clBaseM); }catch(e){} }
-function clBaseGet(){ try{ if(_clBaseM === undefined) _clBaseM = localStorage.getItem(CL_BASE) || ''; return _clBaseM ? JSON.parse(_clBaseM) : null; }catch(e){ return null; } }
-const clJ = v => JSON.stringify(v === undefined ? null : v);
+function clBaseSet(d){ _clBaseM = JSON.stringify(clNudo(d||{})); try{ clMia(); localStorage.setItem(CL_BASE, _clBaseM); }catch(e){} }
+function clBaseGet(){ try{ if(_clBaseM === undefined) _clBaseM = window._avvio ? window._avvio.b : localStorage.getItem(CL_BASE) || ''; return _clBaseM ? JSON.parse(_clBaseM) : null; }catch(e){ return null; } }
+// ══ 26/12: unire il lavoro di più persone ══
+// Confronto che non dipende dall'ordine delle chiavi (il database le riordina): due cose uguali risultano uguali anche se scritte in ordine diverso
+let _kc = null;
+function clJ(v){
+  if(v === undefined || typeof v === 'function') return 'null';
+  if(v === null || typeof v !== 'object') return JSON.stringify(v);
+  if(_kc){ const c = _kc.get(v); if(c !== undefined) return c; }
+  const s = Array.isArray(v) ? '[' + v.map(clJ).join(',') + ']' : '{' + Object.keys(v).filter(k => v[k] !== undefined && typeof v[k] !== 'function').sort().map(k => JSON.stringify(k) + ':' + clJ(v[k])).join(',') + '}';
+  if(_kc) _kc.set(v, s);
+  return s;
+}
+const clConK = f => { if(_kc) return f(); _kc = new WeakMap(); try{ return f(); } finally{ _kc = null; } };   // ogni pezzo si trascrive una volta sola: con i progetti grandi il confronto resta veloce
 const clIsObj = v => v && typeof v === 'object' && !Array.isArray(v);
-const clSameData = (a, b) => clJ(Object.assign({}, a||{}, {ts:0})) === clJ(Object.assign({}, b||{}, {ts:0}));
+// «_sync» sono le note di viaggio fra dispositivi (vedi clFirma): non fanno parte del lavoro
+const clNudo = d => { if(d && d._sync !== undefined){ d = Object.assign({}, d); delete d._sync; } return d; };
+const clSameData = (a, b) => clJ(Object.assign({}, a||{}, {ts:0, _sync:0})) === clJ(Object.assign({}, b||{}, {ts:0, _sync:0}));
 const clCovers = (up, path) => up.some(u => u === path || u.startsWith(path + '/') || path.startsWith(u + '/'));
+// lo stesso punto è cambiato da tutte e due le parti: uno resta, l'altro va in «Versioni precedenti» e le persone lo vengono a sapere
+function clScegli(mine, theirs, out, path){
+  if(out.up && !clCovers(out.up, path)) return theirs;
+  if(/^\/obs\//.test(path) && typeof scheda !== 'undefined' && scheda.mv && scheda.mv.on) return theirs;
+  if(mine === undefined) return theirs;   // una parte l'ha tolto e l'altra ci ha lavorato: si tiene il lavoro
+  if(theirs === undefined) return mine;
+  const mia = !out.fresca || out.fresca(path);
+  out.conf.push(path); (out.det = out.det || []).push({p:path, mia:mine, altra:theirs, resta:mia ? 'mia' : 'altra'});
+  return mia ? mine : theirs;
+}
 function clMerge(base, mine, theirs, out, path){
   path = path || '';
+  if(!path && !_kc){ _kc = new WeakMap(); try{ return clMerge(base, mine, theirs, out, path); } finally{ _kc = null; } }
   if(clJ(mine) === clJ(theirs)) return mine;
   if(clJ(base) === clJ(mine)) return theirs;
   if(clJ(base) === clJ(theirs)) return (out.up && !clCovers(out.up, path)) ? theirs : mine;
   if(path === '/ts') return Math.max(+mine||0, +theirs||0);
+  if(/\/_r$/.test(path)) return theirs === undefined ? mine : theirs;
   // ordine delle attività (Sezione 3): se l'hanno cambiato tutte e due le parti vale il mio, senza segnalare un conflitto
   if(/\/attOrder$/.test(path)) return mine;
   // testi riempiti in automatico dall'app (sintesi dell'osservazione): se nascono da tutte e due le parti si tiene quello già condiviso
@@ -16828,27 +16903,96 @@ function clMerge(base, mine, theirs, out, path){
     });
     return r;
   }
-  if(Array.isArray(mine) && Array.isArray(theirs)){
-    const b = Array.isArray(base) ? base : [];
-    // si possono unire se nessuno ha tolto elementi: modifiche voce per voce + aggiunte di entrambi in coda
-    if(mine.length >= b.length && theirs.length >= b.length){
-      const r = [];
-      for(let k = 0; k < b.length; k++) r.push(clMerge(b[k], mine[k], theirs[k], out, path + '/' + k));
-      theirs.slice(b.length).forEach(x => r.push(x));
-      mine.slice(b.length).forEach(x => { if(!theirs.slice(b.length).some(y => clJ(y) === clJ(x))) r.push(x); });
-      return r;
-    }
+  if(Array.isArray(mine) && Array.isArray(theirs)) return clMergeElenco(Array.isArray(base) ? base : [], mine, theirs, out, path);
+  return clScegli(mine, theirs, out, path);
+}
+// ── elenchi e tabelle: si riconosce la RIGA, non la posizione ──
+// Prima si univa «la terza riga con la terza»: bastava una riga aggiunta in mezzo e il telefono di una persona finiva a un'altra.
+// «_r» è il contrassegno di una riga nuova: due righe vuote aggiunte da due persone restano due righe diverse
+const clIdR = v => clIsObj(v) ? (v.id != null && v.id !== '' ? String(v.id) : v._r ? String(v._r) : v.percorsoId ? 'p:' + v.percorsoId + ':' + v.prioritaIdx : '') : '';
+const clVuoto = v => v === undefined || v === null || v === '' || v === false || (typeof v === 'object' && Object.keys(v).every(k => k === '_r' || clVuoto(v[k])));
+const clCampi = v => typeof v !== 'object' || v === null ? (clVuoto(v) ? 0 : 1) : Object.keys(v).filter(k => k !== '_r' && !clVuoto(v[k])).length;
+// quanto si somigliano due righe: campi uguali contano a favore, campi diversi contro; un testo che ne continua un altro («Luisa», «Luisa Bianchi») vale come lo stesso
+function clSomiglia(a, b){
+  if(clJ(a) === clJ(b)) return clVuoto(a) ? 0 : 99;
+  if(typeof a === 'string' && typeof b === 'string'){ if(!a || !b) return 0; let n = 0; const m = Math.min(a.length, b.length); while(n < m && a[n] === b[n]) n++; return n === m || n >= 8 || n * 2 >= Math.max(a.length, b.length) ? 1 : -2; }
+  if(a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return clVuoto(a) || clVuoto(b) ? 0 : -2;
+  let s = 0; new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => { const x = a[k], y = b[k]; if(k === 'id' || k === '_r' || clVuoto(x) || clVuoto(y)) return; if(clJ(x) === clJ(y)) s += 2; else if(typeof x === 'object' && typeof y === 'object') s += clSomiglia(x, y) > 0 ? 1 : -1; else s += clSomiglia(x, y); });
+  return s;
+}
+// una riga riscritta da capo (almeno due campi, tutti diversi) non è più la stessa riga
+const clRifatta = (o, v) => clCampi(o) >= 2 && !(clIdR(o) && clIdR(o) === clIdR(v)) && clSomiglia(o, v) <= 0;
+// tabelle con un numero fisso di righe: qui la posizione è la riga
+const CL_FISSI = /\/(priorita|numAnn|ann|checkStaff)$/;
+// per ogni riga di b, dove si trova in x (−1 = non c'è più)
+function clAllinea(b, x, fisso){
+  const n = b.length, k = x.length, M = new Array(n).fill(-1), preso = new Array(k).fill(false), B = b.map(clJ), X = x.map(clJ), lega = (i, j) => { M[i] = j; preso[j] = true; };
+  const id = clIdR, uno = L => { const m = new Map(); L.forEach((v, i) => { const q = id(v); if(q) m.set(q, m.has(q) ? -1 : i); }); return m; }, ub = uno(b), ux = uno(x);
+  ub.forEach((i, q) => { if(i >= 0 && ux.get(q) >= 0) lega(i, ux.get(q)); });
+  let I = b.map((v, i) => i).filter(i => M[i] < 0), J = x.map((v, j) => j).filter(j => !preso[j]);
+  if(!I.length || !J.length || (I.every(i => id(b[i])) && J.every(j => id(x[j])) && !I.some(i => ub.get(id(b[i])) < 0))) return M;
+  const no = (i, j) => { const q = id(b[i]), w = id(x[j]); return !!q && !!w && q !== w; };   // due identificativi diversi: due righe diverse
+  const semplici = I.every(i => typeof b[i] !== 'object' || b[i] === null) && J.every(j => typeof x[j] !== 'object' || x[j] === null);
+  while(I.length && J.length && B[I[0]] === X[J[0]]) lega(I.shift(), J.shift());
+  while(I.length && J.length && B[I[I.length - 1]] === X[J[J.length - 1]]) lega(I.pop(), J.pop());
+  if(!I.length || !J.length) return M;
+  const insieme = semplici && !fisso && [...I.map(i => b[i]), ...J.map(j => x[j])].every(v => typeof v === 'number');   // elenchi di scelte (obiettivi, indicatori): contano le scelte, non il posto
+  const pari = I.length === J.length && n === k && !insieme;
+  // sequenza comune più lunga (le righe vuote non fanno da riferimento)
+  const p = I.length, q = J.length, L = [];
+  if(p * q <= 250000){
+    for(let i = 0; i <= p; i++) L.push(new Uint16Array(q + 1));
+    for(let i = p - 1; i >= 0; i--) for(let j = q - 1; j >= 0; j--) L[i][j] = B[I[i]] === X[J[j]] && !clVuoto(b[I[i]]) ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
   }
-  if(out.up && !clCovers(out.up, path)) return theirs;
-  if(/^\/obs\//.test(path) && typeof scheda !== 'undefined' && scheda.mv && scheda.mv.on) return theirs;
-  out.conf.push(path);
-  return mine;
+  if(pari){ let fermi = 0; for(let i = 0; i < p; i++) if(B[I[i]] === X[J[i]] && !clVuoto(b[I[i]])) fermi++; if(!L.length || fermi >= L[0][0]){ for(let i = 0; i < p; i++) if(!no(I[i], J[i]) && (fisso || !clRifatta(b[I[i]], x[J[i]]))) lega(I[i], J[i]); return M; } }
+  const buchi = []; { let i = 0, j = 0, gi = [], gj = []; const chiudi = () => { if(gi.length && gj.length) buchi.push([gi, gj]); gi = []; gj = []; };
+    if(!L.length){ gi = I.slice(); gj = J.slice(); } else { while(i < p && j < q){ if(B[I[i]] === X[J[j]] && !clVuoto(b[I[i]])){ chiudi(); lega(I[i++], J[j++]); } else if(L[i + 1][j] >= L[i][j + 1]) gi.push(I[i++]); else gj.push(J[j++]); } while(i < p) gi.push(I[i++]); while(j < q) gj.push(J[j++]); } chiudi(); }
+  const numeri = semplici && [...I.map(i => b[i]), ...J.map(j => x[j])].every(v => clVuoto(v) || v === '0' || Number.isFinite(+v));
+  buchi.forEach(([gi, gj]) => {
+    if(insieme) return;
+    if(semplici){ if(numeri || gi.length === gj.length) gi.forEach((i, z) => { if(z < gj.length) lega(i, gj[z]); }); return; }
+    const C = []; if(gi.length * gj.length <= 40000) gi.forEach((i, zi) => gj.forEach((j, zj) => { const s = no(i, j) ? 0 : clSomiglia(b[i], x[j]); if(s > 0) C.push([s, Math.abs(zi - zj), i, j]); }));
+    C.sort((u, v) => v[0] - u[0] || u[1] - v[1]).forEach(([, , i, j]) => { if(M[i] < 0 && !preso[j]) lega(i, j); });
+    // una riga che era vuota è la prima rimasta senza compagna: qualcuno l'ha riempita
+    gi.forEach(i => { if(M[i] < 0 && clVuoto(b[i])){ const j = gj.find(j => !preso[j] && !no(i, j)); if(j !== undefined) lega(i, j); } });
+  });
+  return M;
+}
+function clMergeElenco(b, m, t, out, path){
+  const fisso = CL_FISSI.test(path), Mm = clAllinea(b, m, fisso), Mt = clAllinea(b, t, fisso), mie = !out.up || clCovers(out.up, path), sdoppiate = new Set();
+  // due persone hanno scritto cose diverse nella stessa casella vuota di una riga senza contrassegno: sono due voci diverse, si tengono tutte e due
+  const scontro = (o, a, c) => Object.keys(a).filter(k => k !== '_r' && !clVuoto(a[k]) && !clVuoto(c[k]) && clJ(a[k]) !== clJ((o || {})[k]) && clJ(c[k]) !== clJ((o || {})[k]) && clSomiglia(a[k], c[k]) < 0);
+  const libera = (o, a, c) => !fisso && clIsObj(a) && clIsObj(c) && !(clIdR(a) && clIdR(a) === clIdR(c));
+  b.forEach((o, i) => { if(Mm[i] < 0 || Mt[i] < 0) return; const a = m[Mm[i]], c = t[Mt[i]]; if(libera(o, a, c) && scontro(o, a, c).some(k => clVuoto((o || {})[k]))){ Mm[i] = -1; sdoppiate.add(i); } });
+  const inv = (M, k) => { const r = new Array(k).fill(-1); M.forEach((j, i) => { if(j >= 0) r[j] = i; }); return r; }, Im = inv(Mm, m.length), It = inv(Mt, t.length);
+  const val = b.map((o, i) => { const a = Mm[i] >= 0 ? m[Mm[i]] : undefined, c = Mt[i] >= 0 ? t[Mt[i]] : undefined;
+    if(Mm[i] >= 0 && Mt[i] >= 0){ const jo = clJ(o), ja = clJ(a), jc = clJ(c);
+      if(ja !== jo && jc !== jo && ja !== jc && (clRifatta(o, a) || clRifatta(o, c) || (libera(o, a, c) && scontro(o, a, c).length))) return {v:clScegli(a, c, out, path + '/' + i)};   // riga riscritta da capo: si tiene intera, senza mescolarne i campi
+      return {v:clMerge(o, a, c, out, path + '/' + i)}; }
+    if(sdoppiate.has(i)) return {v:c};
+    if(Mm[i] < 0 && Mt[i] < 0) return null;
+    if(Mm[i] < 0) return mie && clJ(c) === clJ(o) ? null : {v:c};      // l'ho tolta io: resta solo se intanto qualcuno ci ha lavorato
+    return clJ(a) === clJ(o) || !mie ? null : {v:a}; });                 // l'ha tolta l'altra persona: resta solo se intanto ci ho lavorato io
+  const nuoveT = t.map((v, j) => It[j] < 0 ? clJ(v) : null).filter(Boolean);
+  // l'ordine: quello di chi l'ha cambiato (se nessuno l'ha cambiato è lo stesso)
+  const cresce = M => { let u = -1; for(const j of M){ if(j < 0) continue; if(j < u) return false; u = j; } return true; };
+  const guida = cresce(Mt) ? 'm' : 't', r = [];
+  const chiave = (chi, v, j) => { const i = (chi === 'm' ? Im : It)[j]; return i >= 0 ? 'b' + i : chi + j; };
+  const scarta = j => Im[j] < 0 && (!clVuoto(m[j]) || !mie) && nuoveT.indexOf(clJ(m[j])) >= 0;   // la stessa riga aggiunta da tutte e due le parti
+  const S = guida === 'm' ? m : t, A = guida === 'm' ? t : m, altra = guida === 'm' ? 't' : 'm';
+  S.forEach((v, j) => { const k = chiave(guida, v, j); if(guida === 'm' && k[0] === 'm' && scarta(j)) return; if(k[0] === 'b' && !val[+k.slice(1)]) return; r.push(k); });
+  // ciò che c'è solo dall'altra parte entra subito dopo la riga che lo precedeva; prima le righe altrui, poi le mie
+  let dopo = null; A.forEach((v, j) => { const k = chiave(altra, v, j); if(k[0] === 'b' && !val[+k.slice(1)]) return; if(altra === 'm' && k[0] === 'm' && scarta(j)) return;
+    if(r.indexOf(k) < 0){ let z = dopo === null ? 0 : r.indexOf(dopo) + 1; if(altra === 'm') while(z < r.length && r[z][0] === 't') z++; r.splice(z, 0, k); }
+    dopo = k; });
+  return r.map(k => k[0] === 'b' ? val[+k.slice(1)].v : k[0] === 'm' ? m[+k.slice(1)] : t[+k.slice(1)]).map(v => v === undefined ? null : v);
 }
 const CL_QUIET = /^\/scheda\/(osservazione\/[PCS]\/(positivi|necessita)|_userEdited\w*)(\/|$)/;
 function clDiffPaths(a, b, p, out){
+  if(!_kc) return clConK(() => clDiffPaths(a, b, p, out));
   out = out || []; p = p || '';
   if(clJ(a) === clJ(b)) return out;
-  if(clIsObj(a) && clIsObj(b)){ new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => { if(p + '/' + k !== '/ts') clDiffPaths(a[k], b[k], p + '/' + k, out); }); return out; }
+  if(clIsObj(a) && clIsObj(b)){ new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => { if(p + '/' + k !== '/ts' && p + '/' + k !== '/_sync') clDiffPaths(a[k], b[k], p + '/' + k, out); }); return out; }
   out.push(p); return out;
 }
 function clApplyQuiet(merged, paths){
@@ -16868,16 +17012,19 @@ let _clLastIn = 0, _idleT = null, _idleFn = null;
 document.addEventListener('input', () => { _clLastIn = Date.now(); }, true);
 document.addEventListener('keydown', () => { _clLastIn = Date.now(); }, true);
 document.addEventListener('pointerdown', () => { window._clClickAt = Date.now(); }, true);
+let _clMosso = 0; document.addEventListener('pointermove', () => { _clMosso = Date.now(); }, {capture:true, passive:true});
 function clIdle(){
   if(document.visibilityState === 'hidden') return true;
   const a = document.activeElement;
   if(a && a.isContentEditable) return false;
   if(a && a.tagName === 'SELECT' && Date.now() - _clLastIn < 8000) return false;
-  return Date.now() - _clLastIn > 2500 && Date.now() - (window._clClickAt||0) > 1500;
+  return Date.now() - _clLastIn > 2500 && Date.now() - (window._clClickAt||0) > 1500 && Date.now() - _clMosso > 700;
 }
+// 26/12: se la persona non si ferma per 12 secondi e ha lavoro da mandare, non si aspetta oltre: va al cloud insieme a quello altrui e la pagina si aggiorna solo quando è ferma
+const clTroppo = () => !!(CL._attesa && CL.pending && CL.ctx && CL.ctx.udirty && Date.now() - CL._attesa > 12000);
 function clWhenIdle(fn){
   _idleFn = fn; clearTimeout(_idleT);
-  const tick = () => { if(clIdle()){ const f = _idleFn; _idleFn = null; f && f(); } else _idleT = setTimeout(tick, 1000); };
+  const tick = () => { if(clIdle() || clTroppo()){ const f = _idleFn; _idleFn = null; f && f(); } else _idleT = setTimeout(tick, 1000); };
   tick();
 }
 // ricarica restando nello stesso punto (sezione, schede aperte, posizione nella pagina)
@@ -16889,6 +17036,18 @@ function clDetKey(d){
   return (anc ? anc.id : '') + '|' + (d.dataset.k || d.className || '') + '|' + sib;
 }
 function clFieldKey(el){ const anc = el.parentElement && el.parentElement.closest('[id]'); return anc ? anc.id + '|' + [...anc.querySelectorAll('input,textarea,select')].indexOf(el) : ''; }
+// 26/12: dopo un aggiornamento il cursore torna nello stesso CAMPO della stessa RIGA, non «nel terzo campo della pagina»: se intanto qualcuno aggiunge una riga, le cifre non finiscono nel telefono di un'altra persona
+const clFieldForma = el => el.tagName + '|' + (el.getAttribute('oninput') || el.getAttribute('onchange') || el.getAttribute('onblur') || '').replace(/\d+/g, '#') + '|' + (el.getAttribute('aria-label') || '').replace(/\d+/g, '#');
+function clFieldPari(el, forma){ const app = document.getElementById('main-app'); return app ? [...app.querySelectorAll(forma ? forma.split('|')[0] : el.tagName)].filter(x => clFieldForma(x) === (forma || clFieldForma(el))) : []; }
+function clFieldRiga(el, L){ if(L.length < 2) return []; let p = el; while(p.parentElement && p.parentElement.id !== 'main-app' && !L.some(x => x !== el && p.parentElement.contains(x))) p = p.parentElement; return [...p.querySelectorAll('input,textarea,select')].filter(x => x !== el).slice(0, 40).map(x => [clFieldForma(x), x.type === 'checkbox' || x.type === 'radio' ? (x.checked ? '1' : '') : String(x.value || '')]); }
+function clFieldImpronta(el){ const L = clFieldPari(el); return {forma:clFieldForma(el), val:String(el.value || ''), n:L.length, ix:L.indexOf(el), riga:clFieldRiga(el, L)}; }
+function clFieldTrova(q){
+  const L = clFieldPari(null, q.forma); if(!L.length) return null; if(L.length === 1 && q.n === 1) return L[0];
+  const P = L.map((el, i) => { const v = String(el.value || ''); let s = v === q.val ? (v ? 3 : 1) : !v || !q.val ? -1 : (v.startsWith(q.val) || q.val.startsWith(v)) ? 1 : -3;
+    const R = clFieldRiga(el, L), usati = new Set(); q.riga.forEach(([f, x]) => { const z = R.findIndex((y, k) => y[0] === f && !usati.has(k)); if(z < 0) return; usati.add(z); const y = R[z][1]; s += y === x ? (x ? 2 : .2) : !x || !y ? -.2 : -2; });
+    return {el, s, d:L.length === q.n ? Math.abs(i - q.ix) : Math.abs((L.length - i) - (q.n - q.ix))}; });   // a parità: stessa posizione, o la stessa contando dal fondo (le righe altrui entrano prima delle mie)
+  P.sort((a, b) => b.s - a.s || a.d - b.d); return P[0].s >= 0 ? P[0].el : null;
+}
 function clViewSave(){
   const app = document.getElementById('main-app'), v = {y: window.scrollY};
   try{ if(MODE === 'giovani') v.k = gCur(); else v.n = [1,2,3,4].find(i => document.getElementById('panel'+i)?.classList.contains('active')) || 1; }catch(e){}
@@ -16900,7 +17059,7 @@ function clViewSave(){
        if(a && app.contains(a) && a !== app) v.anchor = {id: a.id, off: a.getBoundingClientRect().top}; }catch(e){}
   const f = document.activeElement;
   if(f && app.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)){
-    v.focus = {i: [...app.querySelectorAll('input,textarea,select')].indexOf(f), tag: f.tagName, key: clFieldKey(f)};
+    v.focus = {i: [...app.querySelectorAll('input,textarea,select')].indexOf(f), tag: f.tagName, key: clFieldKey(f), q: clFieldImpronta(f)};
     try{ v.focus.s = f.selectionStart; v.focus.e = f.selectionEnd; }catch(e){}
   }
   try{ if(window.shViewSave) v.sh = shViewSave(); }catch(e){}   // pagina del guscio (Calendario, Visione d'insieme…): senza questo, dopo una modifica altrui si finiva sulla prima pagina delle sezioni
@@ -16919,8 +17078,7 @@ function clViewRestore(v){
   actEv.forEach(e => document.addEventListener(e, act, true));
   setTimeout(() => actEv.forEach(e => document.removeEventListener(e, act, true)), 1500);
   const foc = () => { if(!v.focus || acted) return; let el = null;
-    if(v.focus.key){ const [aid, ix] = v.focus.key.split('|'); const anc = document.getElementById(aid); if(anc) el = [...anc.querySelectorAll('input,textarea,select')][+ix]; }
-    if(!el) el = [...app.querySelectorAll('input,textarea,select')][v.focus.i];
+    el = clFieldTrova(v.focus.q); if(!el) return;
     if(el && el.tagName === v.focus.tag && !el.disabled){
       // Safari sposta la pagina quando rimette il cursore (anche con preventScroll): ricordo dov'era e la rimetto subito
       const y = window.scrollY, x = window.scrollX, st = el.scrollTop;
@@ -16946,7 +17104,7 @@ function clViewRestore(v){
 }
 function clApplyInPlace(d){
   const main = document.getElementById('main-app');
-  if(!main || main.style.display === 'none'){ lsSet(LSK, JSON.stringify(d || {})); return true; }  // pagina iniziale: basta salvare
+  if(!main || main.style.display === 'none'){ lsPut(LSK, JSON.stringify(d || {})); return true; }  // pagina iniziale: basta salvare
   const v = clViewSave();
   window._clApplying = true;   // durante l'aggiornamento nessuno scorrimento automatico (su Safari continuerebbe dopo)
   try{
@@ -16955,7 +17113,7 @@ function clApplyInPlace(d){
     STAFF_MEMBERS = []; staffObs = {}; staffProfiles = {}; staffTimeline = {}; autoObs = {};
     autoProfile = {nome:'', eta:'', ruolo:'', esperienza:'', formazione:''}; UNIT_NAME = '';
     scheda = JSON.parse(SCHEDA_DEFAULT);
-    lsSet(LSK, JSON.stringify(d || {}));
+    lsPut(LSK, JSON.stringify(d || {}));
     startTool();
     // ciò che riguarda solo questo schermo resta com'era (membro dello staff aperto, vista)
     if(v.member !== undefined) CURRENT_MEMBER = v.member;
@@ -16996,19 +17154,100 @@ function clRestoreView(){
     }, 250);
   }, 450);
 }
+// ── 26/12: note di viaggio ──
+// A ogni invio l'app mette nei dati del cloud un contrassegno («_sync.i»). Se la rete cade e la risposta si perde, ritrovandolo si capisce che l'invio era arrivato: prima l'app non lo riconosceva e raddoppiava le righe.
+// In «_sync.c» ci sono i testi sostituiti da un conflitto: servono a dirlo a chi li aveva scritti.
+function clPezze(a, b, seg, out){
+  if(!_kc) return clConK(() => clPezze(a, b, seg, out));
+  seg = seg || []; out = out || [];
+  if(clJ(a) === clJ(b)) return out;
+  if(clIsObj(a) && clIsObj(b)){ new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => { if(!seg.length && (k === 'ts' || k === '_sync')) return; clPezze(a[k], b[k], seg.concat(k), out); }); return out; }
+  out.push(b === undefined ? [seg] : [seg, b]); return out;
+}
+function clPezzeMetti(base, P){
+  const r = JSON.parse(JSON.stringify(base || {}));
+  P.forEach(([seg, v]) => { let o = r; seg.slice(0, -1).forEach(k => { if(!clIsObj(o[k])) o[k] = {}; o = o[k]; }); const u = seg[seg.length - 1]; if(u === undefined) return; if(v === undefined) delete o[u]; else o[u] = JSON.parse(JSON.stringify(v)); });
+  return r;
+}
+// prima di un invio: ricorda che cosa sto mandando (solo le differenze con la base)
+function clInvio(d){
+  const k = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  try{ const b = clBaseGet(); if(b){ const p = clPezze(b, d); if(JSON.stringify(p).length < 200000){ CL.ctx.inv = (CL.ctx.inv || []).slice(-2).concat({k, p}); clSaveCtx(); } } }catch(e){}
+  return k;
+}
+function clFirma(d, k, conf){
+  const s = (CL.ctx && CL.ctx.sy) || {}, lim = Date.now() - 7 * 86400000, sy = {i:(s.i || []).concat(k).slice(-12), c:(s.c || []).filter(x => x && x.t > lim).concat(conf || []).slice(-6)};
+  if(CL.ctx) CL.ctx._sy = sy; if(!sy.c.length) delete sy.c;
+  return Object.assign({}, d, {_sync:sy});
+}
+function clInviato(){ CL._attesa = 0; if(!CL.ctx) return; if(CL.ctx._sy){ CL.ctx.sy = CL.ctx._sy; delete CL.ctx._sy; } delete CL.ctx.inv; }
+// ciò che arriva dal cloud: tolgo le note di viaggio; se contiene un mio invio rimasto senza risposta, quello diventa la nuova base
+function clRicevi(r){
+  const d = (r && r.data) || {}, s = (r && r.sy) || d._sync || {};
+  try{ CL.ctx.sy = {i:Array.isArray(s.i) ? s.i : [], c:Array.isArray(s.c) ? s.c : []};
+    const hit = (CL.ctx.inv || []).slice().reverse().find(v => CL.ctx.sy.i.indexOf(v.k) >= 0), b = hit && clBaseGet();
+    if(hit && b) clBaseSet(clPezzeMetti(b, hit.p));
+    if(CL.ctx.inv){ delete CL.ctx.inv; clSaveCtx(); } }catch(e){}
+  return clNudo(d);
+}
+// una mia modifica è «fresca» se l'ho fatta da poco e su questa pagina. Una bozza rimasta indietro (telefono senza rete, computer chiuso) non copre ciò che intanto è arrivato nel cloud
+const CL_PAGINA = Date.now();
+function clFresca(path){ const T = (CL.ctx && CL.ctx.upT) || {}; let u = 0; Object.keys(T).forEach(k => { if(T[k] > u && clCovers([k], path)) u = T[k]; }); return u >= CL_PAGINA && Date.now() - u < 120000; }
+// solo ciò che ha cambiato la persona, fra due momenti (raggruppato per ramo se i campi sono troppi)
+function clSolo(a, b){
+  let ul = clDiffPaths(a, b); const up = (CL.ctx && CL.ctx.upaths) || [], f = ul.filter(x => clCovers(up, x)); if(f.length) ul = f;
+  for(let dep = 4; ul.length > 400 && dep >= 1; dep--) ul = [...new Set(ul.map(x => x.split('/').slice(0, dep + 1).join('/')))];
+  return ul;
+}
+// scrive nella pagina ciò che la persona sta digitando (di solito passano 0,8 secondi), solo se il progetto è sullo schermo
+function clFissa(){ try{ const m = document.getElementById('main-app'); if(m && m.style.display !== 'none' && typeof MODE !== 'undefined' && MODE && typeof saveData === 'function'){ clearTimeout(_saveTimer); saveData(true); } }catch(e){} }
+// ── chi perde un conflitto lo viene a sapere e ritrova il suo testo ──
+const clTesto = v => typeof v === 'string' ? v : (v && typeof v === 'object' ? Object.values(v).filter(x => typeof x === 'string' && x.trim()).join(' · ') : (v === null || v === undefined || typeof v === 'boolean' ? '' : String(v)));
+// come si presenta un valore sostituito: un testo com'è, un livello di osservazione con il nome del percorso
+function clVoce(p, v){ const m = /^\/obs\/([A-Z]\d+)$/.exec(p || ''); if(m){ let n = m[1]; try{ n = (Object.values(DB).flat().find(x => x.id === m[1]) || {}).name || n; }catch(e){} return v && v !== 'n' ? '«' + n + '»: livello ' + v : ''; } return typeof v === 'number' ? '' : clTesto(v); }
+function clConfTesto(det){
+  const mie = det.filter(x => x.resta === 'mia').length, sue = det.length - mie, n = k => k === 1 ? '1 punto' : k + ' punti';
+  return (mie ? 'In ' + n(mie) + ' avevate cambiato la stessa cosa: ho tenuto la tua, l’altra è in Versioni precedenti.' : '') + (sue ? (mie ? ' ' : '') + 'In ' + n(sue) + ' avevate cambiato la stessa cosa: ho tenuto quella già nel cloud, la tua è in Versioni precedenti.' : '');
+}
+function clConfBar(titolo, testo, L){
+  try{
+    L = (L || []).map(x => String(x || '').trim()).filter(Boolean).slice(0, 5); let b = document.getElementById('cl-confbar'); if(b) b.remove(); if(!L.length) testo = testo.replace('qui sotto e anche in', 'in');
+    b = document.createElement('div'); b.id = 'cl-confbar'; b.className = 'cl-confbar'; b.setAttribute('role', 'alert');
+    b.innerHTML = `<div class="ib-t">${clEsc(titolo)}</div><div>${clEsc(testo)}</div>${L.length ? `<div class="cb-l">${L.map(x => `<p>${clEsc(x.slice(0, 1500))}</p>`).join('')}</div>` : ''}<div class="ib-a">${L.length ? '<button type="button" data-c>Copia il testo</button>' : ''}<button type="button" class="pri" data-x>Ho capito</button></div>`;
+    b.querySelector('[data-x]').onclick = () => b.remove();
+    const c = b.querySelector('[data-c]'); if(c) c.onclick = () => { const t = L.join('\n\n'), ok = () => { c.textContent = 'Copiato'; }; try{ navigator.clipboard.writeText(t).then(ok, () => {}); }catch(e){} };
+    document.body.appendChild(b);
+  }catch(e){}
+}
+function clConfDillo(det){
+  if(!det || !det.length) return; const mie = det.filter(x => x.resta === 'mia'), sue = det.filter(x => x.resta !== 'mia');
+  clToast(clConfTesto(det));
+  if(sue.length) clConfBar('Qui c’era già un testo più nuovo', 'Avevi scritto nello stesso punto, ma il tuo testo era rimasto indietro. Ho tenuto quello già nel cloud. Il tuo è qui sotto e anche in «Versioni precedenti».', sue.map(x => clVoce(x.p, x.mia)));
+  else clConfBar('Due testi nello stesso punto', 'Ho tenuto quello che hai scritto tu. L’altro è qui sotto e anche in «Versioni precedenti»: se serve, scegliete insieme quale va bene.', mie.map(x => clVoce(x.p, x.altra)));
+}
+// l'altra parte: il mio testo era già nel cloud e qualcuno, senza saperlo, l'ha sostituito
+function clAvvisoPersi(mio, remoto){
+  try{
+    const V = CL._visti || (CL._visti = {}), dove = (o, p) => p.split('/').slice(1).reduce((x, k) => x == null ? undefined : x[k], o), L = clJ(mio), R = clJ(remoto), T = []; let chi = '', io = false;
+    (((CL.ctx || {}).sy || {}).c || []).forEach(c => { if(!c || c.d === CL_TAB || V[c.k]) return;
+      const mieV = (c.v || []).filter(x => { const q = clJ(x.v), a = dove(mio, x.p), z = dove(remoto, x.p); if(a !== undefined && clJ(a) === q) return clJ(z) !== q; return typeof x.v === 'string' && x.v.length > 3 && L.indexOf(q) >= 0 && R.indexOf(q) < 0; });
+      if(mieV.length){ V[c.k] = 1; chi = c.n || ''; io = !!(CL.user && c.u === CL.user.id); mieV.forEach(x => T.push(clVoce(x.p, x.v))); } });
+    if(!T.length) return false;
+    clToast((io ? 'Un altro tuo dispositivo' : (chi || 'Un’altra persona')) + ' ha scritto nello stesso punto: il tuo testo è stato sostituito, lo trovi in Versioni precedenti.');
+    clConfBar('Il tuo testo è stato sostituito', (io ? 'Hai scritto nello stesso punto da un altro tuo dispositivo' : (chi || 'Un’altra persona') + ' ha scritto nello stesso punto, nello stesso momento') + '. È rimasto quel testo. Il tuo è qui sotto e anche in «Versioni precedenti».', T);
+    return true;
+  }catch(e){ return false; }
+}
 // 24/12: ciò che una persona scrive MENTRE l'app aspetta la risposta del cloud. Prima, finita l'attesa, la versione arrivata prendeva il posto di tutto e quelle parole sparivano.
 // Dice se qualcosa è cambiato rispetto a «prima». Se sì (o se la persona sta ancora scrivendo) la pagina non si tocca: si riprova appena è ferma, unendo anche il pezzo nuovo.
 function clScrittoIntanto(prima, t0, subito){
-  if((subito || _clUserAt > t0) && typeof saveData === 'function') saveData(true);
+  if(subito || _clUserAt > t0) clFissa();
   const ora = clSnapshot(); if(!clSameData(ora, prima)) return ora;
-  return !subito && _clUserAt > t0 && !clIdle() ? prima : null;
+  return !subito && !clIdle() ? prima : null;
 }
 function clRiprova(prima, ora){
   const nuovo = ora !== prima;
-  if(nuovo){
-    let ul = clDiffPaths(prima, ora);
-    for(let dep = 4; ul.length > 400 && dep >= 1; dep--) ul = [...new Set(ul.map(x => x.split('/').slice(0, dep + 1).join('/')))];
-    CL.ctx.upaths = ul; }
+  CL.ctx.upaths = nuovo ? clSolo(prima, ora) : [];
   CL.ctx.upExtra = nuovo; CL.ctx.dirty = nuovo; CL.ctx.udirty = nuovo; CL.pending = nuovo; clSaveCtx(); clSetStatus('sync');
   const id = CL.ctx.id, vai = () => { if(!CL.ctx || CL.ctx.id !== id) return; if(CL.busy) return setTimeout(() => clWhenIdle(vai), 500); clPush(); };
   setTimeout(() => clWhenIdle(vai), 300);
@@ -17016,38 +17255,38 @@ function clRiprova(prima, ora){
 // unisce la versione del cloud con la mia, salva e mostra il risultato
 async function clMergeNow(subito, giro){
   if(!CL.ctx || window.BRO) return;
-  const id = CL.ctx.id;
-  if(typeof saveData==='function') saveData(true);
-  const base = clBaseGet();
+  const id = CL.ctx.id, t0 = Date.now();
+  clFissa();
   const r = await dbGet(id); if(!r) return;
   if(!CL.ctx || CL.ctx.id !== id) return;
-  const local = clSnapshot(), t0 = Date.now();
-  if(!base){ clSetStatus('off'); clShow('conflict'); return; }
-  const out = {conf:[]};
-  const remote = r.data||{};
-  out.up = CL.ctx.upaths || [];
-  const merged = clMerge(base, local, remote, out);
+  if(!clBaseGet()){ clSetStatus('off'); clShow('conflict'); return; }
+  clFissa();   // anche ciò che la persona ha scritto mentre l'app leggeva
+  const remote = clRicevi(r), base = clBaseGet(), local = clSnapshot(), out = {conf:[], det:[], up:CL.ctx.upaths || [], fresca:clFresca};
+  const merged = clMerge(base, local, remote, out), det = out.det, vinti = det.filter(x => x.resta === 'mia');
+  // prima di sostituire un testo, la versione che lo contiene va in «Versioni precedenti»
+  if(CL._copiaR !== r.raw){ if(vinti.length){ try{ await dbSnap(id, remote, 'Versione sostituita'); CL._copiaR = r.raw; }catch(e){} } if(det.length > vinti.length){ try{ await dbSnap(id, local, 'Versione sostituita'); CL._copiaR = r.raw; }catch(e){} } }
   let ts = r.ts;
   if(!clSameData(merged, remote)){
-    if(out.conf.length){ try{ await dbSnap(id, remote, 'Versione sostituita'); }catch(e){} }
-    try{ ts = await dbUpdate(id, merged, clMeta(merged), r.raw); }
-    catch(e){ if(e.message === 'stale'){ CL.pending = true; setTimeout(() => clWhenIdle(() => clPush()), 300); return; } throw e; }
-    clAutoSnap(id, merged);
+    const k = clInvio(local), conf = vinti.length ? [{k, d:CL_TAB, u:CL.user && CL.user.id, n:clMyName(), t:Date.now(), v:vinti.slice(0, 5).map(x => ({p:x.p, v:typeof x.altra === 'string' ? x.altra : (clJ(x.altra).length < 600 ? x.altra : null)})).filter(x => x.v !== null && clJ(x.v).length < 6000)}] : [];
     if(!CL.ctx || CL.ctx.id !== id) return;
-    const ora = clScrittoIntanto(local, t0, subito);
-    if(ora){   // nel cloud c'è già «merged», che contiene «local»: il pezzo nuovo si unisce a partire da lì
-      clBaseSet(local); clRiprova(local, ora);
-      return subito ? ((giro || 0) < 3 ? clMergeNow(true, (giro || 0) + 1) : 'applied') : undefined; }
+    try{ ts = await dbUpdate(id, clFirma(merged, k, conf), clMeta(merged), r.raw); }
+    catch(e){ if(e.message === 'stale'){ CL.pending = true; setTimeout(() => clWhenIdle(() => clPush()), 300); return; } throw e; }
+    if(!CL.ctx || CL.ctx.id !== id) return;
+    clInviato(); clAutoSnap(id, merged);
   }
-  lsSet(CL_LS, JSON.stringify(merged));
-  CL.ctx.ts = ts; CL.ctx.dirty = false; CL.ctx.udirty = false; CL.ctx.upExtra = false; CL.ctx.upaths = []; clSaveCtx(); clBaseSet(merged);
+  if(!CL.ctx || CL.ctx.id !== id) return;
+  clAvvisoPersi(local, remote); clConfDillo(det);
+  const ora = clScrittoIntanto(local, t0, subito);
+  if(ora){   // nel cloud c'è già «merged», che contiene «local»: il pezzo nuovo si unisce a partire da lì
+    clBaseSet(local); clRiprova(local, ora);
+    return subito ? ((giro || 0) < 3 ? clMergeNow(true, (giro || 0) + 1) : 'applied') : undefined; }
+  lsPut(CL_LS, JSON.stringify(merged));   // se il browser non ha più spazio il lavoro resta in memoria di pagina (e nel cloud)
+  CL.ctx.ts = ts; CL.ctx.dirty = false; CL.ctx.udirty = false; CL.ctx.upExtra = false; CL.ctx.upaths = []; delete CL.ctx.upT; clSaveCtx(); clBaseSet(merged);
   if(clSameData(merged, local)){ CL.pending = false; clSetStatus('ok'); return 'same'; }
   // se cambiano solo testi che l'app ricalcola da sola, li aggiorno senza ricaricare la pagina
   const dp = clDiffPaths(local, merged);
   if(dp.length && dp.every(x => CL_QUIET.test(x)) && clApplyQuiet(merged, dp)){ CL.pending = false; clSetStatus('ok'); return 'same'; }
-  clSoftReload(out.conf.length
-    ? 'Ho unito le modifiche. In ' + (out.conf.length === 1 ? '1 punto' : out.conf.length + ' punti') + ' avevate cambiato la stessa cosa: ho tenuto la tua, l\'altra è in Versioni precedenti.'
-    : 'Aggiornato con le modifiche arrivate ora');
+  clSoftReload(det.length || document.getElementById('cl-confbar') ? '' : 'Aggiornato con le modifiche arrivate ora');
   return 'applied';
 }
 // prima di un'operazione che scrive anche in un altro progetto (cicli): salva subito; true = la pagina è stata appena aggiornata con il lavoro di un'altra persona e l'operazione va ripetuta
@@ -17058,15 +17297,14 @@ async function clAdoptRemote(){
   if(!CL.ctx || window.BRO) return;
   const id = CL.ctx.id, prima = clSnapshot(), t0 = Date.now();
   const r = await dbGet(id); if(!r || !CL.ctx || CL.ctx.id !== id) return;
-  const ora = clScrittoIntanto(prima, t0);
+  const remote = clRicevi(r), ora = clScrittoIntanto(prima, t0);
   if(ora){ if(!clBaseGet()) clBaseSet(prima); clRiprova(prima, ora); return; }
-  const local = prima, remote = r.data||{};
-  CL.ctx.ts = r.ts; CL.ctx.dirty = false; CL.ctx.udirty = false; clSaveCtx(); clBaseSet(remote); CL.pending = false;
+  const local = prima, detto = clAvvisoPersi(local, remote);
+  CL.ctx.ts = r.ts; CL.ctx.dirty = false; CL.ctx.udirty = false; lsPut(CL_LS, JSON.stringify(remote)); clSaveCtx(); clBaseSet(remote); CL.pending = false;
   if(clSameData(remote, local)){ clSetStatus('ok'); return; }
   const dp = clDiffPaths(local, remote);
-  lsSet(CL_LS, JSON.stringify(remote));
   if(dp.length && dp.every(x => CL_QUIET.test(x)) && clApplyQuiet(remote, dp)){ clSetStatus('ok'); return; }
-  clSoftReload('Aggiornato con le modifiche arrivate ora');
+  clSoftReload(detto ? '' : 'Aggiornato con le modifiche arrivate ora');
 }
 // il progetto è cambiato altrove: appena sei fermo unisco (se hai modifiche) o aggiorno la pagina
 let _rmT = null;
@@ -18144,7 +18382,7 @@ async function clOpenProject(id, extra){
       // 11/11: prima si scrive ciò che è ancora in memoria e lo si manda al cloud subito (prima, con un salvataggio in corso o una modifica altrui in arrivo, si passava oltre e il lavoro non salvato andava perso)
       // (solo se il progetto è sullo schermo: nella pagina dei progetti la memoria può essere più vecchia di ciò che è arrivato dal cloud)
       try{ const ma = document.getElementById('main-app'); if(ma && ma.style.display !== 'none' && typeof saveData === 'function' && typeof MODE !== 'undefined' && MODE){ clearTimeout(_saveTimer); saveData(true); } }catch(e){}
-      if(CL.pending || CL.ctx.dirty){ clToast('Salvo il lavoro attuale…'); try{ await clPush(true); }catch(e){} }
+      if(CL.pending || CL.ctx.dirty){ clToast('Salvo il lavoro attuale…'); await clSvuota(); }
       if(CL.ctx && CL.pending && !confirm('Non sono riuscito a salvare nel cloud le ultime modifiche di «' + (CL.ctx.titolo || 'questo progetto') + '» (controlla la connessione).\n\nOK = apro comunque l’altro progetto (le ultime modifiche non salvate si perdono).\nAnnulla = resto qui.')) return;
     }
     const r = await dbGet(id);
@@ -18155,7 +18393,7 @@ async function clOpenProject(id, extra){
     try{ sessionStorage.setItem('bussola_opened_msg', 'Aperto: '+r.anno+' · '+r.titolo+(keep ? ' (di '+(keep.owner||'un’altra persona')+')' : '. Il progetto precedente è salvato in archivio.') + ppMsg); }catch(e){}
     lsSet(CL_LS, JSON.stringify(r.data||{})); clBaseSet(r.data||{});
     try{ if((r.data||{}).MODE === 'giovani' && !extra && !/^Esempio/i.test(r.titolo || '')) localStorage.setItem('bussola_last_unit', r.id); }catch(e){}
-    CL.ctx = {id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts}; if(keep){ CL.ctx.ruolo = keep.ruolo; CL.ctx.owner = keep.owner; } clSaveCtx();
+    CL.ctx = {id:r.id, anno:r.anno, titolo:r.titolo, ts:r.ts}; if(r.sy) CL.ctx.sy = r.sy; if(keep){ CL.ctx.ruolo = keep.ruolo; CL.ctx.owner = keep.owner; } clSaveCtx();
     try{ if((r.data||{}).MODE) sessionStorage.setItem('bussola_autoresume','1'); }catch(e){}
     try{ bootLd(true, 'Apro «' + r.titolo + '»…'); }catch(e){}
     appReload();
@@ -18225,7 +18463,7 @@ function clNoteUserPaths(){
     const now = clSnapshot();
     if(_clLast && CL.ctx && Date.now() - _clUserAt < 10000){
       const up = new Set(CL.ctx.upaths || []);
-      clDiffPaths(_clLast, now).forEach(x => up.add(x));
+      const T = CL.ctx.upT || (CL.ctx.upT = {}), adesso = Date.now(); clDiffPaths(_clLast, now).forEach(x => { up.add(x); T[x] = adesso; }); { const kk = Object.keys(T); if(kk.length > 600) kk.sort((a, b) => T[a] - T[b]).slice(0, kk.length - 400).forEach(k => delete T[k]); }
       let ul = [...up];
       // 11/11: prima oltre i 400 campi si perdevano i più vecchi (e nell'unione con il lavoro altrui tornavano indietro): ora si raggruppano per ramo
       for(let dep = 4; ul.length > 400 && dep >= 1; dep--) ul = [...new Set(ul.map(x => x.split('/').slice(0, dep + 1).join('/')))];
@@ -18269,18 +18507,18 @@ async function clPush(force){
       const mine = (CL.ctx.upaths||[]).length > 0 || !!CL.ctx.upExtra || (CL.ctx.udirty && !Array.isArray(CL.ctx.upaths));
       if(!mine){
         // nessuna modifica fatta da una persona su questo dispositivo: non salvo, al massimo prendo le novità
-        CL.pending = false;
+        CL.pending = false; CL._attesa = 0;
         if(cur && cur > CL.ctx.ts){ if(!clIdle()){ CL.busy = false; clWhenIdle(() => clPush()); return; } await clAdoptRemote(); }
         else clSetStatus('ok');
         CL.busy = false; return;
       }
       if(cur && cur > CL.ctx.ts){
-        if(!clIdle()){ CL.busy = false; clSetStatus('sync'); clWhenIdle(() => clPush()); return; }
+        if(!clIdle() && !clTroppo()){ if(!CL._attesa) CL._attesa = Date.now(); CL.busy = false; clSetStatus('sync'); clWhenIdle(() => clPush()); return; }
         try{ await clMergeNow(); }catch(e){ clSetStatus('off'); CL.pending = true; clRetrySoon(); }
         CL.busy = false; return;
       }
     }
-    const seq0 = CL._qseq || 0, up0 = (CL.ctx.upaths || []).slice();
+    const seq0 = CL._qseq || 0;
     const d = clSnapshot();
     const base = clBaseGet();
     if(!force && base && clSameData(d, base)){ CL._retry = 0; CL.ctx.dirty = false; CL.ctx.upExtra = false; clSaveCtx(); CL.pending = false; clSetStatus('ok'); CL.busy = false; return; }
@@ -18290,19 +18528,25 @@ async function clPush(force){
       if(!confirm('Attenzione al progetto «'+((CL.ctx&&CL.ctx.titolo)||'')+'»: quello che hai qui su questo dispositivo ha molto meno contenuto della versione salvata online (potrebbe mancare qualcosa).\n\nOK = salvo comunque e sostituisco la versione online (ne resta una copia in «Versioni precedenti»).\nAnnulla = non salvo e la versione online resta com’è.')){
         CL.pending = false; CL.busy = false; clSetStatus('sync'); clToast('Non ho salvato: la versione del cloud è rimasta intatta. Riapri il progetto dall’archivio.'); return; }
     }
-    try{ CL.ctx.ts = await dbUpdate(CL.ctx.id, d, clMeta(d), raw); }
+    const idP = CL.ctx.id, kP = clInvio(d); let tsP;
+    try{ tsP = await dbUpdate(idP, clFirma(d, kP), clMeta(d), raw); }
     catch(e){ if(e.message === 'stale'){ CL.busy = false; CL.pending = true; clSetStatus('sync'); clWhenIdle(() => clPush()); return; } throw e; }
+    if(!CL.ctx || CL.ctx.id !== idP){ CL.busy = false; return; }   // intanto è stato aperto un altro progetto
+    CL.ctx.ts = tsP; clInviato();
     // 16/11: se mentre salvavo è arrivata un'altra modifica, resta da salvare (prima veniva dichiarata «salvata» e, se non ne seguivano altre, non partiva più)
     if((CL._qseq || 0) !== seq0){
-      CL.ctx.upaths = (CL.ctx.upaths || []).filter(x => up0.indexOf(x) < 0); CL.ctx.upExtra = true; CL.ctx.dirty = true; CL.ctx.udirty = true; clSaveCtx(); clBaseSet(d);
+      CL.ctx.upaths = clSolo(d, clSnapshot());   // 26/12: prima si toglievano i campi già mandati, anche se la persona ci stava ancora scrivendo: la fine della frase spariva
+      CL.ctx.upExtra = true; CL.ctx.dirty = true; CL.ctx.udirty = true; clSaveCtx(); clBaseSet(d);
       CL.pending = true; clSetStatus('sync'); clAutoSnap(CL.ctx.id, d); CL.busy = false; clearTimeout(CL.timer); CL.timer = setTimeout(() => clPush(), 300); return;
     }
     CL._retry = 0;
-    CL.ctx.dirty = false; CL.ctx.udirty = false; CL.ctx.upExtra = false; CL.ctx.upaths = []; clSaveCtx(); clBaseSet(d); CL.pending = false; clSetStatus('ok');
+    CL.ctx.dirty = false; CL.ctx.udirty = false; CL.ctx.upExtra = false; CL.ctx.upaths = []; delete CL.ctx.upT; clSaveCtx(); clBaseSet(d); CL.pending = false; clSetStatus('ok');
     clAutoSnap(CL.ctx.id, d);
   }catch(e){ clSetStatus('off'); CL.pending = true; clRetrySoon(); if(CL.ctx && CL.ctx.ruolo) clRoleCheck(); }
   CL.busy = false;
 }
+// 26/12: prima di uscire o di cambiare progetto si insiste finché non resta niente in sospeso (prima bastava una parola scritta durante l'unione per leggere «modifiche non salvate» senza motivo)
+async function clSvuota(){ for(let i = 0; i < 5 && CL.ctx && (CL.pending || CL.ctx.dirty); i++){ const s0 = CL.status; try{ await clPush(true); }catch(e){} if(CL.status === 'off' && (s0 === 'off' || i > 0)) break; } }
 // 17/11: dopo un errore (rete o server) il salvataggio riprova da solo, con pause sempre più lunghe; prima restava in attesa fino alla modifica successiva
 function clRetrySoon(){
   CL._retry = Math.min((CL._retry || 0) + 1, 6); clearTimeout(CL.timer);
@@ -18360,7 +18604,7 @@ async function clCheckRemoteNewer(){
   try{
     const ts = await dbTs(CL.ctx.id);
     if(ts === null){ CL.ctx = null; clSaveCtx(); clSetStatus(''); return; } // progetto eliminato altrove
-    if(ts > CL.ctx.ts){ if(CL.ctx.dirty){ if(clBaseGet()) clRemoteChanged(ts); else clShow('conflict'); } else clOpenProject(CL.ctx.id); }
+    if(ts > CL.ctx.ts){ if(CL.ctx.dirty){ if(clBaseGet()) clRemoteChanged(ts); else clShow('conflict'); } else if(clBaseGet()) clRemoteChanged(ts); else clOpenProject(CL.ctx.id); }   // 26/12: prima la pagina si ricaricava da sola e cancellava le prime parole
   }catch(e){}
 }
 
@@ -18393,7 +18637,11 @@ function nacStrip(){
 }
 // ── Aggiornamento automatico: controlla se è uscita una versione nuova ──
 function updSafe(){ try{ const a=document.activeElement; return !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && !window._pjBusy && !window._dlBusy && !window.BRO && !document.getElementById('rv-doc'); }catch(e){ return true; } }
-function updNow(){ try{ clearTimeout(_saveTimer); saveData(true); }catch(e){} setTimeout(appReload, 700); }
+async function updNow(){
+  if(window._updVa) return; window._updVa = true; try{ clearTimeout(_saveTimer); saveData(true); }catch(e){}
+  try{ if(CL.user && CL.ctx && !window.BRO && (CL.pending || CL.ctx.dirty)) await Promise.race([clSvuota(), new Promise(r => setTimeout(r, 4000))]); }catch(e){}
+  if(window._lsMem && window._lsMem[LSK] && CL.pending && !confirm('Le ultime modifiche non sono ancora nel cloud e in questo browser non c’è più spazio per tenerle. Aggiornando adesso andrebbero perse. Aggiornare comunque?')){ window._updVa = false; return; }
+  window._restaSi = true; setTimeout(appReload, 300); }
 async function updCheck(){
   try{
     if(APP_BUILD==='dev' || window._updFound || !navigator.onLine) return;
@@ -20475,7 +20723,7 @@ function cduFormHTML(o){
   let h = '';
   // numeri: dalla programmazione, oppure a mano
   h += `<fieldset class="gi-carta"><legend><b>Chi siamo oggi</b></legend>`;
-  if(pre && pre.num){ const x = pre.num; h += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla vostra programmazione</span><div>${x.tot ? `<b>${x.tot}</b> tra ragazzi e ragazze` : 'Totale non indicato'}${x.m || x.f ? ` (${x.m || 0} maschi, ${x.f || 0} femmine)` : ''}${(x.ann || []).some(v => v) ? `. Per anno: ${(x.ann || []).map((v, i) => (i + 1) + '° ' + (v || 0)).join(', ')}` : ''}.${pre.staff && pre.staff.n ? ` Staff: <b>${pre.staff.n}</b> ${pre.staff.n === 1 ? 'persona' : 'persone'}${pre.staff.ruoli && pre.staff.ruoli.length ? ' (' + E(pre.staff.ruoli.join(', ')) + ')' : ''}.` : ''}</div></div>`; }
+  if(pre && pre.num){ const x = pre.num; h += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla vostra programmazione</span><div>${x.tot ? `<b>${x.tot}</b> tra ragazzi e ragazze` : 'Totale non indicato'}${numMFTxt(x) ? ` (${numMFTxt(x)})` : ''}${(x.ann || []).some(v => v) ? `. Per anno: ${cduAnnTxt(x.ann)}` : ''}.${pre.staff && pre.staff.n ? ` Staff: <b>${pre.staff.n}</b> ${pre.staff.n === 1 ? 'persona' : 'persone'}${pre.staff.ruoli && pre.staff.ruoli.length ? ' (' + E(pre.staff.ruoli.join(', ')) + ')' : ''}.` : ''}</div></div>`; }
   else h += `<div><label class="sh-lb" for="${px}-n-nome">Nome dell’Unità</label><input class="sh-in" id="${px}-n-nome" maxlength="80" value="${E((st.n || {}).nome || '')}" oninput="${fn}('n','nome',this.value)"${dis}></div><div class="sh-g2">${num('tot', 'Quanti ragazzi e ragazze')}${num('staff', 'Quante persone di staff')}</div><div class="sh-g2">${num('m', 'di cui maschi')}${num('f', 'di cui femmine')}</div>`;
   h += `</fieldset>`;
   // le cinque Minime Entità, con le stesse righe del PP del Capo Gruppo
@@ -20493,7 +20741,7 @@ function cduFormHTML(o){
         if(pe && x.k === 'fi'){ const f = pre.form, c = f.c || {};
           b += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla tabella del vostro staff (sola lettura, solo conteggi)</span><div class="cdu-ed"><i>Formazione dello staff</i><div class="gi-tx">${f.dic} ${f.dic === 1 ? 'persona' : 'persone'} su ${f.tot} ${f.dic === 1 ? 'ha indicato' : 'hanno indicato'} la formazione: FOR.IN ${c.for_in || 0}, FOR.M ${c.for_m || 0}, FOR.A ${c.for_a || 0}, FOR.G ${c.for_g || 0}${f.dic < f.tot ? '. Dato incompleto: mancano ' + (f.tot - f.dic) + ' ' + (f.tot - f.dic === 1 ? 'persona' : 'persone') : ''}.</div></div></div>`; }
         if(pe && x.k === 'sc'){ const n = pre.num, stt = numRifStato(n.tot, br), rf = NUM_RIF[br];
-          b += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla vostra programmazione (sola lettura)</span><div class="cdu-ed"><i>Quanti siete</i><div class="gi-tx"><b>${n.tot}</b> tra ragazzi e ragazze${rf ? ' · ' + (stt === 'dentro' ? 'nell’intervallo ' + rf.min + '-' + rf.max + ' del Regolamento (' + rf.art + ')' : stt === 'sotto' ? 'sotto il minimo di ' + rf.min + ' del Regolamento (' + rf.art + '): ammesso per un breve periodo, con un progetto' : 'sopra il massimo di ' + rf.max + ' del Regolamento (' + rf.art + '): ammesso per un breve periodo, con un progetto') : ''}${n.m || n.f ? '. ' + numMFTxt(n) : ''}${(n.ann || []).some(v => v) ? '. Per anno: ' + n.ann.map((v, i) => (i + 1) + '° ' + v).join(', ') : ''}${n.patt ? '. ' + n.patt + (n.patt === 1 ? ' pattuglia' : ' pattuglie') : ''}.</div></div></div>`; }
+          b += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dalla vostra programmazione (sola lettura)</span><div class="cdu-ed"><i>Quanti siete</i><div class="gi-tx"><b>${n.tot}</b> tra ragazzi e ragazze${rf ? ' · ' + (stt === 'dentro' ? 'nell’intervallo ' + rf.min + '-' + rf.max + ' del Regolamento (' + rf.art + ')' : stt === 'sotto' ? 'sotto il minimo di ' + rf.min + ' del Regolamento (' + rf.art + '): ammesso per un breve periodo, con un progetto' : 'sopra il massimo di ' + rf.max + ' del Regolamento (' + rf.art + '): ammesso per un breve periodo, con un progetto') : ''}${numMFTxt(n) ? '. ' + numMFTxt(n) : ''}${(n.ann || []).some(v => v) ? '. Per anno: ' + cduAnnTxt(n.ann) : ''}${n.patt ? '. ' + n.patt + (n.patt === 1 ? ' pattuglia' : ' pattuglie') : ''}.</div></div></div>`; }
         if(pe && x.k === 'ti'){ const u = pre.q.usc, pl = (n, a, b2) => n + ' ' + (n === 1 ? a : b2);
           b += `<div class="cdu-pre"><span class="sh-hint" style="margin:0">Dal vostro calendario (sola lettura, solo conteggi)</span><div class="cdu-ed"><i>Uscite e riunioni</i><div class="gi-tx">${pl(u.sede, 'riunione', 'riunioni')}, ${pl(u.giorno, 'uscita in giornata', 'uscite in giornata')}, ${pl(u.bivacco, 'bivacco', 'bivacchi')}, ${pl(u.campo, 'campo', 'campi')}.</div></div></div>`; }
         if(pe && x.k === 'sg'){ const c = pre.q.per.cl.costruita, nn = c[0] + c[1] + c[2];
@@ -20527,9 +20775,12 @@ function cduApplica(st, kind, k, v){
 }
 // il contenuto consegnato all’Ascolto: numeri e parte educativa (letti dalla programmazione o scritti a mano) più le risposte dei blocchi
 // I dati che l'app già conosce (numeri, staff, formazione, tabella delle osservazioni, priorità) non si scrivono a mano: si ricavano dalla programmazione e restano sempre aggiornati (cduSyncRun)
+const cduNumV = v => { const x = parseInt(v, 10); return Number.isFinite(x) ? x : null; };
+const cduAnnTxt = a => (a || []).map((v, i) => (i + 1) + '° ' + (v == null ? 'non indicato' : v)).join(', ');
+window.cduAnnTxt = cduAnnTxt;
 function cduDerivati(pre){
   if(!pre) return null; const d = {};
-  if(pre.num) d.n = {tot:pre.num.tot || 0, m:pre.num.m || 0, f:pre.num.f || 0, ann:(pre.num.ann || []).map(x => parseInt(x, 10) || 0), staff:(pre.staff && pre.staff.n) || 0, ruoli:(pre.staff && pre.staff.ruoli) || []};
+  if(pre.num) d.n = {v:2, tot:pre.num.tot || 0, m:cduNumV(pre.num.m), f:cduNumV(pre.num.f), ann:(pre.num.ann || []).map(cduNumV), staff:(pre.staff && pre.staff.n) || 0, ruoli:(pre.staff && pre.staff.ruoli) || []};
   if(pre.num && pre.num.patt) d.n.patt = pre.num.patt;
   d.edu = (pre.edu || []).map(x => ({amb:x.amb, id:x.id || '', pri:x.pri, nec:String(x.nec || '').slice(0, 400), ob:(x.ob || []).slice(0, 4).map(t => String(t).slice(0, 300))}));
   d.oss = {}; ['pp', 'pc', 'ps'].forEach(k => { const x = pre.oss && pre.oss[k]; if(x && (String(x.p || '').trim() || String(x.n || '').trim())) d.oss[k] = {p:String(x.p || '').slice(0, 1200), n:String(x.n || '').slice(0, 1200)}; });
@@ -20555,7 +20806,10 @@ function cduApplicaDer(o, d){
 // può nominare ragazzi e ragazze: resta com'era alla consegna e cambia soltanto quando la persona preme «Consegna».
 // 24/12: qui non si conserva e non si ripristina MAI un testo. Il 23/12 una copia delle necessità serviva a rimetterle e riportava al Gruppo nomi già cancellati.
 function cduVivi(d, nome){ if(!d) return null; let q = d.q || null; if(q && q.st){ q = Object.assign({}, q, {st:Object.assign({}, q.st)}); delete q.st.prof; delete q.st.disp; }
-  return {n:d.n || null, form:d.form || null, q, unita:String(nome || '').slice(0, 80)}; }
+  // 26/12: un ruolo scritto a mano («Altro…») è un testo: dopo la consegna parte da solo soltanto come «altro ruolo»
+  const n = d.n ? Object.assign({}, d.n, {ruoli:(d.n.ruoli || []).map(x => cduRuoloNoto(x) ? x : 'altro ruolo')}) : null;
+  return {n, form:d.form || null, q, unita:String(nome || '').slice(0, 80)}; }
+function cduRuoloNoto(x){ try{ const q = String(x || '').trim().toLowerCase(); return staffRuoli().some(o => String(o).trim().toLowerCase() === q); }catch(e){ return /^(cu|vcu|cc|vcc|sis|aif)$/i.test(x); } }
 const cduStT = q => { const s = (q && q.st) || {}, o = L => (L || []).map(x => typeof x === 'string' ? x.trim() : JSON.stringify(x)).sort(); return [o(s.prof), o(s.disp)]; };
 function cduTestiSig(d){ return d ? 'v3:' + JSON.stringify([d.oss, d.edu.map(x => [x.pri, x.nec, x.ob]), d.appPdg || '', cduStT(d.q)]) : ''; }
 function cduHaTesti(d){ return !!d && (Object.keys(d.oss || {}).length > 0 || d.edu.some(x => x.nec) || !!d.appPdg || cduStT(d.q).some(a => a.length)); }
@@ -20568,6 +20822,8 @@ function cduTestiDi(o){ o = o || {}; const T = v => String(v == null ? '' : v).t
 function cduApplicaVivi(o, d, nome){
   const v = cduVivi(d, nome); if(!v) return o; const st0 = (o.q && o.q.st) || {};
   if(v.q && v.q.st){ if(st0.prof) v.q.st.prof = st0.prof; if(st0.disp) v.q.st.disp = st0.disp; } else if(st0.prof || st0.disp){ v.q = Object.assign({}, v.q || {v:1}, {st:Object.assign({}, st0)}); }
+  if(v.n){ const gia = ((o.n || {}).ruoli || []).filter(x => !cduRuoloNoto(x) && x !== 'altro ruolo'), ora = ((d.n || {}).ruoli || []).filter(x => !cduRuoloNoto(x)).filter(x => { const i = gia.indexOf(x); if(i < 0) return false; gia.splice(i, 1); return true; });   // quelli già consegnati a mano restano leggibili
+    v.n.ruoli = v.n.ruoli.map(x => x === 'altro ruolo' && ora.length ? ora.shift() : x); }
   if(v.unita) o.unita = v.unita; if(v.n) o.n = v.n; if(v.form) o.form = v.form; else delete o.form; if(v.q) o.q = v.q; else delete o.q;
   return o;
 }
@@ -20576,7 +20832,7 @@ function cduPayload(st, pre, nome){
   const r = {}; Object.keys(st.r || {}).forEach(k => { if(!CDU_RK.has(k)) return; const x = st.r[k] || {}, p = String(x.p || '').trim(), n = String(x.n || '').trim(); if(p || n) r[k] = {p:String(x.p || '').slice(0, 1200), n:String(x.n || '').slice(0, 1200)}; });
   const o = {v:2, unita:String(nome || ((st.n || {}).nome) || '').slice(0, 80), b:Object.assign({}, st.b || {}), s:Object.assign({}, st.s || {}), r};
   if(pre && pre.num){ /* i numeri arrivano dai dati derivati */ }
-  else { const n = st.n || {}; o.n = {tot:parseInt(n.tot, 10) || 0, m:parseInt(n.m, 10) || 0, f:parseInt(n.f, 10) || 0, ann:[], staff:parseInt(n.staff, 10) || 0, ruoli:[]}; }
+  else { const n = st.n || {}; o.n = {v:2, tot:parseInt(n.tot, 10) || 0, m:cduNumV(n.m), f:cduNumV(n.f), ann:[], staff:parseInt(n.staff, 10) || 0, ruoli:[]}; }
   // 27/11: la Carta si consegna solo dalla programmazione dell’Unità (la regola è anche nel database: fonte 'pee')
   if(pre) cduApplicaDer(o, cduDerivati(pre)); else o.fonte = 'libera';
   return o;
@@ -20650,7 +20906,7 @@ const NUM_CAR = [['costruita', 'I ragazzi e le ragazze co-costruiscono'], ['nuov
 const numN = v => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v);
 const numSum = a => { const x = a.filter(v => v != null); return x.length ? x.reduce((t, v) => t + v, 0) : null; };
 const numAvg1 = a => a.length ? Math.round(a.reduce((t, v) => t + v, 0) / a.length * 10) / 10 : null;
-const numAnnN = (d, i) => { const a = (d.n || {}).ann; return Array.isArray(a) && a.some(v => Number(v) > 0) ? (Number(a[i]) || 0) : null; };
+const numAnnN = (d, i) => { const a = (d.n || {}).ann; return Array.isArray(a) && a.some(v => Number(v) > 0) && a[i] !== null ? (Number(a[i]) || 0) : null; };
 const numLiv = (d, a) => { const L = (d.q || {}).liv; if(!L) return null; const x = Object.keys(L).filter(k => k[0] === a).map(k => Number(L[k])).filter(v => v > 0); return x.length ? numAvg1(x) : null; };
 const numCl = (d, k, i) => { const c = (((d.q || {}).per || {}).cl || {})[k]; return Array.isArray(c) ? Number(c[i]) || 0 : null; };
 const numRuoli = (d, re) => { const r = (d.n || {}).ruoli; return Array.isArray(r) ? r.filter(x => re.test(String(x))).length : null; };
@@ -25387,7 +25643,7 @@ function cgCduItems(r){
   C.forEach(c => { const d = c.data || {}, b = d.b || {}, u = String(d.unita || c.autore_nome || 'Unità').trim() || 'Unità', br = c.autore_branca || '', sem = d.s || {}, x = (d.r && d.r[r]) || {};
     const sm = SE[sem[r]] && (window.CDU_RK && window.CDU_RK.has(r)) ? sem[r] : '';
     if(T(x.p) || T(x.n) || sm) out.push({u, br, k:'r', lab:x.src === 'pee' ? 'Dalla programmazione' : '', p:T(x.p), n:T(x.n), sm, sem:sm ? SE[sm][1] : ''});
-    if(r === 'ce' && d.n && Number(d.n.tot) > 0) out.push({u, br, k:'num', lab:'Numeri', t:Number(d.n.tot) + ' tra ragazzi e ragazze' + (Number(d.n.m) || Number(d.n.f) ? ' (' + window.numMFTxt(d.n) + ')' : ''), sem:''});
+    if(r === 'ce' && d.n && Number(d.n.tot) > 0) out.push({u, br, k:'num', lab:'Numeri', t:Number(d.n.tot) + ' tra ragazzi e ragazze' + (window.numMFTxt(d.n) ? ' (' + window.numMFTxt(d.n) + ')' : ''), sem:''});
     if(r === 'sa' && d.n && Number(d.n.staff) > 0) out.push({u, br, k:'num', lab:'Numeri', t:Number(d.n.staff) + (Number(d.n.staff) === 1 ? ' persona' : ' persone') + ' di staff', sem:''});
     (CG_CDU_RIGHE[r] || []).forEach(k => { let t = T(b[k]); if(!t) return;
       if(k === 'b1' && d.n && Number(d.n.tot) > 0) t = (Number(d.n.tot) + ' tra ragazzi e ragazze' + (d.n.staff ? ', ' + d.n.staff + ' di staff' : '') + '. ') + t;
@@ -25436,7 +25692,7 @@ window.cgCduPortaEdu = function(id){
 };
 // Passaggi di Branca e RIS: contati dai numeri per anno che le Unità scrivono nella loro programmazione (4 annate Branco e Reparto, 3 Compagnia).
 // «Passano» = ultimo anno di Branco/Reparto; «RIS» = rover del terzo anno (Percorso «Rover Servizio in unità»: strumento per il singolo, non obbligatorio).
-function cgNumAnn(c, i){ const n = (c.data || {}).n || {}, a = Array.isArray(n.ann) ? n.ann : []; if(!a.length || !a.some(v => Number(v) > 0)) return null; return Number(a[i]) || 0; }
+function cgNumAnn(c, i){ const n = (c.data || {}).n || {}, a = Array.isArray(n.ann) ? n.ann : []; if(!a.length || !a.some(v => Number(v) > 0) || a[i] === null) return null; return Number(a[i]) || 0; }   // 26/12: «non indicato» non è zero
 function cgPassaggiHTML(){
   const ord = {L:0, E:1, R:2}, chip = window.cduChip || (() => '');
   const C = CGCDU.carte.filter(c => (c.autore_branca === 'L' || c.autore_branca === 'E') && cgNumAnn(c, 3) != null).slice().sort((a, b) => ord[a.autore_branca] - ord[b.autore_branca] || String((a.data || {}).unita || '').localeCompare(String((b.data || {}).unita || ''), 'it'));
@@ -25479,10 +25735,12 @@ window.cgNumPorta = function(r, f){
   // Se da questo stesso Ascolto si era già portato, il blocco si aggiorna invece di raddoppiare (anche se nel frattempo l'Ascolto si è chiuso).
   // 24/12: si tolgono solo le righe scritte dall'app, riconosciute una per una (portaR): ciò che la persona ha scritto o ritoccato resta sempre, ovunque si trovi
   const et = window.giEtichetta && CGCDU.g ? window.giEtichetta(CGCDU.g, CGCDU.giriL || []) : 'Ascolto', c0 = cg2(), mk = r + '|' + f + '|' + et; if(!c0.portaR || typeof c0.portaR !== 'object') c0.portaR = {};
-  const R0 = cur.split('\n'), i0 = R0.findIndex(t => t.startsWith('Dati dal Gruppo (' + et + ',') && /\):$/.test(t)), note = Array.isArray(c0.portaR[mk]) ? c0.portaR[mk] : null, LB = NUM_IND_LAB().concat(cgNumRows(r).map(x => x.lab));
-  const V = '[−-]?\\d[\\d.,]*%?', solo = new RegExp('^(' + V + '( \\(.*\\))?|[^,:]+ ' + V + '(, [^,:]+ ' + V + ')*)$');   // blocchi portati prima di oggi: vale come riga dell'app solo «etichetta: numeri»
-  const mia = t => note ? note.includes(t) : LB.some(l => t.startsWith('· ' + l + ': ') && solo.test(t.slice(l.length + 4).split('; rispetto all’Ascolto')[0]));
-  if(i0 >= 0){ let i1 = R0.findIndex((t, i) => i > i0 && /^Dati dal Gruppo \(.*\):$/.test(t)); if(i1 < 0) i1 = R0.length;
+  const R0 = cur.split('\n'), i0 = R0.reduce((u, t, i) => t.startsWith('Dati dal Gruppo (' + et + ',') && /\):$/.test(t) ? i : u, -1), note = Array.isArray(c0.portaR[mk]) ? c0.portaR[mk] : null;
+  const mia = t => note.includes(t);
+  if(i0 >= 0 && !note){   // 26/12: blocco portato con una versione di prima: non si sa quali numeri la persona abbia corretto, quindi non si tocca
+    if(!confirm('Qui ci sono già i dati di questo Ascolto, portati qualche tempo fa. Non so se hai corretto qualcosa a mano, quindi li lascio come sono.\n\nAggiungo sotto quelli di oggi. Poi togli tu ciò che non serve.')) return;
+    a[r][f] = cur.replace(/\s+$/, '') + '\n' + tx; }
+  else if(i0 >= 0){ let i1 = R0.findIndex((t, i) => i > i0 && /^Dati dal Gruppo \(.*\):$/.test(t)); if(i1 < 0) i1 = R0.length;
     if(!confirm('Qui ci sono già i dati di questo Ascolto. Li sostituisco con quelli di oggi?\n\nCambio solo le righe che ha scritto l’app. Quelle che hai scritto o ritoccato tu restano.')) return;
     R0.splice(i0, i1 - i0, ...tx.split('\n'), ...R0.slice(i0 + 1, i1).filter(t => !mia(t))); a[r][f] = R0.join('\n'); }
   else a[r][f] = (cur.replace(/\s+$/, '') ? cur.replace(/\s+$/, '') + '\n' : '') + tx;
@@ -27874,7 +28132,7 @@ const CDU_AMB = {P:'Personale', C:'Comunitario', S:'Spirituale'};
 const cduNumO = v => { const x = parseInt(v, 10); return Number.isFinite(x) ? x : null; };   // 24/12: un campo vuoto resta «non indicato» (null), uno zero scritto resta zero
 function cduPre(){
   const pp = scheda.pp || {}; const nA = FASCIA === 'R' ? 3 : 4;
-  const num = {v:2, tot:parseInt(pp.numTot, 10) || 0, m:cduNumO(pp.numM), f:cduNumO(pp.numF), ann:(pp.numAnn || []).slice(0, nA).map(v => parseInt(v, 10) || 0), patt:FASCIA === 'E' ? (parseInt(pp.numPatt, 10) || 0) : 0};
+  const num = {v:2, tot:parseInt(pp.numTot, 10) || 0, m:cduNumO(pp.numM), f:cduNumO(pp.numF), ann:Array.from((pp.numAnn || []).slice(0, nA)).map(cduNumO), patt:FASCIA === 'E' ? (parseInt(pp.numPatt, 10) || 0) : 0};
   if(!num.tot) num.tot = num.m + num.f;
   const hasNum = !!(num.tot || num.patt || num.ann.some(v => v));
   let staff = {n:0, ruoli:[]}; try{ const t = (staffTab() || []).filter(r => String(r.nome || '').trim()); staff = {n:t.length, ruoli:t.map(r => String(r.ruolo || '').trim()).filter(Boolean)}; }catch(e){}
@@ -27936,8 +28194,8 @@ function cduArrivaHTML(pre){
   const R = [
     ['Quanti siete', num && num.tot ? num.tot + ' tra ragazzi e ragazze' : '', 'La mia unità'],
     ...(FASCIA === 'E' ? [['Pattuglie o equipaggi', num && num.patt ? num.patt + (num.patt === 1 ? ' pattuglia' : ' pattuglie') : '', 'La mia unità']] : []),
-    ['Maschi e femmine', num && (num.m || num.f) ? window.numMFTxt(num) : '', 'La mia unità'],
-    ['Quanti per anno', num && (num.ann || []).some(v => v) ? num.ann.map((v, i) => (i + 1) + '° ' + v).join(', ') : '', 'La mia unità'],
+    ['Maschi e femmine', num ? window.numMFTxt(num) : '', 'La mia unità'],
+    ['Quanti per anno', num && (num.ann || []).some(v => v) ? window.cduAnnTxt(num.ann) : '', 'La mia unità'],
     ['Persone dello staff e ruoli', stf.n ? stf.n + (stf.n === 1 ? ' persona' : ' persone') + (stf.ruoli.length ? ', ruoli: ' + stf.ruoli.join(', ') : '') : '', 'Il mio staff'],
     ['Età dello staff (solo quante persone per fascia)', etaN ? etaN + ' di ' + st.n + ' con l’età indicata' : '', 'Il mio staff'],
     ['Professioni e disponibilità dello staff (testi, senza nomi)', st && (st.prof.length || st.disp.length) ? st.prof.length + ' professioni, ' + st.disp.length + ' disponibilità' : '', 'Il mio staff'],
@@ -28040,13 +28298,14 @@ window.cduDeliver = async function(){
   try{
     clearTimeout(SH._cduSyT); const pre = cduPre(), der = cduDerivati(pre), nome = cduUnitaNome(), t0 = Date.now(), k = t0.toString(36) + Math.random().toString(36).slice(2, 8);   // t0: ciò che si corregge mentre la Carta è in viaggio risulta «cambiato dopo»
     const dati = Object.assign(cduPayload(c, pre, nome), {k}), cons = {gid:it.g.id, pid:it.p.id, g:it.g.n, ga:(window.giAnnoG ? window.giAnnoG(it.g) : ''), t:it.p.titolo || '', il:isoOggi(), ts:t0, uid:(CL.user && CL.user.id) || '', dn:clMyName() || '', sig:JSON.stringify(cduVivi(der, nome)), tx:cduTestiSig(der)};
+    const miei = SH._cduKs || (SH._cduKs = new Set()); if(c.att && c.att.k) miei.add(c.att.k); if(c.cons && c.cons.k) miei.add(c.cons.k); cons.k = k;
     SH._cduK = k; c.att = {k, cons}; scheda.cdu = c; saveData(true);
-    const via = PIANI.contributoConsegna(it.g.id, dati, () => SH._cduK === k);
+    const via = PIANI.contributoConsegna(it.g.id, dati, () => SH._cduK === k, new Set(miei)); miei.add(k);
     via.then(() => { if(SH._cduK !== k && cduAdotta(k)){ showToast('La Carta di Unità è arrivata al Gruppo.'); if(SH.ppv === 'cdu') shCdU(); } }, () => {});   // risposta arrivata quando non la si aspettava più
     try{ await cduEntro(via, 25000); }catch(e){ SH._cduK = ''; if(e && e.code !== 'cdu_rete' && scheda.cdu && scheda.cdu.att && scheda.cdu.att.k === k){ delete scheda.cdu.att; saveData(true); } throw e; }
     SH._cduK = ''; if(!cduAdotta(k)) return;
     showToast('Carta di Unità consegnata.'); if(SH.ppv === 'cdu') shCdU();
-  }catch(e){ if(b) b.disabled = false; showToast(e && e.code === 'cdu_rete' ? e.message : typeof pianoErr === 'function' ? pianoErr(e) : clErr(e)); }
+  }catch(e){ if(b) b.disabled = false; if(e && e.code === 'cdu_dopo'){ if(SH.ppv === 'cdu') shCdU(); clConfBar('Al Gruppo c’è già una consegna più nuova', 'Mentre questa era in viaggio ne è arrivata un’altra, fatta da un altro tuo dispositivo. Non l’ho sostituita. Rileggi la Carta: se il testo giusto è quello che vedi qui, consegnala di nuovo.'); return; } showToast(e && e.code === 'cdu_rete' ? e.message : typeof pianoErr === 'function' ? pianoErr(e) : clErr(e)); }
 };
 
 // ── Registro delle spese: spese libere e voci recuperate dalle attività, con importo effettivo, giustificativo e report ──
@@ -28660,7 +28919,7 @@ const PPB_PP_SKIP = ['nome','tutor','iban','ibanInt','_auto'];   // dati propri 
 const PPB_SC = ['osservazione','priorita','percorsiExtra','idrComp','valCompl','idrRaggiunto','riobs','griglia','sez3Pri','priPark','idrMod','_userEditedA'];
 const PPB_TOP = ['obs','pris','vals'];
 const PPB_LAB = [[/^pp\./,'contesto e occasioni di osservazione'],[/^(obs|s\.osservazione|s\.griglia|s\.riobs|s\._userEditedA)$/,'osservazione dei percorsi'],[/^(pris|s\.priorita|s\.sez3Pri|s\.priPark)$/,'priorità e obiettivi'],[/^(s\.idrMod|s\.idrComp|s\.idrRaggiunto)$/,'indicatori'],[/^s\.percorsiExtra$/,'percorsi e attività'],[/^(vals|s\.valCompl)$/,'valutazione']];
-function ppbEmpty(v){ if(v == null || v === '' || v === false || v === 0 || v === 'n') return true; if(Array.isArray(v)) return v.every(ppbEmpty); if(typeof v === 'object') return Object.keys(v).every(k => ppbEmpty(v[k])); return false; }
+function ppbEmpty(v){ if(v == null || v === '' || v === false || v === 0 || v === 'n') return true; if(Array.isArray(v)) return v.every(ppbEmpty); if(typeof v === 'object') return Object.keys(v).every(k => k === '_r' || ppbEmpty(v[k])); return false; }
 function ppbCanon(v){ if(ppbEmpty(v)) return null; if(Array.isArray(v)) return v.map(ppbCanon); if(v && typeof v === 'object'){ const o = {}; Object.keys(v).sort().forEach(k => { const c = ppbCanon(v[k]); if(c !== null) o[k] = c; }); return o; } return v; }
 function ppbHash(v){ const t = JSON.stringify(ppbCanon(v)) || 'null'; let h = 5381; for(let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + ':' + t.length; }
 function ppbBlocks(a, b){
@@ -28824,7 +29083,7 @@ window.shPrev = async function(mode){
   L.forEach((x, i) => { if(!((x.data.scheda || {}).ciclo || {}).nome) x.ci.nome = L.length > 1 ? 'Ciclo ' + (i + 1) : ''; });
   const last = L[L.length - 1]; const pd = last.data; SH._prevData = pd;
   const ppo = Object.assign({}, (pd.scheda || {}).pp || {}, {__un:pd.UNIT_NAME || ''}), cur = Object.assign({}, scheda.pp || {}, {__un:UNIT_NAME || ''});
-  const meMail = String((CL.user && CL.user.email) || '').trim().toLowerCase(); const has = (x, v) => x === 'staffTab' ? (Array.isArray(v) && v.some(r => r && String(r.mail || '').trim().toLowerCase() !== meMail && Object.keys(r).some(q => q !== 'ruolo' && !ppbEmpty(r[q])))) : !ppbEmpty(v);
+  const meMail = String((CL.user && CL.user.email) || '').trim().toLowerCase(); const has = (x, v) => x === 'staffTab' ? (Array.isArray(v) && v.some(r => r && String(r.mail || '').trim().toLowerCase() !== meMail && Object.keys(r).some(q => q !== 'ruolo' && q !== '_r' && !ppbEmpty(r[q])))) : !ppbEmpty(v);
   const rowsH = PREV_V.map(([k, t, keys]) => {
     const av = keys.some(x => has(x, ppo[x])); if(!av) return '';
     const mine = keys.some(x => has(x, cur[x]) && !(k === 'chi' && String(cur[x] || '') === String((SH.prof || {})[x] || '')));
@@ -28861,7 +29120,7 @@ window.shPrevApply = function(){
   const pd = SH._prevData; if(!pd) return; const ppo = Object.assign({}, (pd.scheda || {}).pp || {}, {__un:pd.UNIT_NAME || ''});
   const chosen = [...document.querySelectorAll('.sh-pvc:checked')].map(i => i.value); if(!chosen.length){ showToast('Nessuna voce scelta'); return; }
   scheda.pp = scheda.pp || {};
-  PREV_V.filter(v => chosen.indexOf(v[0]) >= 0).forEach(([k, t, keys]) => keys.forEach(x => { if(x === '__un'){ if(String(pd.UNIT_NAME || '').trim()){ UNIT_NAME = String(pd.UNIT_NAME).slice(0, 60); try{ refreshUnitName(); }catch(e){} } return; } if(!ppbEmpty(ppo[x]) && (x !== 'staffTab' || ppo[x].some(r => r && Object.keys(r).some(q => q !== 'ruolo' && !ppbEmpty(r[q]))))) scheda.pp[x] = JSON.parse(JSON.stringify(ppo[x])); }));
+  PREV_V.filter(v => chosen.indexOf(v[0]) >= 0).forEach(([k, t, keys]) => keys.forEach(x => { if(x === '__un'){ if(String(pd.UNIT_NAME || '').trim()){ UNIT_NAME = String(pd.UNIT_NAME).slice(0, 60); try{ refreshUnitName(); }catch(e){} } return; } if(!ppbEmpty(ppo[x]) && (x !== 'staffTab' || ppo[x].some(r => r && Object.keys(r).some(q => q !== 'ruolo' && q !== '_r' && !ppbEmpty(r[q]))))) scheda.pp[x] = JSON.parse(JSON.stringify(ppo[x])); }));
   scheda.prevDone = true;
   try{ saveData(true); }catch(e){}
   modalClose(); showToast('Ho ripreso ' + chosen.length + (chosen.length === 1 ? ' voce' : ' voci') + ' dall’anno scorso');

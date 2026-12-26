@@ -85,7 +85,9 @@ console.log('── 5 · dopo aver liberato spazio, il salvataggio torna normale
   ok(!!(await warn(S)), 'prima: avviso');
   await S.ev(() => { Object.keys(localStorage).filter(k => k.startsWith('zz_')).forEach(k => localStorage.removeItem(k)); });
   await S.ev(() => { obs.P3 = 2; ossTouch(); }); await sleep(800);
-  ok(await S.ev(() => /Salvato/.test((document.getElementById('save-ind') || {}).innerText || '')), 'torna «Salvato»');
+  // dal 26/12 «Salvato» compare solo quando il lavoro è nel cloud: si aspetta la scritta e, in quell'istante, il dato deve essere già arrivato
+  let sal = false, inCloud = false; for(let i = 0; i < 40 && !sal; i++){ sal = await S.ev(() => /Salvato/.test((document.getElementById('save-ind') || {}).innerText || '')); if(sal) inCloud = (db.t.pee_archivi.find(x => x.id === 'an1').data.obs || {}).P3 === 2; else await sleep(300); }
+  ok(sal, 'torna «Salvato»'); ok(inCloud, 'e quando lo dice il lavoro è già nel cloud');
   ok(await S.ev(() => JSON.parse(localStorage.getItem(LSK)).obs.P3 === 2), 'la memoria del browser ha l’ultima versione');
   await S.P.context().close(); }
 await br.close(); process.exit(summary() ? 1 : 0);

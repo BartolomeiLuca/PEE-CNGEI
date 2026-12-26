@@ -24,8 +24,9 @@ const mkData = (tipo, extra = {}) => Object.assign({v:1, ts:1795095983242, obs:{
 const PPd = mkData('PP'), ANd = mkData('AN'); delete ANd.scheda.pp.ctxSez;   // il Progetto Personale ha una voce che la Programmazione non ha ancora: compare «Cosa porto?»
 const push = (id, tit, tipo, d) => db.t.pee_archivi.push({id, user_id:U.id, anno:2026, titolo:tit, meta:{mode:'giovani', fascia:'L', tipo, nome:'Branco Prova', anno_scout:'2026-27', vruolo:'cu', vbranca:'L'}, data:d, created_at:'2026-10-01T10:00:00Z', updated_at:'2026-11-19T10:00:00Z'});
 push('pp1', 'Progetto Personale 2026-27 · BRANCO PROVA', 'PP', PPd); push('an1', 'Programmazione Annuale 2026-27 · BRANCO PROVA PEE 26/27', 'AN', ANd);
-const staffOf = id => JSON.stringify(db.t.pee_archivi.find(r => r.id === id).data.scheda.pp.staffTab);
-const staff0 = JSON.stringify(staff);
+const ordina = v => Array.isArray(v) ? v.map(ordina) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ordina(v[k])])) : v;   // 26/12: il database riordina le chiavi, i dati devono restare gli stessi
+const staffOf = id => JSON.stringify(ordina(db.t.pee_archivi.find(r => r.id === id).data.scheda.pp.staffTab));
+const staff0 = JSON.stringify(ordina(staff));
 const newSession = async () => { const pa = await person(br, db, {ctx:dev0}); await loginAs(pa.page, base, U); await sleep(2000); return {pa, P:pa.page, ev:(f, a) => pa.page.evaluate(f, a)}; };
 const openRow = (S, id) => S.ev(id => { const b = [...document.querySelectorAll('button')].find(x => (x.getAttribute('onclick') || '').includes(id) && /Apri|Continua/.test(x.textContent)); if(b){ b.click(); return true; } return false; }, id);
 const ask = S => S.ev(() => !!document.querySelector('#g-modal.show .ppb-ask'));

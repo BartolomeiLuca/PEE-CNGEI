@@ -26,6 +26,8 @@ let seq = 1; const uuid = () => 'u' + (seq++).toString(16).padStart(6, '0') + '-
 let clock = Date.parse('2026-10-12T10:00:00Z');
 const now = () => new Date(clock += 1000).toISOString();
 
+// 26/12: come il database vero (jsonb): le chiavi tornano in un altro ordine, prima le più corte e poi in ordine alfabetico. L'app non deve accorgersene
+export const jsonb = v => Array.isArray(v) ? v.map(jsonb) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0)).map(k => [k, jsonb(v[k])])) : v;
 export class FakeDB {
   constructor(){ this.sqlPE = process.env.SQLPE === '1'; this.users = []; this.t = {pee_archivi:[], pee_membri:[], pee_versioni:[], pee_suggerimenti:[], pee_gruppi:[], pee_cambi_email:[], pee_archivio_nazionale:[], pee_profili:[], pee_giri:[], pee_giri_dest:[], pee_giri_rev:[], pee_giri_msg:[], pee_revisioni:[], pee_revisioni_punto:[], pee_piani:[], pee_piani_membri:[], pee_piani_versioni:[], pee_piani_giri:[], pee_piani_contributi:[], pee_piani_giri_persona:[], pee_piani_voci_anonime:[], pee_piani_giri_registro:[], pee_verbali:[], pee_staff_consensi:[]}; this.sql14 = false; this.ammessi = ['luca.bartolomei@cngei.it']; this.revAperto = false; this.pages = new Set(); this.mails = []; this.presence = {}; this.log = []; }
   revRuolo(uid, rid){ const v = this.t.pee_revisioni.find(x => x.id === rid); if(!v) return null; if(v.owner_id === uid) return 'titolare'; return this.t.pee_giri.some(g => g.archivio_id === v.archivio_id && this.giroRuolo(uid, g.id) === 'revisore') ? 'revisore' : null; }
@@ -241,6 +243,7 @@ export class FakeDB {
         if(q.table === 'pee_verbali' && this.sqlPresenti === false && 'presenti_mail' in v0) return this.err('PGRST204', "Could not find the 'presenti_mail' column of 'pee_verbali' in the schema cache");
         if(q.table === 'pee_verbali'){ Object.assign(r, {titolo:'', modalita:'presenza', luogo:'', partecipanti:'', odg:'', sintesi:'', decisioni:'', azioni:[], prossima:null, stato:'bozza', approvato_il:null, sez:false, updated_at:r.created_at}, v0, {id:r.id, created_at:r.created_at});
           const er = this.verbPrima(uid, r, null); if(er) return er; }
+        if(r.data && typeof r.data === 'object') r.data = jsonb(r.data);
         T.push(r); out.push(r); if(q.table === 'pee_giri') this.revAfterGiro(r); if(q.table === 'pee_giri_rev') this.revAfterNota(r, null); this.emit(q.table, 'INSERT', r);
         if(this.sqlPE){ if(q.table === 'pee_membri') this.peMemIns(r); if(q.table === 'pee_archivi') this.peArcIns(r); }
       }
@@ -288,8 +291,8 @@ export class FakeDB {
         if(q.table === 'pee_verbali'){ ok = r.owner_id === uid; if(ok){ const tmp = Object.assign({}, r, JSON.parse(JSON.stringify(q.vals))); const er = this.verbPrima(uid, tmp, r); if(er) return er; q.vals = tmp; } }
         if(!ok) continue;
         const old = Object.assign({}, r);
-        const changed = q.table === 'pee_archivi' && 'data' in q.vals && JSON.stringify(q.vals.data) !== JSON.stringify(r.data);
-        Object.assign(r, JSON.parse(JSON.stringify(q.vals)));
+        const changed = q.table === 'pee_archivi' && 'data' in q.vals && JSON.stringify(jsonb(q.vals.data)) !== JSON.stringify(jsonb(r.data));
+        Object.assign(r, JSON.parse(JSON.stringify(q.vals))); if('data' in q.vals && r.data && typeof r.data === 'object') r.data = jsonb(r.data);
         if(q.table === 'pee_giri_rev') this.revAfterNota(r, old);
         if(changed) r.updated_at = now();
         out.push(r); this.emit(q.table, 'UPDATE', r, old);

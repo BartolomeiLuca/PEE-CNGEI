@@ -6,6 +6,9 @@
   const call = async req => { const s = getS(); return await window.__sb(Object.assign({uid: s && s.user && s.user.id}, req)); };
   const cbs = [];
   const fire = (ev, s) => cbs.forEach(cb => { try{ cb(ev, s); }catch(e){ console.error(e); } });
+  // 25/12 collaudo: come supabase-js vero, l'uscita e l'ingresso si annunciano alle altre schede dello stesso browser (BroadcastChannel)
+  let _bc = null; try{ _bc = new BroadcastChannel('fake-sb-auth'); _bc.onmessage = e => fire(e.data.ev, e.data.s); }catch(e){}
+  const annuncia = (ev, s) => { try{ _bc && _bc.postMessage({ev, s}); }catch(e){} };
   window.__sbChannels = [];
   window.__sbEmit = function(msg){
     window.__sbChannels.forEach(ch => {
@@ -53,11 +56,11 @@
         if(m){ const r = await window.__sb({kind:'me', uid:m[1]}); if(r && r.user){ const s0 = {user:r.user, access_token:'t'}; setS(s0); history.replaceState(null, '', location.pathname); setTimeout(() => { fire('SIGNED_IN', s0); fire('PASSWORD_RECOVERY', s0); }, 0); return {data:{session:s0}}; } }
         const s = getS(); if(s){ const r = await call({kind:'me'}); if(r && r.user){ s.user = r.user; setS(s); return {data:{session:s}}; } setS(null); } return {data:{session:null}}; },
       onAuthStateChange(cb){ cbs.push(cb); return {data:{subscription:{unsubscribe(){}}}}; },
-      async signInWithPassword(c){ const r = await window.__sb({kind:'login', email:c.email, password:c.password}); if(r.error) return {data:{}, error:r.error}; const s = {user:r.user, access_token:'t'}; setS(s); fire('SIGNED_IN', s); return {data:{user:r.user, session:s}, error:null}; },
+      async signInWithPassword(c){ const r = await window.__sb({kind:'login', email:c.email, password:c.password}); if(r.error) return {data:{}, error:r.error}; const s = {user:r.user, access_token:'t'}; setS(s); fire('SIGNED_IN', s); annuncia('SIGNED_IN', s); return {data:{user:r.user, session:s}, error:null}; },
       async signUp(c){ const r = await window.__sb({kind:'signup', email:c.email, password:c.password, data:(c.options||{}).data||{}}); if(r.error) return {data:{}, error:r.error}; const s = {user:r.user, access_token:'t'}; setS(s); fire('SIGNED_IN', s); return {data:{user:r.user, session:s}, error:null}; },
       async resetPasswordForEmail(email, o){ const r = await window.__sb({kind:'reset', email, redirectTo:(o||{}).redirectTo}); return {data:{}, error:r.error||null}; },
       async updateUser(v, o){ const r = await call({kind:'updateUser', v, o}); if(r.error) return {data:{}, error:r.error}; const s = getS(); if(s){ s.user = r.user; setS(s); } fire('USER_UPDATED', s); return {data:{user:r.user}, error:null}; },
-      async signOut(){ setS(null); fire('SIGNED_OUT', null); return {error:null}; }
+      async signOut(){ setS(null); fire('SIGNED_OUT', null); annuncia('SIGNED_OUT', null); return {error:null}; }
     },
     from: Q,
     rpc(name, args){ return call({kind:'rpc', name, args}); },

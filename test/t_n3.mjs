@@ -1,5 +1,5 @@
 // 3/11 pomeriggio: attività da programmazione = attività nuove, referenti, «affidato a te», parti affidate, Obiettivi, Condividi come pagina, Patto
-import { FakeDB, serve, launch, person, sleep, ok, summary, loginAs } from './harness.mjs';
+import { FakeDB, serve, launch, person, sleep, ok, summary, loginAs, jsonb } from './harness.mjs';
 const engine = process.argv[2] || 'chromium';
 process.env.SITE = process.env.SITE || '/tmp/site_sh';
 const base = (await serve()) + 'anteprima/';
@@ -46,6 +46,6 @@ const gA = await ea(() => JSON.stringify(scheda.griglia.P1['m:o1'])), gC = await
 const rem = JSON.stringify(db.t.pee_archivi.find(z=>z.id==='c1').data.scheda.griglia.P1['m:o1']);
 console.log('A', gA); console.log('C', gC); console.log('R', rem);
 ok(/Anna vede A/.test(rem) && /Carla vede C/.test(rem) && /Focus Anna/.test(rem), 'sul server restano i testi di entrambi');
-ok(gA === rem && gC === rem, 'le due pagine mostrano gli stessi dati');
+const _u = x => JSON.stringify(jsonb(JSON.parse(x))); /* l'ordine delle chiavi non conta: il database vero lo cambia */ ok(_u(gA) === _u(rem) && _u(gC) === _u(rem), 'le due pagine mostrano gli stessi dati');
 ok(await ea(() => !!document.querySelector('#card-P1.expanded textarea')) && await ec(() => !!document.querySelector('#card-P1.expanded textarea')), 'la scheda resta aperta dopo gli aggiornamenti dell’altro');
 const f = summary(); await br.close(); process.exit(f?1:0);

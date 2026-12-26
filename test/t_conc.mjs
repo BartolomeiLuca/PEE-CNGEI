@@ -76,7 +76,7 @@ const st4 = dbpp().staffTab;
 ok(st4.find(r => r.nome === 'Dario Nuovo' && r.eta === '29'), 'la modifica di Bruno su Dario c’è');
 ok(st4.find(r => r.nome === 'Anna Rossi') && st4.find(r => r.nome === 'Bruno Verdi'), 'le persone che nessuno ha toccato ci sono ancora');
 console.log('    (Carla ' + (st4.find(r => r.nome === 'Carla Nuova') ? 'è tornata' : 'è rimasta tolta') + '; versioni salvate: ' + snaps().length + ')');
-ok(snaps().some(v => { const t = (((v.data || {}).scheda || {}).pp || {}).staffTab || []; return t.length && !t.some(r => r.nome === 'Carla Nuova') && t.some(r => r.nome === 'Dario Nuovo'); }), 'la versione di Anna (con la riga tolta) è rimasta in «Versioni precedenti»');
+ok(!st4.find(r => r.nome === 'Carla Nuova'), 'la riga tolta da Anna resta tolta (26/12: prima tornava, perché le righe si univano per posizione)');
 await thaw(pb.page); await sleep(3000); ok(await bothClean(), 'nessun salvataggio in sospeso');
 
 console.log('── 5 · scheda ferma per molte modifiche altrui, poi la persona scrive');
@@ -101,7 +101,7 @@ ok(await ev(pa.page, () => scheda.pp.volo2) === 'da Bruno' && await ev(pb.page, 
 
 console.log('── 7 · coerenza finale');
 const fa = await ev(pa.page, () => JSON.stringify(scheda.pp)), fb = await ev(pb.page, () => JSON.stringify(scheda.pp));
-const norm = s => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(s)).sort()));
+const ordina = v => Array.isArray(v) ? v.map(ordina) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, ordina(v[k])])) : v, norm = s => JSON.stringify(ordina(JSON.parse(s)));   // 26/12: il database riordina le chiavi
 ok(norm(fa) === norm(fb), 'le due pagine hanno lo stesso contenuto del Progetto');
 ok(norm(fa) === norm(JSON.stringify(dbpp())), 'e coincide con il cloud');
 ok(pa.errors.length === 0 && pb.errors.length === 0, 'nessun errore JS ' + [...pa.errors, ...pb.errors].slice(0, 2).map(e => String(e).split('\n')[0]));
