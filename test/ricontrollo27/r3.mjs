@@ -1,0 +1,24 @@
+// Ricontrollo del 27 dicembre · punto 3: materiali e spese. Le righe non si fondono e non si mescolano.
+import { avvia, fine, ripeti, mondo, entra, sleep, A1, aspetta, quieto, chiudi, esito, vuole } from '../collaudo25/lib25.mjs';
+await avvia();
+const U = db => A1(db).data.scheda.uscite.u1, MAT = '#usc-root .ax-mat1 :is(input,textarea)', SPE = '#usc-root .ax-spesa > :first-child';
+const uscita = ax => ({u1:{id:'u1', cr:1, testo:'Bivacco di prova', modello:'biv', tipo:'Bivacco', dest:'', ax:Object.assign({data:'2027-02-13', dataFine:'2027-02-14'}, ax), prog:{}}});
+async function due(ax, tab, chiB){ const m = mondo(); A1(m.db).data.scheda.uscite = uscita(ax); const A = await entra(m, m.cu), B = await entra(m, chiB === 'stessa' ? m.cu : m.bruno); for(const w of [A, B]){ await w.P.evaluate(t => uscOpen('u1', t), tab); await sleep(900); await w.P.evaluate(() => document.querySelectorAll('#usc-root .ax-mat.cl .ax-mtog').forEach(b => b.click())); } await sleep(300); return {m, A, B}; }
+const riscrivi = async (P, sel, n, t) => { const c = P.locator(sel).locator('visible=true').nth(n); await c.click(); await P.keyboard.press('Control+A'); await P.keyboard.type(t, {delay:35}); };
+const nomi = L => L.map(r => (r.cosa || r.voce || '') + '×' + (r.q == null ? r.importo : r.q)).sort().join(' | ');
+const M0 = [{cosa:'Fornelletto', q:2, qm:'fissa', prov:'unita'}, {cosa:'Corde', q:3, qm:'fissa', prov:'unita'}];
+// a: una cambia la cosa, l'altra il numero di quella di prima (con la rete lenta di una delle due)
+if(vuole('a')) await ripeti('R3a «Fornelletto» diventa «Pentole» mentre l’altra persona porta i fornelletti a 12', async () => { const {m, A, B} = await due({mat:M0}, 'm:mat');
+  await Promise.all([riscrivi(A.P, MAT, 0, 'Pentole'), riscrivi(B.P, '#usc-root .ax-q', 0, '12')]); await sleep(3000); await quieto([A, B], 60000); await sleep(3000); await quieto([A, B], 60000);
+  const v = nomi(U(m.db).ax.mat), sA = await A.P.evaluate(() => scheda.uscite.u1.ax.mat.length), sB = await B.P.evaluate(() => scheda.uscite.u1.ax.mat.length), n = U(m.db).ax.mat.length; await chiudi(A, B); return esito(v !== 'Corde×3 | Fornelletto×12 | Pentole×2' || sA !== n || sB !== n, 'Corde×3 | Fornelletto×12 | Pentole×2', {v, sA, sB}); });
+// b: due righe aggiunte insieme e scritte insieme
+for(const [k, tab, sel, chi, campo] of [['b', 'm:mat', MAT, 'stessa', 'mat'], ['c', 'm:trasp', SPE, 'stessa', 'spese'], ['d', 'm:mat', MAT, 'altra', 'mat'], ['e', 'm:trasp', SPE, 'altra', 'spese']]) if(vuole(k)) await ripeti('R3' + k + ' ' + campo + ': una riga aggiunta da ciascuno dei due dispositivi (' + (chi === 'stessa' ? 'stessa persona' : 'due persone') + ')', async () => {
+  const {m, A, B} = await due({mat:M0, spese:[{voce:'Treno', importo:100, modo:'forfait'}]}, tab, chi); const piu = P => P.evaluate(() => [...document.querySelectorAll('#usc-root .ax-add')].find(b => b.offsetParent && /materiale|spesa|voce|Aggiungi/i.test(b.textContent)).click());
+  await Promise.all([piu(A.P), piu(B.P)]); await sleep(500); const scr = async (P, t) => { const c = P.locator(sel).locator('visible=true').last(); await c.click(); await P.keyboard.type(t.slice(0, 7), {delay:60}); await sleep(3300); await P.keyboard.type(t.slice(7), {delay:60}); };
+  await Promise.all([scr(A.P, 'Pentole grandi'), scr(B.P, 'Coperte lunghe')]); await sleep(3500); await quieto([A, B], 60000); await sleep(4000); await quieto([A, B], 60000);
+  const L = U(m.db).ax[campo].map(r => r.cosa || r.voce || '(vuota)'), x = {cloud:L.join(' | '), A:await A.P.evaluate(c => scheda.uscite.u1.ax[c].length, campo), B:await B.P.evaluate(c => scheda.uscite.u1.ax[c].length, campo)}; const base = campo === 'mat' ? 2 : 1; await chiudi(A, B);
+  return esito(!L.includes('Pentole grandi') || !L.includes('Coperte lunghe') || L.length !== base + 2 || x.A !== L.length || x.B !== L.length, 'due righe intere in più', x); });
+// f: il cursore resta nella riga giusta quando l'altra persona ne toglie una sopra
+if(vuole('f')) await ripeti('R3f si scrive nella seconda riga mentre l’altra persona toglie la prima', async () => { const {m, A, B} = await due({mat:M0}, 'm:mat'); const c = A.P.locator(MAT).locator('visible=true').nth(1); await c.click(); await A.P.keyboard.press('End'); await A.P.keyboard.type(' da', {delay:40}); await sleep(3500);
+  await B.P.evaluate(() => { const b = [...document.querySelectorAll('#usc-root .ax-mat .ax-x')][0]; window.confirm = () => true; _clTouched = true; _clUserAt = Date.now(); b.click(); }); const ok = await aspetta(() => A.P.evaluate(() => scheda.uscite.u1.ax.mat.length === 1), 80000, 200); await sleep(1300); await A.P.keyboard.type(' dieci metri', {delay:40}); await sleep(6000); const v = nomi(U(m.db).ax.mat); await chiudi(A, B); return esito(v !== 'Corde da dieci metri×3' || !ok, 'Corde da dieci metri×3', v); });
+await fine();

@@ -9233,7 +9233,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612271046'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612271811'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
@@ -9802,8 +9802,10 @@ function axSet(p,j,path,v,re){ if(/^(data|dataFine|durata)$/.test(path)) setTime
 function axGet(x,path){ return String(path).split('.').reduce((o,k)=>o==null?undefined:o[k],x); }
 function axArrP(p,j,path){ const x=axX(p,j); let v=axGet(x,path); if(!Array.isArray(v)){ axSetQuiet(x,path,[]); v=axGet(x,path); } return v; }
 function axSetQuiet(x,path,v){ const ks=String(path).split('.'); let o=x; for(let i=0;i<ks.length-1;i++){ if(o[ks[i]]==null) o[ks[i]]=/^\d+$/.test(ks[i+1])?[]:{}; o=o[ks[i]]; } o[ks[ks.length-1]]=v; }
-function axRowSet(p,j,k,i,f,v,re){ const r=axArrP(p,j,k); while(r.length<=i) r.push({}); r[i][f]=v; axSave(); if(re) axRe(p,j); else axLive(p,j); }
-function axRowAdd(p,j,k,init){ axArrP(p,j,k).push(init||{}); axSave(); axRe(p,j); }
+// 27/12: ogni riga nuova (materiali, spese, cose da fare, piatti) ha un contrassegno: due righe aggiunte insieme da due persone, o da due dispositivi, restano due righe
+function axRigaNuova(o){ return Object.assign({}, o||{}, {_r:Date.now().toString(36)+Math.random().toString(36).slice(2,6)}); }
+function axRowSet(p,j,k,i,f,v,re){ const r=axArrP(p,j,k); while(r.length<=i) r.push(axRigaNuova()); r[i][f]=v; axSave(); if(re) axRe(p,j); else axLive(p,j); }
+function axRowAdd(p,j,k,init){ axArrP(p,j,k).push(axRigaNuova(init)); axSave(); axRe(p,j); }
 function axRowDel(p,j,k,i){ axArrP(p,j,k).splice(i,1); axSave(); axRe(p,j); }
 // Materiali per la circolare: [nome, branche in cui ha senso]. Fonte: circolari di Branco e Reparto raccolte da Luca.
 const AX_ZAINO=[
@@ -10157,7 +10159,7 @@ function axMatCl(r){ if(!AX_MST.has(r)) AX_MST.set(r,!!(r.cosa||'').trim()); ret
 function axMatTog(p,j,K,i,el){ const r=axArrP(p,j,K)[i]; if(!r) return; const c=!axMatCl(r); AX_MST.set(r,c); const row=el.closest('.ax-mat'); row.classList.toggle('cl',c); el.setAttribute('aria-expanded',String(!c)); el.textContent=c?'▸':'▾'; if(!c){ try{ taFitIn(row); }catch(e){} } }
 function axMatSum(r,N,qty){ const P=(typeof AX_PROV!=='undefined'?AX_PROV:[]).find(q=>q[0]===(r.prov||'unita')); const bits=[(r.qm&&r.qm!=='fissa')?qty+' in tutto':(Number(r.q==null?1:r.q)||0)+' pz', r.prov==='altro'?(r.provAltro||'altro'):(P?P[1]:''), r.chi||'chi non scelto', r.prov==='comprare'&&Number(r.prezzo)?axEur(axMatCost(r,N)):'', r.pronto?'pronto ✓':'']; return bits.filter(Boolean).join(' · '); }
 function axMatRow(p,j,r,i,n,N,K){ K=K||'mat'; const buy=r.prov==='comprare'; const qty=axMatQty(r,N); const cl=axMatCl(r);
-  return `<div class="ax-mat${cl?' cl':''}" data-mchi="${axE(r.chi||'')}"><div class="ax-mat1"><button type="button" class="ax-mtog" aria-expanded="${!cl}" aria-label="Apri o chiudi i dettagli" onclick="axMatTog(${p},${j},'${K}',${i},this)">${cl?'▸':'▾'}</button><input class="ax-in" placeholder="Materiale" value="${axE(r.cosa)}" oninput="axRowSet(${p},${j},'${K}',${i},'cosa',this.value)">${n?`<button type="button" class="btn-ghost ax-x" title="Togli" onclick="axRowDel(${p},${j},'${K}',${i})">×</button>`:''}</div>
+  return `<div class="ax-mat${cl?' cl':''}" data-r="${axE(r._r||'')}" data-mchi="${axE(r.chi||'')}"><div class="ax-mat1"><button type="button" class="ax-mtog" aria-expanded="${!cl}" aria-label="Apri o chiudi i dettagli" onclick="axMatTog(${p},${j},'${K}',${i},this)">${cl?'▸':'▾'}</button><input class="ax-in" placeholder="Materiale" value="${axE(r.cosa)}" oninput="axRowSet(${p},${j},'${K}',${i},'cosa',this.value)">${n?`<button type="button" class="btn-ghost ax-x" title="Togli" onclick="axRowDel(${p},${j},'${K}',${i})">×</button>`:''}</div>
     <div class="ax-matsum">${axE(axMatSum(r,N,qty))}</div>
     <div class="ax-mat2"><span class="ax-sub">Quantità</span><input class="ax-in ax-q" type="number" min="0" step="0.5" value="${axE(r.q==null?1:r.q)}" oninput="axRowSet(${p},${j},'${K}',${i},'q',this.value)"><select class="ax-in ax-qm" onchange="axRowSet(${p},${j},'${K}',${i},'qm',this.value,true)">${axOpt(AX_QM,r.qm||'fissa')}</select>${r.qm&&r.qm!=='fissa'?`<span class="ax-hint">→ ${qty} in tutto</span>`:''}</div>
     <div class="ax-mat2"><span class="ax-sub">Provenienza</span><select class="ax-in" onchange="axRowSet(${p},${j},'${K}',${i},'prov',this.value,true)">${axOpt(AX_PROV,r.prov||'unita')}</select>${r.prov==='altro'?`<input class="ax-in" placeholder="Specifica" value="${axE(r.provAltro)}" oninput="axRowSet(${p},${j},'${K}',${i},'provAltro',this.value)">`:''}</div>
@@ -10248,12 +10250,12 @@ function axSpCat(r){ if(r&&r.cat&&AX_CATI[r.cat]) return r.cat; const v=String((
   if(/pullman|treno|\bbus\b|autobus|biglietti|navetta|trasport|viagg|carburante|benzina|autostrad|pedagg|noleggio|furgone|taxi|metro|traghetto/.test(v)) return 'trasporti';
   if(/casa|affitt|struttur|sede|terreno|pernott|ostello|rifugio|energia|\bluce\b|\bgas\b|acqua|rifiuti|locazion|campeggio|tenda|\bcanone|utenze|pulizie/.test(v)) return 'locazioni';
   return 'altro'; }
-function axSpSet(p,j,i,f,v,re,cat){ const r=axArrP(p,j,'spese'); while(r.length<=i) r.push({}); if(cat&&!r[i].cat) r[i].cat=cat; r[i][f]=v; axSave(); if(re) axRe(p,j); else axLive(p,j); }
+function axSpSet(p,j,i,f,v,re,cat){ const r=axArrP(p,j,'spese'); while(r.length<=i) r.push(axRigaNuova()); if(cat&&!r[i].cat) r[i].cat=cat; r[i][f]=v; axSave(); if(re) axRe(p,j); else axLive(p,j); }
 function axSpese(p,j,x,cat){ const S=axArrP(p,j,'spese'); const N=axN(x);
   let rows=S.map((r,i)=>({r,i})); if(cat) rows=rows.filter(o=>axSpCat(o.r)===cat); const ph=!rows.length; if(ph) rows=[{r:{},i:S.length}];
   const pl=cat==='trasporti'?'es. pullman, treno, biglietti, carburante':cat==='locazioni'?'es. casa per la notte, energia, pulizie, terreno':'es. ingressi, assicurazione, materiale da comprare';
   const cs=cat?`'${cat}'`:'null';
-  return rows.map(({r,i})=>`<div class="ax-spesa" data-si="${i}"><input class="ax-in" placeholder="${pl}" value="${axE(r.voce)}" oninput="axSpSet(${p},${j},${i},'voce',this.value,false,${cs})"><input class="ax-in" type="number" min="0" step="0.01" placeholder="€" value="${axE(r.importo)}" oninput="axSpSet(${p},${j},${i},'importo',this.value,false,${cs})"><label class="ax-lbd"><span>Come si calcola</span><select class="ax-in" onchange="axSpSet(${p},${j},${i},'modo',this.value,true,${cs})">${axOpt(AX_SPMODO,r.modo||'forfait')}</select></label>${r.modo==='notte'?`<input class="ax-in" type="number" min="1" placeholder="notti" value="${axE(r.notti)}" oninput="axSpSet(${p},${j},${i},'notti',this.value,false,${cs})">`:''}<label class="ax-lbd"><span>Chi paga?</span><select class="ax-in ax-sp-car" onchange="axSpSet(${p},${j},${i},'carico',this.value,true,${cs})">${axOpt(AX_CARICO,r.carico)}</select></label>${cat?'':`<label class="ax-lbd"><span>Categoria</span><select class="ax-in" title="Categoria" onchange="axSpSet(${p},${j},${i},'cat',this.value,true)">${axOpt(AX_SPCAT,axSpCat(r))}</select></label>`}${!ph?`<button type="button" class="btn-ghost ax-x" onclick="axRowDel(${p},${j},'spese',${i})">×</button>`:''}${r.modo&&r.modo!=='forfait'&&Number(r.importo)?`<span class="ax-hint">→ ${axEur(axSpesaCost(r,N))}</span>`:''}</div>`).join('')+`<button type="button" class="btn-ghost ax-add" onclick="axRowAdd(${p},${j},'spese',{modo:'forfait'${cat?`,cat:'${cat}'`:''}})">+ Aggiungi ${cat==='trasporti'?'un trasporto':cat==='locazioni'?'una locazione':'una spesa'}</button>`; }
+  return rows.map(({r,i})=>`<div class="ax-spesa" data-r="${axE(r._r||'')}" data-si="${i}"><input class="ax-in" placeholder="${pl}" value="${axE(r.voce)}" oninput="axSpSet(${p},${j},${i},'voce',this.value,false,${cs})"><input class="ax-in" type="number" min="0" step="0.01" placeholder="€" value="${axE(r.importo)}" oninput="axSpSet(${p},${j},${i},'importo',this.value,false,${cs})"><label class="ax-lbd"><span>Come si calcola</span><select class="ax-in" onchange="axSpSet(${p},${j},${i},'modo',this.value,true,${cs})">${axOpt(AX_SPMODO,r.modo||'forfait')}</select></label>${r.modo==='notte'?`<input class="ax-in" type="number" min="1" placeholder="notti" value="${axE(r.notti)}" oninput="axSpSet(${p},${j},${i},'notti',this.value,false,${cs})">`:''}<label class="ax-lbd"><span>Chi paga?</span><select class="ax-in ax-sp-car" onchange="axSpSet(${p},${j},${i},'carico',this.value,true,${cs})">${axOpt(AX_CARICO,r.carico)}</select></label>${cat?'':`<label class="ax-lbd"><span>Categoria</span><select class="ax-in" title="Categoria" onchange="axSpSet(${p},${j},${i},'cat',this.value,true)">${axOpt(AX_SPCAT,axSpCat(r))}</select></label>`}${!ph?`<button type="button" class="btn-ghost ax-x" onclick="axRowDel(${p},${j},'spese',${i})">×</button>`:''}${r.modo&&r.modo!=='forfait'&&Number(r.importo)?`<span class="ax-hint">→ ${axEur(axSpesaCost(r,N))}</span>`:''}</div>`).join('')+`<button type="button" class="btn-ghost ax-add" onclick="axRowAdd(${p},${j},'spese',{modo:'forfait'${cat?`,cat:'${cat}'`:''}})">+ Aggiungi ${cat==='trasporti'?'un trasporto':cat==='locazioni'?'una locazione':'una spesa'}</button>`; }
 // costi: una spesa «a persona» a carico dei ragazzi si divide tra la parte dei ragazzi (nella quota)
 // e la parte dei capi, che compare a parte «da attribuire» (o a carico di chi si sceglie in x.capiCarico)
 // «a carico di» del cibo: se non è mai stato toccato, nelle uscite vale «Ragazzi (quota)», come mostra la scheda (prima compariva scelto ma nei conti restava «da attribuire»)
@@ -15833,7 +15835,7 @@ function clSetStatus(s){
 }
 
 async function clInit(){
-  clLoadCtx(); clBaseGet();   // si prende subito la base di questa scheda, prima che un'altra la cambi
+  clLoadCtx(); clBaseGet(); clRecupera();   // si prende subito la base di questa scheda, prima che un'altra la cambi
   try{ clSenzaMail(); }catch(e){}
   // arrivo dal link «scegli la nuova password» (o da un link scaduto): niente aperture automatiche finché non si è scelta
   try{ const H = decodeURIComponent((location.hash || '') + '&' + (location.search || '').replace(/^\?/, '')).replace(/\+/g, ' ');
@@ -16882,6 +16884,7 @@ function clScegli(mine, theirs, out, path){
   if(mine === undefined) return theirs;   // una parte l'ha tolto e l'altra ci ha lavorato: si tiene il lavoro
   if(theirs === undefined) return mine;
   const mia = !out.fresca || out.fresca(path);
+  if(/^\/scheda\/cdu\/(att|cons|mod)(\/|$)/.test(path)) return mia ? mine : theirs;   // 27/12: note di servizio della consegna della Carta (codice, ora): non sono un testo conteso
   out.conf.push(path); (out.det = out.det || []).push({p:path, mia:mine, altra:theirs, resta:mia ? 'mia' : 'altra'});
   return mia ? mine : theirs;
 }
@@ -16926,14 +16929,18 @@ function clSomiglia(a, b){
 const clRifatta = (o, v) => clCampi(o) >= 2 && !(clIdR(o) && clIdR(o) === clIdR(v)) && clSomiglia(o, v) <= 0;
 // tabelle con un numero fisso di righe: qui la posizione è la riga
 const CL_FISSI = /\/(priorita|numAnn|ann|checkStaff)$/;
+// 27/12: materiali e spese. Se a una riga cambia del tutto il nome («Fornelletto» → «Pentole») non è più la stessa cosa: se intanto un'altra persona ha lavorato su quella di prima, restano tutte e due. Prima usciva «Pentole × 12», con il numero dei fornelletti
+const CL_COSE = /\/(mat|spese|bm\/[^/]+)$/;
+const clNomeVoce = v => clIsObj(v) && !v.id ? String(v.cosa || v.voce || '').trim().toLowerCase() : '';
+function clAltraVoce(a, b){ const x = clNomeVoce(a), y = clNomeVoce(b); if(!x || !y || x === y || clSomiglia(x, y) >= 0) return false; const R = t => t.split(/[^a-zà-ù0-9]+/).filter(w => w.length > 3).map(w => w.slice(0, 5)), r = R(y); return !R(x).some(w => r.indexOf(w) >= 0); }
 // per ogni riga di b, dove si trova in x (−1 = non c'è più)
-function clAllinea(b, x, fisso){
+function clAllinea(b, x, fisso, cose){
   const n = b.length, k = x.length, M = new Array(n).fill(-1), preso = new Array(k).fill(false), B = b.map(clJ), X = x.map(clJ), lega = (i, j) => { M[i] = j; preso[j] = true; };
   const id = clIdR, uno = L => { const m = new Map(); L.forEach((v, i) => { const q = id(v); if(q) m.set(q, m.has(q) ? -1 : i); }); return m; }, ub = uno(b), ux = uno(x);
-  ub.forEach((i, q) => { if(i >= 0 && ux.get(q) >= 0) lega(i, ux.get(q)); });
+  ub.forEach((i, q) => { if(i >= 0 && ux.get(q) >= 0 && !(cose && clAltraVoce(b[i], x[ux.get(q)]))) lega(i, ux.get(q)); });
   let I = b.map((v, i) => i).filter(i => M[i] < 0), J = x.map((v, j) => j).filter(j => !preso[j]);
   if(!I.length || !J.length || (I.every(i => id(b[i])) && J.every(j => id(x[j])) && !I.some(i => ub.get(id(b[i])) < 0))) return M;
-  const no = (i, j) => { const q = id(b[i]), w = id(x[j]); return !!q && !!w && q !== w; };   // due identificativi diversi: due righe diverse
+  const no = (i, j) => { const q = id(b[i]), w = id(x[j]); return (!!q && !!w && q !== w) || (!!cose && clAltraVoce(b[i], x[j])); };   // due identificativi diversi: due righe diverse
   const semplici = I.every(i => typeof b[i] !== 'object' || b[i] === null) && J.every(j => typeof x[j] !== 'object' || x[j] === null);
   while(I.length && J.length && B[I[0]] === X[J[0]]) lega(I.shift(), J.shift());
   while(I.length && J.length && B[I[I.length - 1]] === X[J[J.length - 1]]) lega(I.pop(), J.pop());
@@ -16961,11 +16968,11 @@ function clAllinea(b, x, fisso){
   return M;
 }
 function clMergeElenco(b, m, t, out, path){
-  const fisso = CL_FISSI.test(path), Mm = clAllinea(b, m, fisso), Mt = clAllinea(b, t, fisso), mie = !out.up || clCovers(out.up, path), sdoppiate = new Set();
+  const fisso = CL_FISSI.test(path), cose = CL_COSE.test(path), Mm = clAllinea(b, m, fisso, cose), Mt = clAllinea(b, t, fisso, cose), mie = !out.up || clCovers(out.up, path), sdoppiate = new Set();
   // due persone hanno scritto cose diverse nella stessa casella vuota di una riga senza contrassegno: sono due voci diverse, si tengono tutte e due
   const scontro = (o, a, c) => Object.keys(a).filter(k => k !== '_r' && !clVuoto(a[k]) && !clVuoto(c[k]) && clJ(a[k]) !== clJ((o || {})[k]) && clJ(c[k]) !== clJ((o || {})[k]) && clSomiglia(a[k], c[k]) < 0);
   const libera = (o, a, c) => !fisso && clIsObj(a) && clIsObj(c) && !(clIdR(a) && clIdR(a) === clIdR(c));
-  b.forEach((o, i) => { if(Mm[i] < 0 || Mt[i] < 0) return; const a = m[Mm[i]], c = t[Mt[i]]; if(libera(o, a, c) && scontro(o, a, c).some(k => clVuoto((o || {})[k]))){ Mm[i] = -1; sdoppiate.add(i); } });
+  b.forEach((o, i) => { if(Mm[i] < 0 || Mt[i] < 0) return; const a = m[Mm[i]], c = t[Mt[i]]; if((libera(o, a, c) && scontro(o, a, c).some(k => clVuoto((o || {})[k]))) || (cose && clAltraVoce(a, c))){ Mm[i] = -1; sdoppiate.add(i); } });
   const inv = (M, k) => { const r = new Array(k).fill(-1); M.forEach((j, i) => { if(j >= 0) r[j] = i; }); return r; }, Im = inv(Mm, m.length), It = inv(Mt, t.length);
   const val = b.map((o, i) => { const a = Mm[i] >= 0 ? m[Mm[i]] : undefined, c = Mt[i] >= 0 ? t[Mt[i]] : undefined;
     if(Mm[i] >= 0 && Mt[i] >= 0){ const jo = clJ(o), ja = clJ(a), jc = clJ(c);
@@ -16987,7 +16994,10 @@ function clMergeElenco(b, m, t, out, path){
   let dopo = null; A.forEach((v, j) => { const k = chiave(altra, v, j); if(k[0] === 'b' && !val[+k.slice(1)]) return; if(altra === 'm' && k[0] === 'm' && scarta(j)) return;
     if(r.indexOf(k) < 0){ let z = dopo === null ? 0 : r.indexOf(dopo) + 1; if(altra === 'm') while(z < r.length && r[z][0] === 't') z++; r.splice(z, 0, k); }
     dopo = k; });
-  return r.map(k => k[0] === 'b' ? val[+k.slice(1)].v : k[0] === 'm' ? m[+k.slice(1)] : t[+k.slice(1)]).map(v => v === undefined ? null : v);
+  const F = r.map(k => k[0] === 'b' ? val[+k.slice(1)].v : k[0] === 'm' ? m[+k.slice(1)] : t[+k.slice(1)]).map(v => v === undefined ? null : v);
+  if(!cose) return F;
+  const conta = {}; F.forEach(v => { if(v && v._r) conta[v._r] = (conta[v._r] || 0) + 1; });   // una riga diventata due: il contrassegno non vale più per nessuna
+  return F.map(v => { if(!v || !v._r || conta[v._r] < 2) return v; const z = Object.assign({}, v); delete z._r; return z; });
 }
 const CL_QUIET = /^\/scheda\/(osservazione\/[PCS]\/(positivi|necessita)|_userEdited\w*)(\/|$)/;
 function clDiffPaths(a, b, p, out){
@@ -17039,17 +17049,22 @@ function clDetKey(d){
 }
 function clFieldKey(el){ const anc = el.parentElement && el.parentElement.closest('[id]'); return anc ? anc.id + '|' + [...anc.querySelectorAll('input,textarea,select')].indexOf(el) : ''; }
 // 26/12: dopo un aggiornamento il cursore torna nello stesso CAMPO della stessa RIGA, non «nel terzo campo della pagina»: se intanto qualcuno aggiunge una riga, le cifre non finiscono nel telefono di un'altra persona
-const clFieldForma = el => el.tagName + '|' + (el.getAttribute('oninput') || el.getAttribute('onchange') || el.getAttribute('onblur') || '').replace(/\d+/g, '#') + '|' + (el.getAttribute('aria-label') || '').replace(/\d+/g, '#');
-function clFieldPari(el, forma){ const app = document.getElementById('main-app'); return app ? [...app.querySelectorAll(forma ? forma.split('|')[0] : el.tagName)].filter(x => clFieldForma(x) === (forma || clFieldForma(el))) : []; }
+const clFieldForma = el => (el.tagName === 'TEXTAREA' && el.hasAttribute('data-conv') ? 'INPUT' : el.tagName) + '|' + (el.getAttribute('oninput') || el.getAttribute('onchange') || el.getAttribute('onblur') || '').replace(/\d+/g, '#') + '|' + (el.getAttribute('aria-label') || '').replace(/\d+/g, '#');
+function clFieldPari(el, forma){ const app = document.getElementById('main-app'); return app ? [...app.querySelectorAll(((forma || clFieldForma(el)).split('|')[0]).replace('INPUT', 'input,textarea[data-conv]'))].filter(x => clFieldForma(x) === (forma || clFieldForma(el))) : []; }
 function clFieldRiga(el, L){ if(L.length < 2) return []; let p = el; while(p.parentElement && p.parentElement.id !== 'main-app' && !L.some(x => x !== el && p.parentElement.contains(x))) p = p.parentElement; return [...p.querySelectorAll('input,textarea,select')].filter(x => x !== el).slice(0, 40).map(x => [clFieldForma(x), x.type === 'checkbox' || x.type === 'radio' ? (x.checked ? '1' : '') : String(x.value || '')]); }
-function clFieldImpronta(el){ const L = clFieldPari(el); return {forma:clFieldForma(el), val:String(el.value || ''), n:L.length, ix:L.indexOf(el), riga:clFieldRiga(el, L)}; }
+const clFieldR = el => { const r = el.closest('[data-r]'); return (r && r.dataset.r) || ''; };   // 27/12: il contrassegno della riga, quando c'è
+function clFieldImpronta(el){ const L = clFieldPari(el); return {forma:clFieldForma(el), val:String(el.value || ''), n:L.length, ix:L.indexOf(el), riga:clFieldRiga(el, L), r:clFieldR(el)}; }
 function clFieldTrova(q){
-  const L = clFieldPari(null, q.forma); if(!L.length) return null; if(L.length === 1 && q.n === 1) return L[0];
+  let L = clFieldPari(null, q.forma); if(!L.length) return null;
+  if(q.r){ const M = L.filter(x => clFieldR(x) === q.r); if(M.length === 1) return M[0]; if(!M.length){ L = L.filter(x => !clFieldR(x)); if(!L.length) return null; } }   // la riga non c'è più: il cursore non va in quella di un'altra persona
+  if(L.length === 1 && q.n === 1) return L[0];
   const P = L.map((el, i) => { const v = String(el.value || ''); let s = v === q.val ? (v ? 3 : 1) : !v || !q.val ? -1 : (v.startsWith(q.val) || q.val.startsWith(v)) ? 1 : -3;
     const R = clFieldRiga(el, L), usati = new Set(); q.riga.forEach(([f, x]) => { const z = R.findIndex((y, k) => y[0] === f && !usati.has(k)); if(z < 0) return; usati.add(z); const y = R[z][1]; s += y === x ? (x ? 2 : .2) : !x || !y ? -.2 : -2; });
     return {el, s, d:L.length === q.n ? Math.abs(i - q.ix) : Math.abs((L.length - i) - (q.n - q.ix))}; });   // a parità: stessa posizione, o la stessa contando dal fondo (le righe altrui entrano prima delle mie)
   P.sort((a, b) => b.s - a.s || a.d - b.d); return P[0].s >= 0 ? P[0].el : null;
 }
+const clMatChi = r => (r.dataset.r || '') + '|' + ((r.querySelector('.ax-mat1 :is(input,textarea)') || {}).value || '').trim();
+function clMatApri(L){ if(!L || !L.length) return; const app = document.getElementById('main-app'), K = new Set(L), R = new Set(L.map(x => x.split('|')[0]).filter(Boolean)); if(app) app.querySelectorAll('.ax-mat.cl').forEach(r => { if(K.has(clMatChi(r)) || R.has(r.dataset.r)){ const b = r.querySelector('.ax-mtog'); if(b) b.click(); } }); }
 function clViewSave(){
   const app = document.getElementById('main-app'), v = {y: window.scrollY};
   try{ if(MODE === 'giovani') v.k = gCur(); else v.n = [1,2,3,4].find(i => document.getElementById('panel'+i)?.classList.contains('active')) || 1; }catch(e){}
@@ -17064,6 +17079,7 @@ function clViewSave(){
     v.focus = {i: [...app.querySelectorAll('input,textarea,select')].indexOf(f), tag: f.tagName, key: clFieldKey(f), q: clFieldImpronta(f)};
     try{ v.focus.s = f.selectionStart; v.focus.e = f.selectionEnd; }catch(e){}
   }
+  try{ v.mat = [...app.querySelectorAll('.ax-mat:not(.cl)')].map(clMatChi); }catch(e){}   // 27/12: righe dei materiali aperte
   try{ if(window.shViewSave) v.sh = shViewSave(); }catch(e){}   // pagina del guscio (Calendario, Visione d'insieme…): senza questo, dopo una modifica altrui si finiva sulla prima pagina delle sezioni
   return v;
 }
@@ -17081,15 +17097,16 @@ function clViewRestore(v){
   setTimeout(() => actEv.forEach(e => document.removeEventListener(e, act, true)), 1500);
   const foc = () => { if(!v.focus || acted) return; let el = null;
     el = clFieldTrova(v.focus.q); if(!el) return;
-    if(el && el.tagName === v.focus.tag && !el.disabled){
+    if(el && (el.tagName === v.focus.tag || (el.tagName === 'INPUT' && v.focus.tag === 'TEXTAREA' && clFieldForma(el) === v.focus.q.forma)) && !el.disabled){
       // Safari sposta la pagina quando rimette il cursore (anche con preventScroll): ricordo dov'era e la rimetto subito
       const y = window.scrollY, x = window.scrollX, st = el.scrollTop;
-      try{ if(document.activeElement !== el){ el.focus({preventScroll:true}); if(!el.isConnected && document.activeElement && document.activeElement.tagName === v.focus.tag) el = document.activeElement; }   /* il campo a riga singola può essere stato sostituito al focus */
+      try{ if(document.activeElement !== el){ el.focus({preventScroll:true}); if(!el.isConnected && document.activeElement && document.activeElement.tagName === v.focus.tag) el = document.activeElement; if(el.type === 'number' && el.value){ const z = el.value; el.value = ''; el.value = z; } }   /* il campo a riga singola può essere stato sostituito al focus */
         if(v.focus.s != null && el.setSelectionRange && (el.selectionStart !== v.focus.s || el.selectionEnd !== v.focus.e)) el.setSelectionRange(v.focus.s, v.focus.e); }catch(e){}
       if(el.scrollTop !== st) el.scrollTop = st;
       if(window.scrollY !== y || window.scrollX !== x) window.scrollTo({top:y, left:x, behavior:'instant'}); } };
   const expd = () => (v.exp || []).forEach(id => { const e = document.getElementById(id); if(e && !e.classList.contains('expanded')) e.classList.add('expanded'); });
   const grr = () => { try{ grRefresh(); }catch(e){} };
+  try{ clMatApri(v.mat); }catch(e){}
   expd(); det(); grr(); go(); foc(); first = false;
   // Safari (Mac, iPhone, iPad) non tiene ferma la pagina quando il contenuto sopra cambia altezza:
   // per un attimo, a ogni fotogramma, riporto il punto che si stava guardando esattamente dov'era
@@ -17171,10 +17188,22 @@ function clPezzeMetti(base, P){
   P.forEach(([seg, v]) => { let o = r; seg.slice(0, -1).forEach(k => { if(!clIsObj(o[k])) o[k] = {}; o = o[k]; }); const u = seg[seg.length - 1]; if(u === undefined) return; if(v === undefined) delete o[u]; else o[u] = JSON.parse(JSON.stringify(v)); });
   return r;
 }
+// 27/12: di ciò che scrive la persona su questo dispositivo resta un'impronta (non il testo). Serve a dire «il tuo testo è stato sostituito» solo a chi l'aveva scritto: prima lo leggeva anche chi aveva soltanto il progetto aperto
+const clOrma = t => { let h = 5381; for(let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return t.length.toString(36) + '.' + h.toString(36); };
+function clFoglie(v, out){ out = out || []; if(typeof v === 'string'){ if(v.trim()) out.push(v); } else if(v && typeof v === 'object') Object.keys(v).forEach(k => { if(k !== '_r' && k !== 'id') clFoglie(v[k], out); }); return out; }
+function clOrme(b, P){
+  const up = (CL.ctx || {}).upaths || [], N = [];
+  P.forEach(([seg, v]) => { const q = '/' + seg.join('/'); if(!clCovers(up, q)) return; const era = new Set(clFoglie(seg.reduce((o, k) => o == null ? undefined : o[k], b))); clFoglie(v).forEach(t => { if(!era.has(t)) N.push(clOrma(t.length > 3 ? t : q + '|' + t)); }); });
+  if(N.length) CL.ctx.scr = [...new Set((CL.ctx.scr || []).concat(N))].slice(-400);
+}
+function clMioTesto(x){
+  const S = new Set((CL.ctx || {}).scr || []); if(!S.size) return false; const seg = String(x.p || '').split('/').slice(1), Q = seg.map((k, i) => '/' + seg.slice(0, i + 1).join('/'));
+  return clFoglie(x.v).some(t => t.length > 3 ? S.has(clOrma(t)) : Q.some(q => S.has(clOrma(q + '|' + t))));
+}
 // prima di un invio: ricorda che cosa sto mandando (solo le differenze con la base)
 function clInvio(d){
   const k = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  try{ const b = clBaseGet(); if(b){ const p = clPezze(b, d); if(JSON.stringify(p).length < 200000){ CL.ctx.inv = (CL.ctx.inv || []).slice(-2).concat({k, p}); clSaveCtx(); } } }catch(e){}
+  try{ const b = clBaseGet(); if(b){ const p = clPezze(b, d); try{ clOrme(b, p); }catch(e){} if(JSON.stringify(p).length < 200000){ CL.ctx.inv = (CL.ctx.inv || []).slice(-2).concat({k, p}); clSaveCtx(); } } }catch(e){}
   return k;
 }
 function clFirma(d, k, conf){
@@ -17201,10 +17230,21 @@ function clSolo(a, b){
   for(let dep = 4; ul.length > 400 && dep >= 1; dep--) ul = [...new Set(ul.map(x => x.split('/').slice(0, dep + 1).join('/')))];
   return ul;
 }
+// 27/12: lavoro rimasto su questo dispositivo con una versione precedente dell'app, che non aveva scritto quali campi erano stati toccati: conta tutto ciò che è diverso dall'ultima versione condivisa
+function clRecupera(){
+  try{
+    const c = CL.ctx; if(window.BRO || !c || c.uv || !c.dirty || !c.udirty || !Array.isArray(c.upaths)) return;
+    const b = clBaseGet(); if(!b) return; const ul = clDiffPaths(b, clSnapshot()).filter(x => !CL_QUIET.test(x) && !clCovers(c.upaths, x)); c.uv = 2;
+    let up = c.upaths.concat(ul); for(let dep = 4; up.length > 400 && dep >= 1; dep--) up = [...new Set(up.map(x => x.split('/').slice(0, dep + 1).join('/')))];
+    c.upaths = up; clSaveCtx();
+  }catch(e){}
+}
 // scrive nella pagina ciò che la persona sta digitando (di solito passano 0,8 secondi), solo se il progetto è sullo schermo
 function clFissa(){ try{ const m = document.getElementById('main-app'); if(m && m.style.display !== 'none' && typeof MODE !== 'undefined' && MODE && typeof saveData === 'function'){ clearTimeout(_saveTimer); saveData(true); } }catch(e){} }
 // ── chi perde un conflitto lo viene a sapere e ritrova il suo testo ──
-const clTesto = v => typeof v === 'string' ? v : (v && typeof v === 'object' ? Object.values(v).filter(x => typeof x === 'string' && x.trim()).join(' · ') : (v === null || v === undefined || typeof v === 'boolean' ? '' : String(v)));
+// 27/12: codici, date di servizio e pezzi di dati non sono testi: non si mostrano a nessuno
+const clCodice = t => (/^[a-z0-9]{12,}$/.test(t) && (t.match(/\d/g) || []).length > 1 && /[a-z]/.test(t)) || /^\d{4}-\d\d-\d\dT\d\d:/.test(t) || /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(t) || /^[{[]["{[\]}]/.test(t);
+const clTesto = v => typeof v === 'string' ? (clCodice(v) ? '' : v) : (v && typeof v === 'object' ? Object.keys(v).filter(k => k !== '_r' && k !== 'id').map(k => v[k]).filter(x => typeof x === 'string' && x.trim() && !clCodice(x)).join(' · ') : (v === null || v === undefined || typeof v === 'boolean' ? '' : String(v)));
 // come si presenta un valore sostituito: un testo com'è, un livello di osservazione con il nome del percorso
 function clVoce(p, v){ const m = /^\/obs\/([A-Z]\d+)$/.exec(p || ''); if(m){ let n = m[1]; try{ n = (Object.values(DB).flat().find(x => x.id === m[1]) || {}).name || n; }catch(e){} return v && v !== 'n' ? '«' + n + '»: livello ' + v : ''; } return typeof v === 'number' ? '' : clTesto(v); }
 function clConfTesto(det){
@@ -17232,7 +17272,7 @@ function clAvvisoPersi(mio, remoto){
   try{
     const V = CL._visti || (CL._visti = {}), dove = (o, p) => p.split('/').slice(1).reduce((x, k) => x == null ? undefined : x[k], o), L = clJ(mio), R = clJ(remoto), T = []; let chi = '', io = false;
     (((CL.ctx || {}).sy || {}).c || []).forEach(c => { if(!c || c.d === CL_TAB || V[c.k]) return;
-      const mieV = (c.v || []).filter(x => { const q = clJ(x.v), a = dove(mio, x.p), z = dove(remoto, x.p); if(a !== undefined && clJ(a) === q) return clJ(z) !== q; return typeof x.v === 'string' && x.v.length > 3 && L.indexOf(q) >= 0 && R.indexOf(q) < 0; });
+      const mieV = (c.v || []).filter(x => { if(!clMioTesto(x)) return false; const q = clJ(x.v), a = dove(mio, x.p), z = dove(remoto, x.p); if(a !== undefined && clJ(a) === q) return clJ(z) !== q; return typeof x.v === 'string' && x.v.length > 3 && L.indexOf(q) >= 0 && R.indexOf(q) < 0; });
       if(mieV.length){ V[c.k] = 1; chi = c.n || ''; io = !!(CL.user && c.u === CL.user.id); mieV.forEach(x => T.push(clVoce(x.p, x.v))); } });
     if(!T.length) return false;
     clToast((io ? 'Un altro tuo dispositivo' : (chi || 'Un’altra persona')) + ' ha scritto nello stesso punto: il tuo testo è stato sostituito, lo trovi in Versioni precedenti.');
@@ -18453,7 +18493,7 @@ window.cloudDetach = clDetach;
 // Si mandano al cloud solo le modifiche fatte da una persona. Quando la pagina si apre l'app ricalcola e
 // risalva da sola alcune cose (che possono venire diverse da un dispositivo all'altro): se le mandassimo,
 // due dispositivi aperti sullo stesso progetto si rincorrerebbero all'infinito.
-let _clTouched = false, _clUserAt = 0, _clLast = null;
+let _clTouched = false, _clUserAt = 0, _clLast = null, _clUpNuovi = false;
 // 11/11: contano anche i trascinamenti (drop, dragend, pointerup) e la tastiera: un trascinamento fatto dopo una pausa non lasciava traccia e non arrivava al cloud
 ['input','change','click','drop','dragend','pointerup','keydown'].forEach(ev => document.addEventListener(ev, e => { if(e.isTrusted){ _clTouched = true; _clUserAt = Date.now(); } }, true));
 // 23/12: il tempo passato a leggere una domanda del browser non deve far scadere il gesto che l'ha aperta: rispondendo dopo 10 secondi la modifica non partiva verso il cloud, pur con scritto «Salvato»
@@ -18469,7 +18509,7 @@ function clNoteUserPaths(){
       let ul = [...up];
       // 11/11: prima oltre i 400 campi si perdevano i più vecchi (e nell'unione con il lavoro altrui tornavano indietro): ora si raggruppano per ramo
       for(let dep = 4; ul.length > 400 && dep >= 1; dep--) ul = [...new Set(ul.map(x => x.split('/').slice(0, dep + 1).join('/')))];
-      CL.ctx.upaths = ul;
+      const era = CL.ctx.upaths || []; CL.ctx.upaths = ul; if(ul.length !== era.length || ul.some((x, i) => x !== era[i])) _clUpNuovi = true;
     }
     _clLast = now;
   }catch(e){}
@@ -18477,8 +18517,11 @@ function clNoteUserPaths(){
 try{ _clLast = clSnapshot(); }catch(e){}
 function clQueuePush(){
   if(!window.BRO) clNoteUserPaths();
-  if(window.BRO || !CL.sb || !CL.user || !CL.ctx) return;
-  if(_clTouched && !CL.ctx.udirty){ CL.ctx.udirty = true; clSaveCtx(); }
+  if(window.BRO || !CL.ctx) return;
+  // 27/12: i campi toccati si scrivono nel browser ogni volta che ne cambia uno, non solo la prima. Prima, chi scriveva senza rete e chiudeva la scheda poteva perdere tutti i campi dopo il primo e leggeva «Salvato»
+  if(_clTouched && (!CL.ctx.udirty || _clUpNuovi)){ CL.ctx.udirty = true; CL.ctx.uv = 2; if(!CL.sb || !CL.user) CL.ctx.dirty = true; clSaveCtx(); }
+  _clUpNuovi = false;
+  if(!CL.sb || !CL.user) return;
   if(!_clTouched && !CL.ctx.udirty) return;
   CL._qseq = (CL._qseq || 0) + 1;   // 16/11: conta le modifiche, per accorgersi di quelle arrivate mentre un salvataggio è in corso
   CL.pending = true; clSetStatus('sync');
@@ -18717,7 +18760,7 @@ async function clBackupAll(){
     }catch(e){}
     const oggi = isoOggi();
     const pacchetto = {app:'bussola-pee-cngei', v:2, tipo:'tutti-i-progetti', esportato:new Date().toISOString(), account:CL.user.email||'',
-      progetti: rows.map(r => ({anno:r.anno, titolo:r.titolo, meta:r.meta||{}, aggiornato:r.updated_at, data:r.data||{},
+      progetti: rows.map(r => ({anno:r.anno, titolo:r.titolo, meta:r.meta||{}, aggiornato:r.updated_at, data:clNudo(r.data||{}),
         suggerimenti: sugg.filter(s => s.archivio_id === r.id).map(({archivio_id, ...x}) => x)}))};
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(pacchetto, null, 1)], {type:'application/json'}));
@@ -23746,8 +23789,15 @@ function active(){
   return sec;
 }
 // pagina del guscio in cui si sta lavorando: si salva prima di aggiornare il progetto con le modifiche altrui e si rimette dopo
-window.shViewSave = function(){ try{ const id = active(); const it = navItems().find(i => i.id === id); return (it && it.go) ? {id:id, go:it.go} : null; }catch(e){ return null; } };
-window.shViewGo = function(v){ try{ if(!v || !v.go) return false; (new Function(v.go))(); return true; }catch(e){ return false; } };
+// 27/12: se è aperta un'uscita (o una riunione) si torna lì dentro, nella stessa scheda. Prima si finiva nel Calendario e ciò che si continuava a scrivere andava perso
+const uscVista = () => { const p4 = $('panel4'); if(schedaStep !== 'usc' || !USC_CUR || !p4 || !p4.classList.contains('active') || !uscGet(USC_CUR)) return null; return {id:USC_CUR, tab:USC_TAB, open:USC_OPEN, fopen:USC_FOPEN, edit:USC_EDIT, meal:USC_MEAL, tile:USC_TILE, add:USC_ADDMOD, pal:USC_PAL, palt:USC_PALT, pick:USC_PICK}; };
+function uscVistaRimetti(z){
+  if(!uscGet(z.id)){ USC_CUR = null; shCal(); clToast('Intanto un’altra persona ha tolto questo evento dal calendario.'); return true; }
+  schedaStep = 'usc'; USC_CUR = z.id; USC_TAB = z.tab; USC_OPEN = z.open || {}; USC_FOPEN = z.fopen || {}; USC_EDIT = z.edit || {}; USC_MEAL = z.meal; USC_TILE = z.tile; USC_ADDMOD = z.add; USC_PAL = z.pal; USC_PALT = z.palt; USC_PICK = z.pick; USC_NEW = false;
+  goPhaseInternal(4); return true;
+}
+window.shViewSave = function(){ try{ const uv = uscVista(); if(uv) return {usc:uv}; }catch(e){} try{ const id = active(); const it = navItems().find(i => i.id === id); return (it && it.go) ? {id:id, go:it.go} : null; }catch(e){ return null; } };
+window.shViewGo = function(v){ try{ if(v && v.usc) return uscVistaRimetti(v.usc); if(!v || !v.go) return false; (new Function(v.go))(); return true; }catch(e){ return false; } };
 window.shSync = function(){ const a = active(); const k = a + '|' + ((a === 'pp1' || a === 's1') ? subCur() : ''); try{ ctxObserve(); tagCtx(); applyCtx(); applyAmb(); applyPca(); guideApply(); lgInstr(); ppProfDefaults(); prevEnsure(); prevBar(); gFootFix(); }catch(e){} if(a !== cur || k !== SH._pk){ SH._pk = k; if(a !== cur){ const g = groupOf(a); if(g && !isPP() && !isST() && g !== SH._cg){ SH._gt = {}; SH._cg = g; } } cur = a; paint(); } try{ setTimeout(() => window.vidPageSync && vidPageSync(), 60); }catch(e){} };
 { const _ss = window.shSync; window.shSync = function(){ const r = _ss.apply(this, arguments); try{ sgpWatch(); }catch(e){} return r; }; }
 function gFootFix(){
