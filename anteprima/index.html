@@ -5984,6 +5984,8 @@ async function stUnitLoad(force){
   if(ST_UNIT.busy) return ST_UNIT.busy;
   // il lavoro asincrono si registra PRIMA di partire: se finisce subito (senza account) non resta un «busy» vecchio che fa girare la pagina all'infinito
   const job = (async () => { await null;
+    // (27/12) appena aperta la pagina l'accesso può non essere ancora pronto: si aspetta (al massimo 10 s). Prima la tabella risultava vuota e non si rileggeva più
+    if(!window._stEmb) for(let i = 0; i < 100 && typeof clOn === 'function' && clOn() && CL.ctx && !(CL.sb && CL.user) && !CL._pronto; i++) await new Promise(r => setTimeout(r, 100));
     let rows = null, src = '', titolo = '', unit = null;
     try{
       if(window._stEmb){ const t = (scheda.pp || {}).staffTab; if(Array.isArray(t)){ rows = t; src = 'embed'; titolo = UNIT_NAME || 'Unità'; } }
@@ -9231,7 +9233,7 @@ function ppSetObs(a,field,val){ scheda.osservazione[a][field]=val; if(field==='p
 // (Unità di giovani): schede e Word seguono l'ordine delle Linee Guida
 // ══════════════════════════════════════════════════════════════════
 const APP_VERSION = '2026-11-17 · beta';
-const APP_BUILD = '202612262119'; // sostituito a ogni pubblicazione
+const APP_BUILD = '202612271046'; // sostituito a ogni pubblicazione
 // ── Novità: cosa è cambiato, in parole semplici (le più recenti in alto) ──
 const NOVITA = [
   {d:'19 novembre 2026', t:'La Scheda anche in PDF, video senza sottotitoli automatici', i:[
